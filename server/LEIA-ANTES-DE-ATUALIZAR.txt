@@ -31,6 +31,12 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
 - `basics`: todas as mensagens em português, no lugar do inglês, em `lang.rs`.
   Os nomes dos comandos continuam os mesmos.
   Numa versão nova, reaplique ou traduza de novo.
+- Tradução: as mensagens em inglês de basics, blocklog, claims, clans, graves,
+  login, perms, regions, rewards e skins foram trocadas por português (sem
+  acento). Os nomes dos comandos, subcomandos, flags e permissões ficaram iguais,
+  porque a página de ajuda já foi publicada. Os `.wasm` estão nesta pasta como
+  `<plugin>-0.10.1-minevates.wasm`, e os originais ficam no servidor como
+  `<plugin>.wasm.oficial-0.10.1.bak`.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
