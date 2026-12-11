@@ -1,22 +1,23 @@
 # Minevates: recompensa diaria (/daily) e por tempo jogado.
 days = [
-  { money = 25, text = "$25" },
+  { money = 25, text = "25 pilas" },
   { item = "minecraft:bread", count = 16, text = "16 paes" },
-  { money = 50, text = "$50" },
+  { money = 50, text = "50 pilas" },
   { item = "minecraft:iron_ingot", count = 8, text = "8 ferros" },
-  { money = 75, text = "$75" },
+  { money = 75, text = "75 pilas" },
   { item = "minecraft:golden_apple", count = 1, text = "1 maca dourada" },
-  { money = 150, text = "$150" },
+  { money = 150, text = "150 pilas" },
 ]
 
 [[playtime]]
 id = "first_hour"
 minutes = 60
 money = 50
-text = "$50 pela primeira hora"
+text = "50 pilas pela primeira hora"
 
 [[playtime]]
 id = "every_30m"
 minutes = 30
 repeat = true
 money = 10
+text = "10 pilas"

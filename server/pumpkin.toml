@@ -98,7 +98,7 @@ view_distance = 16
 simulation_distance = 16
 keep_alive_time = 15
 motd = """
-§fMine§bvates §7- dati.dev.br
+§fMine§9vates §7- dati.dev.br
 §7Apoio: §fEnd Hosting"""
 
 [networking.java.compression]

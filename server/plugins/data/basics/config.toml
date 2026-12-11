@@ -5,6 +5,7 @@ tpa-timeout = 60
 default-homes = 3
 starting-balance = 100.0
 currency-symbol = "$"
+currency-format = "{n} pilas"
 first-join-spawn = true
 spawn-on-join = false
 respawn-at-spawn = false
@@ -12,7 +13,7 @@ back-on-death = true
 msg-format = "&7[&f{from} &7-> &f{to}&7] &f{message}"
 chat-format = "{clan}{prefix}{name}{suffix}&7: &f{message}"
 motd = [
-  "&fBem-vindo ao &fMine&bvates&f, {name}!",
+  "&fBem-vindo ao &fMine&9vates&f, {name}!",
   "&7Regras: &b/rules   &7Itens iniciais: &b/kit starter",
   "&f1. &7Pegue as ferramentas de terreno: &b/kit terreno",
   "&f2. &7Va ate sua base e proteja a area: &b/claim",
