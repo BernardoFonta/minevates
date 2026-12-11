@@ -68,6 +68,12 @@ buy = 40.0
 sell = 0.0
 
 [[items]]
+item = "minecraft:gold_ingot"
+category = "ores"
+buy = 60.0
+sell = 0.0
+
+[[items]]
 item = "minecraft:diamond"
 category = "ores"
 buy = 150.0
