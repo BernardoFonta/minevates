@@ -73,6 +73,103 @@ index e546e29..565fa5c 100644
                  return say("sell_none", &[]);
              }
              let sym = st.cfg.currency_symbol.clone();
+diff --git a/basics/src/lang.rs b/basics/src/lang.rs
+index 613e8b9..7e4c127 100644
+--- a/basics/src/lang.rs
++++ b/basics/src/lang.rs
+@@ -17,7 +17,7 @@ pub fn text(lang: &str, key: &str) -> &'static str {
+         "usage" => "&cวิธีใช้: {arg}", "&cUsage: {arg}";
+         "no_player" => "&cไม่พบผู้เล่น {arg}", "&cPlayer {arg} not found";
+         "bad_name" => "&cชื่อใช้ได้เฉพาะตัวอักษร ตัวเลข _ และ - ไม่เกิน 32 ตัว", "&cNames may use letters, digits, _ and - (max 32)";
+-        "bad_amount" => "&cจำนวนเงินไม่ถูกต้อง: {arg}", "&cInvalid amount: {arg}";
++        "bad_amount" => "&cจำนวนเงินไม่ถูกต้อง: {arg}", "&cValor invalido: {arg}";
+         "bad_number" => "&cตัวเลขไม่ถูกต้อง: {arg}", "&cInvalid number: {arg}";
+         "no_world" => "&cไม่พบโลกของตำแหน่งนี้", "&cThe world of this location is not loaded";
+         "tp_wait" => "&eจะเทเลพอร์ตใน {sec} วินาที อย่าขยับ", "&eTeleporting in {sec} seconds, do not move";
+@@ -59,11 +59,11 @@ pub fn text(lang: &str, key: &str) -> &'static str {
+         "walk" => "เดิน", "Walk";
+         "flyk" => "บิน", "Fly";
+         "top" => "&aขึ้นไปบนสุดแล้ว", "&aTeleported to the top";
+-        "balance" => "&eเงินของ {name}: &a{money}", "&eBalance of {name}: &a{money}";
+-        "paid" => "&aโอน {money} ให้ {name} แล้ว", "&aSent {money} to {name}";
+-        "got_paid" => "&aได้รับ {money} จาก {name}", "&aReceived {money} from {name}";
+-        "no_money" => "&cเงินไม่พอ (มี {money})", "&cNot enough money (you have {money})";
+-        "baltop" => "&eอันดับเงิน:", "&eTop balances:";
++        "balance" => "&eเงินของ {name}: &a{money}", "&eSaldo de {name}: &a{money}";
++        "paid" => "&aโอน {money} ให้ {name} แล้ว", "&aEnviou {money} para {name}";
++        "got_paid" => "&aได้รับ {money} จาก {name}", "&aRecebeu {money} de {name}";
++        "no_money" => "&cเงินไม่พอ (มี {money})", "&cDinheiro insuficiente (voce tem {money})";
++        "baltop" => "&eอันดับเงิน:", "&eMais ricos:";
+         "baltop_row" => "&f{rank}. {name} &a{money}", "&f{rank}. {name} &a{money}";
+         "eco" => "&aเงินของ {name} ตอนนี้ {money}", "&aBalance of {name} is now {money}";
+         "broadcast" => "&6[ประกาศ]&r {message}", "&6[Broadcast]&r {message}";
+@@ -150,7 +150,7 @@ pub fn text(lang: &str, key: &str) -> &'static str {
+         "invsee" => "&eกระเป๋าของ {name}: &f{list}", "&eInventory of {name}: &f{list}";
+         "invsee_armor" => "&eชุดเกราะและมือรอง: &f{list}", "&eArmor and off hand: &f{list}";
+         "inv_cleared" => "&aล้างกระเป๋าของ {name} แล้ว", "&aInventory of {name} cleared";
+-        "hand_empty" => "&cถือไอเท็มไว้ในมือก่อน", "&cHold an item first";
++        "hand_empty" => "&cถือไอเท็มไว้ในมือก่อน", "&cSegure um item na mao primeiro";
+         "hat" => "&aสวมไอเท็มเป็นหมวกแล้ว", "&aItem is now your hat";
+         "more" => "&aเติมไอเท็มในมือจนเต็มแล้ว", "&aStack filled";
+         "item_bad" => "&cไม่รู้จักไอเท็ม {arg}", "&cUnknown item {arg}";
+@@ -178,12 +178,12 @@ pub fn text(lang: &str, key: &str) -> &'static str {
+         "jump_none" => "&cไม่มีบล็อกในระยะที่มองอยู่", "&cNo block in sight";
+         "smite" => "&aฟ้าผ่า {name}", "&aLightning struck {name}";
+         "ext" => "&aดับไฟให้ {name} แล้ว", "&a{name} extinguished";
+-        "worth" => "&e{item} ขายได้ชิ้นละ &a{money}", "&e{item} sells for &a{money}&e each";
+-        "worth_none" => "&cเซิร์ฟไม่รับซื้อ {item}", "&cThe server does not buy {item}";
+-        "sell_none" => "&cไม่มีของที่ขายได้", "&cNothing to sell";
+-        "sold" => "&aขาย {count} ชิ้น ได้ &f{money} &7(คงเหลือ {balance})", "&aSold {count} items for &f{money} &7(balance {balance})";
+-        "paytoggle" => "&eรับเงินจากผู้เล่นอื่น: {state}", "&eAccept payments: {state}";
+-        "pay_off" => "&c{name} ปิดรับเงินอยู่", "&c{name} does not accept payments";
++        "worth" => "&e{item} ขายได้ชิ้นละ &a{money}", "&e{item} vende por &a{money}&e cada";
++        "worth_none" => "&cเซิร์ฟไม่รับซื้อ {item}", "&cO servidor nao compra {item}";
++        "sell_none" => "&cไม่มีของที่ขายได้", "&cNada para vender";
++        "sold" => "&aขาย {count} ชิ้น ได้ &f{money} &7(คงเหลือ {balance})", "&aVendeu {count} itens por &f{money} &7(saldo {balance})";
++        "paytoggle" => "&eรับเงินจากผู้เล่นอื่น: {state}", "&eAceitar pagamentos: {state}";
++        "pay_off" => "&c{name} ปิดรับเงินอยู่", "&c{name} nao aceita pagamentos";
+         "nick_taken" => "&cชื่อเล่นนี้ซ้ำกับชื่อของผู้เล่นคนอื่น", "&cThat nickname is another player's name";
+         "perm_not_yours" => "&cให้สิทธิ์ {node} ไม่ได้ เพราะคุณเองไม่มีสิทธิ์นี้", "&cYou cannot grant {node}: you do not have it yourself";
+         "none" => "ไม่มี", "none";
+@@ -206,22 +206,22 @@ pub fn text(lang: &str, key: &str) -> &'static str {
+         "invsee_self" => "&cเปิดกระเป๋าตัวเองด้วยคำสั่งนี้ไม่ได้", "&cYou cannot open your own inventory this way";
+         "win_gone" => "&eผู้เล่นออกจากเกมแล้ว หน้าต่างถูกปิด", "&eThe player left, the window was closed";
+         "shop_title" => "ร้านค้า", "Shop";
+-        "shop_empty" => "&cร้านค้ายังไม่มีสินค้า (shop.toml)", "&cThe shop has nothing for sale yet (shop.toml)";
+-        "shop_no_cat" => "&cไม่พบหมวด {name} (มี: {list})", "&cCategory {name} not found (categories: {list})";
+-        "shop_cat_lore" => "&7สินค้า {count} รายการ", "&7{count} items";
+-        "shop_buy_lore" => "&7ซื้อ &a{money} &8คลิกซ้าย (กด Shift ซื้อ {stack} ชิ้น)", "&7Buy &a{money} &8left click (Shift buys {stack})";
+-        "shop_sell_lore" => "&7ขาย &e{money} &8คลิกขวา (กด Shift ขายทั้งหมด)", "&7Sell &e{money} &8right click (Shift sells all)";
+-        "shop_prev" => "&eหน้าก่อน", "&ePrevious page";
+-        "shop_next" => "&eหน้าถัดไป", "&eNext page";
+-        "shop_page" => "&fหน้า {page}/{pages}", "&fPage {page}/{pages}";
+-        "shop_back" => "&eกลับไปเลือกหมวด", "&eBack to categories";
+-        "shop_balance" => "&eเงินของคุณ &a{money}", "&eYour balance &a{money}";
+-        "shop_no_buy" => "&cร้านไม่ได้ขาย {item}", "&cThe shop does not sell {item}";
+-        "shop_no_sell" => "&cร้านไม่รับซื้อ {item}", "&cThe shop does not buy {item}";
+-        "shop_full" => "&cกระเป๋าเต็ม", "&cYour inventory is full";
+-        "shop_none" => "&cคุณไม่มี {item} ให้ขาย", "&cYou have no {item} to sell";
+-        "shop_rich" => "&cเงินของคุณเต็มเพดานแล้ว ขายเพิ่มไม่ได้", "&cYour balance is at the limit, you cannot sell more";
+-        "shop_bought" => "&aซื้อ {item} {count} ชิ้น ราคา &f{money} &7(คงเหลือ {balance})", "&aBought {count} {item} for &f{money} &7(balance {balance})";
++        "shop_empty" => "&cร้านค้ายังไม่มีสินค้า (shop.toml)", "&cA loja ainda nao tem nada a venda";
++        "shop_no_cat" => "&cไม่พบหมวด {name} (มี: {list})", "&cCategoria {name} nao encontrada (categorias: {list})";
++        "shop_cat_lore" => "&7สินค้า {count} รายการ", "&7{count} itens";
++        "shop_buy_lore" => "&7ซื้อ &a{money} &8คลิกซ้าย (กด Shift ซื้อ {stack} ชิ้น)", "&7Comprar &a{money} &8clique esquerdo (Shift compra {stack})";
++        "shop_sell_lore" => "&7ขาย &e{money} &8คลิกขวา (กด Shift ขายทั้งหมด)", "&7Vender &e{money} &8clique direito (Shift vende tudo)";
++        "shop_prev" => "&eหน้าก่อน", "&ePagina anterior";
++        "shop_next" => "&eหน้าถัดไป", "&eProxima pagina";
++        "shop_page" => "&fหน้า {page}/{pages}", "&fPagina {page}/{pages}";
++        "shop_back" => "&eกลับไปเลือกหมวด", "&eVoltar as categorias";
++        "shop_balance" => "&eเงินของคุณ &a{money}", "&eSeu saldo &a{money}";
++        "shop_no_buy" => "&cร้านไม่ได้ขาย {item}", "&cA loja nao vende {item}";
++        "shop_no_sell" => "&cร้านไม่รับซื้อ {item}", "&cA loja nao compra {item}";
++        "shop_full" => "&cกระเป๋าเต็ม", "&cSeu inventario esta cheio";
++        "shop_none" => "&cคุณไม่มี {item} ให้ขาย", "&cVoce nao tem {item} para vender";
++        "shop_rich" => "&cเงินของคุณเต็มเพดานแล้ว ขายเพิ่มไม่ได้", "&cSeu saldo esta no limite, nao da para vender mais";
++        "shop_bought" => "&aซื้อ {item} {count} ชิ้น ราคา &f{money} &7(คงเหลือ {balance})", "&aComprou {count} {item} por &f{money} &7(saldo {balance})";
+         "repair_none" => "&eไม่มีไอเท็มที่ต้องซ่อม", "&eNothing needs repair";
+         "repaired" => "&aซ่อมไอเท็ม {count} ชิ้นให้ {name} แล้ว", "&aRepaired {count} items for {name}";
+         "sudo_higher" => "&cสั่งแทน {name} ไม่ได้ เพราะมีระดับ op สูงกว่าคุณ", "&cYou cannot act for {name}: their operator level is above yours";
 diff --git a/basics/src/more.rs b/basics/src/more.rs
 index dec9967..4382c8a 100644
 --- a/basics/src/more.rs
@@ -122,7 +219,7 @@ index 58b5407..77596fc 100644
              kits: c::load_config("kits.toml"),
              applied: HashMap::new(),
 diff --git a/basics/src/store.rs b/basics/src/store.rs
-index 73d7c42..dac6eda 100644
+index 73d7c42..eb28082 100644
 --- a/basics/src/store.rs
 +++ b/basics/src/store.rs
 @@ -40,6 +40,10 @@ pub fn dim_name(dim: &str) -> &str {
@@ -202,12 +299,12 @@ index 73d7c42..dac6eda 100644
      let frac = cents % 100;
      let body = if frac == 0 { grouped } else { format!("{grouped}.{frac:02}") };
 -    format!("{}{symbol}{body}", if neg { "-" } else { "" })
-+    let body = format!("{}{body}", if neg { "-" } else { "" });
++    let sign = if neg { "-" } else { "" };
 +    // MINEVATES PATCH: a format with `{n}` puts the amount where it says (`70 pilas`)
 +    if symbol.contains("{n}") {
-+        return symbol.replace("{n}", &body);
++        return symbol.replace("{n}", &format!("{sign}{body}"));
 +    }
-+    format!("{symbol}{body}")
++    format!("{sign}{symbol}{body}")
  }
  
  /// Move money; returns false (and changes nothing) when `from` cannot pay.

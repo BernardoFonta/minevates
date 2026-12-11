@@ -28,6 +28,9 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
 - `basics`: nome da moeda. `currency-format = "{n} pilas"` no `config.toml`
   mostra o dinheiro como `70 pilas`. O `basics` oficial ignora essa chave e
   volta a mostrar `currency-symbol` (`$70`).
+- `basics`: mensagens da loja (`/shop`) e da economia (`/balance`, `/pay`,
+  `/sell`, `/worth`, `/baltop`) em português, no lugar do inglês, em `lang.rs`.
+  Numa versão nova, reaplique ou traduza de novo.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
@@ -42,7 +45,7 @@ Arquivos nesta pasta:
 
 - `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
-  sha256 `283425ee09ec1e4c7abea74690a75769953747b22679a514f2767646e5aeac06`
+  sha256 `60758e8abd701fff8b8a2e328467fb629fd4aa27f218e263e04d25a3a80c251d`
 - `clans-0.10.1-minevates.wasm`
   sha256 `8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1`
 
