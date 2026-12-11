@@ -274,6 +274,55 @@ index 49f8595..885e59d 100644
              }
              other => return Err(format!("unknown kind {other}")),
          };
+diff --git a/graves/src/plugin.rs b/graves/src/plugin.rs
+index 7499350..776e637 100644
+--- a/graves/src/plugin.rs
++++ b/graves/src/plugin.rs
+@@ -27,6 +27,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
+ const P: &str = "&8[&7Graves&8]&r ";
+ const FILE: &str = "graves.json";
+ const SHOW: f64 = 48.0;
++/// MINEVATES PATCH: ticks between the click and the opening (1 s at 20 TPS).
++const OPEN_DELAY: u64 = 20;
+ 
+ struct Shown {
+     entities: Vec<Entity>,
+@@ -38,7 +40,8 @@ struct State {
+     yard: Yard,
+     shown: HashMap<u64, Shown>,
+     boxes: HashMap<i32, u64>,
+-    opens: Vec<(String, u64)>,
++    /// MINEVATES PATCH: (player, grave, tick clicked). Opened a few ticks later, see `OPEN_DELAY`.
++    opens: Vec<(String, u64, u64)>,
+     tick: u64,
+ }
+ 
+@@ -240,7 +243,13 @@ fn on_tick(server: Server) {
+     if st.tick == 40 {
+         c::game::sweep(&server, NS);
+     }
+-    for (player, id) in std::mem::take(&mut st.opens) {
++    // MINEVATES PATCH: opening removes the grave's entities. Done at once, another plugin could
++    // still be handling the same click, and Pumpkin 0.2.2 panics ("entity not found",
++    // pumpkin-wasm-host-v0_1 events/player.rs) when it looks the entity up after that plugin.
++    let now_tick = st.tick;
++    let (due, wait): (Vec<_>, Vec<_>) = std::mem::take(&mut st.opens).into_iter().partition(|(_, _, at)| now_tick >= at + OPEN_DELAY);
++    st.opens = wait;
++    for (player, id, _) in due {
+         if let Some(p) = c::game::online(&server, &player) {
+             open(st, &p, id);
+         }
+@@ -286,8 +295,8 @@ impl EventHandler<PlayerInteractEntityEvent> for OnClick {
+             && let Some(id) = st.boxes.get(&e.entity_id).copied()
+         {
+             e.cancelled = true;
+-            if !matches!(e.action, EntityInteractionAction::Attack) && !st.opens.iter().any(|(_, g)| *g == id) {
+-                st.opens.push((c::game::key(&e.player), id));
++            if !matches!(e.action, EntityInteractionAction::Attack) && !st.opens.iter().any(|(_, g, _)| *g == id) {
++                st.opens.push((c::game::key(&e.player), id, st.tick));
+             }
+         }
+         e
 diff --git a/oldpvp/Cargo.toml b/oldpvp/Cargo.toml
 new file mode 100644
 index 0000000..fd0a515
