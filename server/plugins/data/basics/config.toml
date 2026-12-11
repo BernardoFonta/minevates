@@ -19,6 +19,7 @@ motd = [
   "&f3. &7Libere amigos para construir: &b/trust <nick>",
   "&f4. &7Marque sua casa com &b/sethome &7e volte com &b/home",
   "&f5. &7Clans: veja como funcionam em &b/clantutorial",
+  "&f6. &7Dinheiro, loja e recompensas: &b/economia",
   "&7Voltar ao spawn: &b/spawn   &7Rever este guia: &b/tutorial",
   "&7Apoio: &fEnd Hosting &7- &bdati.dev.br",
 ]
@@ -63,6 +64,7 @@ tutorial = "motd"
 ajuda = "motd"
 clanajuda = "clantutorial"
 clans-ajuda = "clantutorial"
+dinheiro = "economia"
 
 [warp-cost]
 

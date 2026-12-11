@@ -1,4 +1,9 @@
-# Minevates: so itens que nao saem de fazenda automatica podem ser vendidos.
+# Minevates: so itens que nao saem de fazenda automatica, ou com limite diario por jogador.
 [items]
 "minecraft:coal" = 1.0
 "minecraft:diamond" = 30.0
+"minecraft:gold_ingot" = 10.0
+
+# Maximo que cada jogador vende por dia com /sell (o dia vira a meia-noite de Brasilia).
+[limits]
+"minecraft:gold_ingot" = 16

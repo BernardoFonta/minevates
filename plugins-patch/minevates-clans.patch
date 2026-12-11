@@ -1,3 +1,78 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index ac6b559..5be12a9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [workspace]
+ resolver = "3"
+-members = ["common", "pregen", "bedrock","basics", "tablist", "worldtools", "blocklog", "perms", "scripts-plugin", "login", "monitor", "discordlink", "worldmap", "claims", "cleaner", "motd", "placeholders", "skins", "resourcepack", "imagemap", "customitems", "models", "mobs", "cosmetics", "crops", "npcs", "furniture", "crates", "pets", "jobs", "quests", "market", "graves", "rewards", "skills", "clans", "veinminer", "regions", "chatguard", "voice", "webserver", "packfile", "tools/mcbot"]
++members = ["common", "pregen", "bedrock","basics", "tablist", "worldtools", "blocklog", "perms", "scripts-plugin", "login", "monitor", "discordlink", "worldmap", "claims", "cleaner", "motd", "placeholders", "skins", "resourcepack", "imagemap", "customitems", "models", "mobs", "cosmetics", "crops", "npcs", "furniture", "crates", "pets", "jobs", "quests", "market", "graves", "rewards", "skills", "clans", "veinminer", "regions", "chatguard", "voice", "webserver", "packfile", "tools/mcbot", "oldpvp"]
+ 
+ [workspace.package]
+ version = "0.10.1"
+diff --git a/basics/src/extra.rs b/basics/src/extra.rs
+index e546e29..565fa5c 100644
+--- a/basics/src/extra.rs
++++ b/basics/src/extra.rs
+@@ -725,6 +725,16 @@ pub(crate) fn run(name: &str, st: &mut State, sender: &CommandSender, server: &S
+                 Some(_) => usage!("/sell <hand|all>"),
+             };
+             let (mut total, mut count) = (0.0f64, 0u32);
++            // MINEVATES PATCH: daily limits per item (worth.toml [limits]); the day is Brasília's.
++            let today = (now_secs() as i64 - 3 * 3600).div_euclid(86_400);
++            {
++                let d = st.data(&p);
++                if d.sold_day != today {
++                    d.sold_day = today;
++                    d.sold.clear();
++                }
++            }
++            let mut capped = false;
+             for slot in slots {
+                 let Some(s) = p.get_inventory_item(slot) else { continue };
+                 let (id, n) = (s.get_registry_key(), s.get_count());
+@@ -733,12 +743,38 @@ pub(crate) fn run(name: &str, st: &mut State, sender: &CommandSender, server: &S
+                     continue;
+                 }
+                 if let Some(price) = st.worth.price(&id) {
+-                    p.set_inventory_item(slot, None);
+-                    total += price * f64::from(n);
+-                    count += u32::from(n);
++                    let mut take = u32::from(n);
++                    if let Some(max) = st.worth.limit(&id) {
++                        let short = id.strip_prefix("minecraft:").unwrap_or(&id).to_owned();
++                        let used = st.data(&p).sold.get(&short).copied().unwrap_or(0);
++                        take = take.min(max.saturating_sub(used));
++                        if take < u32::from(n) {
++                            capped = true;
++                        }
++                        if take == 0 {
++                            continue;
++                        }
++                        *st.data(&p).sold.entry(short).or_insert(0) += take;
++                    }
++                    if take == u32::from(n) {
++                        p.set_inventory_item(slot, None);
++                    } else {
++                        s.set_count(n - take as u8);
++                        p.set_inventory_item(slot, Some(s));
++                    }
++                    total += price * f64::from(take);
++                    count += take;
+                 }
+             }
++            if capped {
++                c::tell(&p, "&eVoce atingiu o limite diario de venda de algum item. O resto ficou no inventario; o limite renova a meia-noite.");
++            }
+             if count == 0 {
++                if capped {
++                    let k = key(&p.get_id());
++                    st.save(&k);
++                    return vec![];
++                }
+                 return say("sell_none", &[]);
+             }
+             let sym = st.cfg.currency_symbol.clone();
 diff --git a/basics/src/more.rs b/basics/src/more.rs
 index dec9967..4382c8a 100644
 --- a/basics/src/more.rs
@@ -24,6 +99,68 @@ index dec9967..4382c8a 100644
      ];
      let colored = player_perm(p, "chat.color");
      for r in server.get_all_players() {
+diff --git a/basics/src/store.rs b/basics/src/store.rs
+index 73d7c42..44871a0 100644
+--- a/basics/src/store.rs
++++ b/basics/src/store.rs
+@@ -40,6 +40,10 @@ pub fn dim_name(dim: &str) -> &str {
+ #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+ #[serde(default)]
+ pub struct PlayerData {
++    /// MINEVATES PATCH: day (Brasília) of the counts in `sold`, for the /sell limits.
++    pub sold_day: i64,
++    /// MINEVATES PATCH: items sold with /sell today, by short id (`gold_ingot`).
++    pub sold: BTreeMap<String, u32>,
+     pub name: String,
+     pub homes: BTreeMap<String, Loc>,
+     pub back: Option<Loc>,
+@@ -412,6 +416,8 @@ pub fn parse_item(s: &str) -> Option<(String, u8)> {
+ #[serde(default)]
+ pub struct Worth {
+     pub items: BTreeMap<String, f64>,
++    /// MINEVATES PATCH: most of an item one player may sell with /sell per day (missing = no limit).
++    pub limits: BTreeMap<String, u32>,
+ }
+ 
+ impl Default for Worth {
+@@ -425,11 +431,17 @@ impl Default for Worth {
+             ("minecraft:emerald", 25.0),
+             ("minecraft:diamond", 100.0),
+         ];
+-        Worth { items: items.into_iter().map(|(k, v)| (k.to_owned(), v)).collect() }
++        Worth { items: items.into_iter().map(|(k, v)| (k.to_owned(), v)).collect(), limits: BTreeMap::new() }
+     }
+ }
+ 
+ impl Worth {
++    /// MINEVATES PATCH: daily /sell limit of an item, under either name form.
++    pub fn limit(&self, key: &str) -> Option<u32> {
++        let short = key.strip_prefix("minecraft:").unwrap_or(key);
++        self.limits.get(key).or_else(|| self.limits.get(short)).or_else(|| self.limits.get(&format!("minecraft:{short}"))).copied()
++    }
++
+     /// Price of one item; `None` when the server does not buy it.
+     pub fn price(&self, key: &str) -> Option<f64> {
+         // The server names items without the namespace (`diamond`); the file may use either form
+@@ -1408,3 +1420,18 @@ mod tests {
+         assert_eq!((p.balance, p.playtime, p.homes.len()), (12.5, 77, 1));
+     }
+ }
++
++#[cfg(test)]
++mod minevates_limit_tests {
++    use super::Worth;
++
++    #[test]
++    fn limit_by_either_name() {
++        let w: Worth = toml::from_str("[items]\ngold_ingot = 15.0\n[limits]\n\"minecraft:gold_ingot\" = 32\n").unwrap();
++        assert_eq!(w.limit("gold_ingot"), Some(32));
++        assert_eq!(w.limit("minecraft:gold_ingot"), Some(32));
++        assert_eq!(w.limit("diamond"), None);
++        let old: Worth = toml::from_str("[items]\ncoal = 1.0\n").unwrap();
++        assert!(old.limits.is_empty());
++    }
++}
 diff --git a/clans/src/defs.rs b/clans/src/defs.rs
 index 6844a02..8fd5e96 100644
 --- a/clans/src/defs.rs
@@ -137,3 +274,121 @@ index 49f8595..885e59d 100644
              }
              other => return Err(format!("unknown kind {other}")),
          };
+diff --git a/oldpvp/Cargo.toml b/oldpvp/Cargo.toml
+new file mode 100644
+index 0000000..fd0a515
+--- /dev/null
++++ b/oldpvp/Cargo.toml
+@@ -0,0 +1,14 @@
++[package]
++name = "oldpvp"
++version.workspace = true
++edition.workspace = true
++license.workspace = true
++publish.workspace = true
++description = "Minevates: melee without the attack cooldown (1.8-style hits)"
++
++# WASM component plugin: build with `cargo build --release --target wasm32-wasip2 -p oldpvp`.
++[lib]
++crate-type = ["cdylib", "rlib"]
++
++[target.'cfg(target_family = "wasm")'.dependencies]
++pumpkin-plugin-api.workspace = true
+diff --git a/oldpvp/src/lib.rs b/oldpvp/src/lib.rs
+new file mode 100644
+index 0000000..d4aae43
+--- /dev/null
++++ b/oldpvp/src/lib.rs
+@@ -0,0 +1,31 @@
++//! OldPvP (Minevates): hits without the attack cooldown, as before Minecraft 1.9.
++//!
++//! Pumpkin 0.2.2 reads attack speed only from the held item's `minecraft:base_attack_speed`
++//! modifier (the player's own attribute is ignored), so the plugin raises that modifier on the
++//! weapon or tool in the main hand. Client and server then both see a full charge at once.
++
++/// Added to the base speed of 4: with 44 attacks per second a hit is always fully charged
++/// (Pumpkin and the client need at least 40 at 20 TPS).
++pub const FAST: f64 = 40.0;
++
++/// Does this item need changing? Only items that carry a vanilla attack speed (weapons, tools)
++/// and are not changed yet; anything else already swings at full speed.
++pub fn needs_change(base_attack_speed: Option<f64>) -> bool {
++    base_attack_speed.is_some_and(|amount| amount < FAST)
++}
++
++#[cfg(target_family = "wasm")]
++mod plugin;
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn only_slow_weapons_change() {
++        assert!(needs_change(Some(-2.4))); // sword
++        assert!(needs_change(Some(-3.0))); // axe
++        assert!(!needs_change(Some(FAST))); // already done
++        assert!(!needs_change(None)); // block, food, empty hand
++    }
++}
+diff --git a/oldpvp/src/plugin.rs b/oldpvp/src/plugin.rs
+new file mode 100644
+index 0000000..c1569cf
+--- /dev/null
++++ b/oldpvp/src/plugin.rs
+@@ -0,0 +1,55 @@
++//! Pumpkin WASM glue for OldPvP.
++use pumpkin_plugin_api::enchantment::AttributeModifierSlot;
++use pumpkin_plugin_api::scheduler::SchedulerExt;
++use pumpkin_plugin_api::{Attribute, AttributeModifier, Context, ItemAttributeModifier, ModifierOperation, Plugin, PluginMetadata, Server, register_plugin};
++
++use crate::{FAST, needs_change};
++
++const ID: &str = "minecraft:base_attack_speed";
++
++/// Every half second: the item in each player's main hand.
++// ponytail: polls the held item; switch to the held-item and pickup events if many players
++// make this show up in the tick time.
++fn on_tick(server: Server) {
++    for p in server.get_all_players() {
++        let slot = p.get_selected_slot();
++        let Some(stack) = p.get_inventory_item(slot) else { continue };
++        let speed = stack.get_attribute_modifiers().into_iter().find(|m| m.attribute == Attribute::AttackSpeed && m.modifier.id == ID);
++        if !needs_change(speed.as_ref().map(|m| m.modifier.amount)) {
++            continue;
++        }
++        let slot_kind = speed.map_or(AttributeModifierSlot::MainHand, |m| m.slot);
++        stack.add_attribute_modifier(&ItemAttributeModifier {
++            attribute: Attribute::AttackSpeed,
++            modifier: AttributeModifier { id: ID.into(), amount: FAST, operation: ModifierOperation::Add },
++            slot: slot_kind,
++        });
++        p.set_inventory_item(slot, Some(stack));
++    }
++}
++
++struct OldPvp;
++
++impl Plugin for OldPvp {
++    fn new() -> Self {
++        OldPvp
++    }
++
++    fn metadata(&self) -> PluginMetadata {
++        PluginMetadata {
++            name: "oldpvp".into(),
++            version: env!("CARGO_PKG_VERSION").into(),
++            authors: vec!["Minevates".into()],
++            description: "Hits without the attack cooldown (1.8-style)".into(),
++            dependencies: vec![],
++            permissions: vec![],
++        }
++    }
++
++    fn on_load(&self, context: Context) -> Result<(), String> {
++        context.schedule_repeating_task(10, 10, on_tick);
++        Ok(())
++    }
++}
++
++register_plugin!(OldPvp);

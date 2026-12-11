@@ -2,7 +2,8 @@
 
 Dois plugins do servidor NÃO são os oficiais: `basics` e `clans`. Os dois são
 a versão 0.10.1 da coleção https://github.com/artmasster/pumpkin-plugins com
-alterações nossas, todas marcadas no código com `MINEVATES PATCH`.
+alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceiro,
+`oldpvp`, é nosso por inteiro (pasta `oldpvp/` dentro do patch).
 
 ## O que muda
 
@@ -14,17 +15,29 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`.
   se o clan não escolheu). O `chat-format` em `plugins/data/basics/config.toml`
   usa a variável `{clan}`, que vira `[TAG] ` para quem está em um clan e fica
   vazia para quem não está.
+- `basics`: limite diário de venda por item no `/sell`. A seção `[limits]` do
+  `plugins/data/basics/worth.toml` diz quanto cada jogador vende por dia
+  (hoje: 16 lingotes de ouro). O dia vira à meia-noite de Brasília. O
+  `basics` oficial ignora essa seção, ou seja, sem o patch o ouro passa a ser
+  vendido sem limite: tire o ouro do `worth.toml` se voltar ao oficial.
+- `oldpvp`: tira a recarga do ataque (PvP como antes da 1.9). A cada meio
+  segundo, aumenta a velocidade de ataque da arma ou ferramenta na mão do
+  jogador. A mudança fica gravada no item: se o plugin for removido, os itens
+  já alterados continuam sem recarga.
 
 O `basics` oficial não pergunta ao `clans` qual é a tag, e o `clans` oficial
 não tem cor de tag.
 
 Arquivos nesta pasta:
 
-- `minevates-clans.patch`: todas as alterações (basics e clans).
+- `minevates-clans.patch`: todas as alterações (basics, clans e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
-  sha256 `5667c11684aac77f43053e892db373f72886e594601ed0c62323f706e88e76f9`
+  sha256 `8e1f89cdc5d710ef626e556843f0a91a7758fcc4a6f089b682ad5318cfa8b15f`
 - `clans-0.10.1-minevates.wasm`
   sha256 `8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1`
+
+- `oldpvp-minevates.wasm`
+  sha256 `66a94906cef6e45b7ef18245c1fb0860cf8522380ec52fc4a5604e8009fa39a2`
 
 Os originais estão na pasta `plugins/` do servidor como
 `basics.wasm.oficial-0.10.1.bak` e `clans.wasm.oficial-0.10.1.bak`.
@@ -40,11 +53,12 @@ Os originais estão na pasta `plugins/` do servidor como
        git checkout <versão nova>
        git apply minevates-clans.patch
        rustup target add wasm32-wasip2
-       cargo test -p clans
-       cargo build --release --target wasm32-wasip2 -p basics -p clans
-       # resultado: target/wasm32-wasip2/release/basics.wasm e clans.wasm
+       cargo test -p clans -p basics -p oldpvp
+       cargo build --release --target wasm32-wasip2 -p basics -p clans -p oldpvp
+       # resultado: target/wasm32-wasip2/release/{basics,clans,oldpvp}.wasm
 
-3. Atualize sempre os dois juntos.
+3. Atualize sempre `basics` e `clans` juntos. O `oldpvp` só depende da API de
+   plugins do Pumpkin: recompile se uma versão nova do Pumpkin não carregá-lo.
 4. Se voltar ao `basics` oficial, tire `{clan}` do `chat-format`, senão o
    texto `{clan}` aparece literalmente no chat. Se voltar ao `clans` oficial,
    as cores escolhidas são ignoradas (o campo `color` em `clans.json` sobra,

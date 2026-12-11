@@ -1,0 +1,11 @@
+command /economia:
+	trigger:
+		send "&a&lEconomia do Minevates"
+		send "&f1. &7Seu dinheiro: &b/balance &7- ranking: &b/baltop"
+		send "&f2. &7Todo dia: &b/daily &7(sequencia de 7 dias; perder um dia recomeca)"
+		send "&f3. &7Jogando: &a$10 &7a cada 30 min e &a$50 &7na primeira hora"
+		send "&f4. &7Venda: &b/sell hand &7ou &b/sell all &7- preco: &b/worth <item>"
+		send "&f5. &7O servidor compra carvao &a$1&7, diamante &a$30 &7e ouro &a$10 &7(ate 16 ouros por dia)"
+		send "&f6. &7Compre blocos, comida e minerios: &b/shop"
+		send "&f7. &7Pague alguem: &b/pay <nick> <valor> &7- recusar: &b/paytoggle"
+		send "&7Itens renomeados ou encantados nao sao vendidos."

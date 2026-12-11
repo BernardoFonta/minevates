@@ -291,6 +291,11 @@ blocked_permissions = []
 
 [plugins.overrides.scripts.environment]
 
+[plugins.overrides.oldpvp]
+enabled = true
+allowed_permissions = []
+blocked_permissions = []
+
 [plugins.overrides.regions]
 enabled = true
 allowed_permissions = ["fs.read.data", "fs.write.data"]
