@@ -44,6 +44,11 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
   diário de `worth.toml [limits]` que o `/sell`; os dois somam no mesmo contador.
   Com o `basics` oficial, não ponha `sell` no ouro do `shop.toml`, ou a loja
   compra ouro sem limite.
+- Combate (`basics` e `clans`): um golpe de jogador em jogador marca os dois por
+  15 s (`combat-tag-seconds` no `config.toml` do basics; no clans é fixo). Nesse
+  tempo nenhum teleporte do basics (`/spawn`, `/home`, `/warp`, `/tpa`, `/back`,
+  `/rtp`) nem o `/clan home` funciona, e um teleporte que estava esperando é
+  cancelado. Morrer tira a marca. Admins com `basics:bypass.combat` passam.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
@@ -58,9 +63,9 @@ Arquivos nesta pasta:
 
 - `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
-  sha256 `8894c8224aed543fc2b75b826bebfc782eaa0d1f19ce27295214d244dc421b21`
+  sha256 `1fe4ad3788a38c7a8b4ee75e36f440f8f1b188a8508c2d3db8e9f233fde57c8c`
 - `clans-0.10.1-minevates.wasm`
-  sha256 `8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1`
+  sha256 `0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d`
 
 - `graves-0.10.1-minevates.wasm`
   sha256 `da210d965b8a8e68e374aa40ee5dd10781c7f7d1c84243dcf1e42da17042608a`

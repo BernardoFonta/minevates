@@ -590,10 +590,40 @@ index dec9967..4382c8a 100644
      let colored = player_perm(p, "chat.color");
      for r in server.get_all_players() {
 diff --git a/basics/src/plugin.rs b/basics/src/plugin.rs
-index 58b5407..620ced3 100644
+index 58b5407..f8dc516 100644
 --- a/basics/src/plugin.rs
 +++ b/basics/src/plugin.rs
-@@ -572,7 +572,7 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
+@@ -13,6 +13,7 @@ use pumpkin_plugin_api::common::GameMode;
+ use pumpkin_plugin_api::events::{
+     EventHandler, EventPriority, FromIntoEvent, InventoryClickEvent, InventoryCloseEvent, PlayerChatEvent, PlayerCommandSendEvent,
+     PlayerDeathEvent, PlayerJoinEvent, PlayerLeaveEvent, PlayerRespawnEvent, PlayerTeleportEvent,
++    EntityDamageByEntityEvent,
+ };
+ use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
+ use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
+@@ -210,6 +211,8 @@ pub(crate) struct State {
+     /// Recent Basics commands per player (flood limit).
+     burst: HashMap<String, Burst>,
+     tpa_last: HashMap<String, Instant>,
++    /// MINEVATES PATCH: last PvP hit per player (combat tag).
++    combat: HashMap<String, Instant>,
+     /// /mutechat: only staff may talk.
+     pub chat_locked: bool,
+     pub started: Instant,
+@@ -448,6 +451,12 @@ pub(crate) fn teleport_for(st: &mut State, server: &Server, p: &Player, target:
+     let l = st.cfg.language.clone();
+     let k = key(&p.get_id());
+     let bypass = player_perm(p, "bypass.delay");
++    // MINEVATES PATCH: no teleport while in combat
++    let fight = combat_left(st, &k);
++    if fight > 0 && !player_perm(p, "bypass.combat") {
++        c::tell(p, &combat_msg(fight));
++        return;
++    }
+     if st.cfg.teleport_cooldown > 0 && !player_perm(p, "bypass.cooldown") {
+         if let Some(t) = st.last_tp.get(&k) {
+             let left = st.cfg.teleport_cooldown.saturating_sub(t.elapsed().as_secs());
+@@ -572,7 +581,7 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
      match name {
          "basics" => match arg(0) {
              Some("reload") => {
@@ -602,7 +632,7 @@ index 58b5407..620ced3 100644
                  st.ranks = c::load_config("ranks.toml");
                  st.kits = c::load_config("kits.toml");
                  st.worth = c::load_config("worth.toml");
-@@ -1069,6 +1069,15 @@ fn load_aliases(st: &mut State) -> Vec<String> {
+@@ -1069,6 +1078,15 @@ fn load_aliases(st: &mut State) -> Vec<String> {
  
  struct Cmd(&'static str);
  
@@ -618,7 +648,72 @@ index 58b5407..620ced3 100644
  impl CommandHandler for Cmd {
      fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
          if !perm(&sender, &format!("command.{}", self.0)) {
-@@ -1389,7 +1398,7 @@ impl Plugin for Basics {
+@@ -1187,6 +1205,8 @@ struct OnDeath;
+ impl EventHandler<PlayerDeathEvent> for OnDeath {
+     fn handle(&self, _server: Server, e: Data<PlayerDeathEvent>) -> Data<PlayerDeathEvent> {
+         if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
++            // MINEVATES PATCH: dying ends the combat tag
++            st.combat.remove(&key(&e.player.get_id()));
+             if st.cfg.back_on_death {
+                 let k = key(&e.player.get_id());
+                 let loc = loc_of(&e.player);
+@@ -1336,6 +1356,42 @@ fn tick_state(server: &Server) {
+     }
+ }
+ 
++/// MINEVATES PATCH: seconds of combat tag left for a player key (0 = free).
++pub(crate) fn combat_left(st: &State, k: &str) -> u64 {
++    let secs = st.cfg.combat_tag_seconds;
++    st.combat.get(k).map_or(0, |t| secs.saturating_sub(t.elapsed().as_secs()))
++}
++
++fn combat_msg(left: u64) -> String {
++    format!("&cVoce esta em combate! Espere {left}s para se teleportar.")
++}
++
++/// MINEVATES PATCH: a PvP hit tags both players for `combat-tag-seconds`.
++struct OnPvp;
++impl EventHandler<EntityDamageByEntityEvent> for OnPvp {
++    fn handle(&self, server: Server, e: Data<EntityDamageByEntityEvent>) -> Data<EntityDamageByEntityEvent> {
++        if e.cancelled {
++            return e;
++        }
++        let players = server.get_all_players();
++        let victim = players.iter().find(|p| p.as_entity().get_id() as i32 == e.entity_id);
++        let attacker = players.iter().find(|p| p.as_entity().get_id() as i32 == e.damager_id);
++        if let (Some(v), Some(a)) = (victim, attacker) {
++            let (vk, ak) = (key(&v.get_id()), key(&a.get_id()));
++            if vk != ak {
++                if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
++                    if st.cfg.combat_tag_seconds > 0 {
++                        let now = Instant::now();
++                        st.combat.insert(vk, now);
++                        st.combat.insert(ak, now);
++                    }
++                }
++            }
++        }
++        e
++    }
++}
++
+ fn tick_pending(st: &mut State, server: &Server) {
+     let l = st.cfg.language.clone();
+     let keys: Vec<String> = st.pending.keys().cloned().collect();
+@@ -1354,6 +1410,12 @@ fn tick_pending(st: &mut State, server: &Server) {
+                 continue;
+             }
+         }
++        // MINEVATES PATCH: a hit during the wait cancels the teleport
++        if !pt.start.0.is_nan() && combat_left(st, &k) > 0 && !player_perm(&p, "bypass.combat") {
++            st.pending.remove(&k);
++            c::tell(&p, &combat_msg(combat_left(st, &k)));
++            continue;
++        }
+         if Instant::now() >= pt.due {
+             if let Some(pt) = st.pending.remove(&k) {
+                 if let Some(loc) = resolve(server, &pt.target) {
+@@ -1389,7 +1451,7 @@ impl Plugin for Basics {
      fn on_load(&self, context: Context) -> Result<(), String> {
          c::init_data_dir(context.get_data_folder());
          let mut st = State {
@@ -627,7 +722,15 @@ index 58b5407..620ced3 100644
              ranks: c::load_config("ranks.toml"),
              kits: c::load_config("kits.toml"),
              applied: HashMap::new(),
-@@ -1433,6 +1442,7 @@ impl Plugin for Basics {
+@@ -1408,6 +1470,7 @@ impl Plugin for Basics {
+             names: HashMap::new(),
+             burst: HashMap::new(),
+             tpa_last: HashMap::new(),
++            combat: HashMap::new(),
+             chat_locked: false,
+             started: Instant::now(),
+             wins: HashMap::new(),
+@@ -1433,13 +1496,14 @@ impl Plugin for Basics {
          // The panel reads this to tell "loaded" from "installed, waiting for a restart"
          c::save_json("status.json", &serde_json::json!({ "version": VERSION, "loaded_at": now_secs() }));
          let kit_names: Vec<String> = st.kits.kits.keys().cloned().collect();
@@ -635,7 +738,15 @@ index 58b5407..620ced3 100644
          *lock() = Some(st);
  
          let reg = |node: String, default: PermissionDefault| {
-@@ -1468,6 +1478,15 @@ impl Plugin for Basics {
+             let _ = context.register_permission(&Permission { node, description: "Basics".into(), default, children: vec![] });
+         };
+         let op = || PermissionDefault::Op(PermissionLevel::Two);
+-        for extra in ["bypass.delay", "bypass.cooldown", "bypass.afkkick", "homes.unlimited", "warp.*", "kit.*", "chat.color"] {
++        for extra in ["bypass.combat", "bypass.delay", "bypass.cooldown", "bypass.afkkick", "homes.unlimited", "warp.*", "kit.*", "chat.color"] {
+             reg(format!("{NS}:{extra}"), op());
+         }
+         for kit in kit_names {
+@@ -1468,11 +1532,21 @@ impl Plugin for Basics {
              let cmd = Command::new(&names.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>(), "Basics").execute(Cmd(name)).then(args);
              context.register_command(cmd, &format!("{NS}:command.{name}"));
          }
@@ -651,8 +762,14 @@ index 58b5407..620ced3 100644
          context.register_event_handler(OnJoin, EventPriority::Normal, false)?;
          context.register_event_handler(OnLeave, EventPriority::Normal, false)?;
          context.register_event_handler(OnDeath, EventPriority::Lowest, false)?;
+         context.register_event_handler(OnRespawn, EventPriority::Normal, true)?;
+         context.register_event_handler(OnTeleport, EventPriority::Lowest, false)?;
++        context.register_event_handler(OnPvp, EventPriority::Highest, false)?;
+         context.register_event_handler(OnChat, EventPriority::Normal, true)?;
+         context.register_event_handler(OnClick, EventPriority::Normal, true)?;
+         context.register_event_handler(OnClose, EventPriority::Normal, true)?;
 diff --git a/basics/src/store.rs b/basics/src/store.rs
-index 73d7c42..eb28082 100644
+index 73d7c42..57d2f8c 100644
 --- a/basics/src/store.rs
 +++ b/basics/src/store.rs
 @@ -40,6 +40,10 @@ pub fn dim_name(dim: &str) -> &str {
@@ -666,25 +783,28 @@ index 73d7c42..eb28082 100644
      pub name: String,
      pub homes: BTreeMap<String, Loc>,
      pub back: Option<Loc>,
-@@ -116,6 +120,9 @@ pub struct Config {
+@@ -116,6 +120,11 @@ pub struct Config {
      /// Balance of a new player.
      pub starting_balance: f64,
      pub currency_symbol: String,
 +    /// MINEVATES PATCH: money as text with `{n}` for the amount (`{n} pilas`); wins over `currency-symbol`.
 +    /// A separate key so the official Basics, which ignores it, keeps showing `currency-symbol`.
 +    pub currency_format: String,
++    /// MINEVATES PATCH: seconds after a PvP hit (given or taken) in which no teleport works (0 = off).
++    pub combat_tag_seconds: u64,
      /// Send new players to /spawn on their first join.
      pub first_join_spawn: bool,
      /// Send every player to /spawn when they join.
-@@ -193,6 +200,7 @@ impl Default for Config {
+@@ -193,6 +202,8 @@ impl Default for Config {
              default_homes: 3,
              starting_balance: 0.0,
              currency_symbol: "$".into(),
 +            currency_format: String::new(),
++            combat_tag_seconds: 15,
              first_join_spawn: true,
              spawn_on_join: false,
              respawn_at_spawn: false,
-@@ -412,6 +420,8 @@ pub fn parse_item(s: &str) -> Option<(String, u8)> {
+@@ -412,6 +423,8 @@ pub fn parse_item(s: &str) -> Option<(String, u8)> {
  #[serde(default)]
  pub struct Worth {
      pub items: BTreeMap<String, f64>,
@@ -693,7 +813,7 @@ index 73d7c42..eb28082 100644
  }
  
  impl Default for Worth {
-@@ -425,11 +435,17 @@ impl Default for Worth {
+@@ -425,11 +438,17 @@ impl Default for Worth {
              ("minecraft:emerald", 25.0),
              ("minecraft:diamond", 100.0),
          ];
@@ -712,7 +832,7 @@ index 73d7c42..eb28082 100644
      /// Price of one item; `None` when the server does not buy it.
      pub fn price(&self, key: &str) -> Option<f64> {
          // The server names items without the namespace (`diamond`); the file may use either form
-@@ -547,6 +563,14 @@ pub fn parse_amount(s: &str) -> Option<f64> {
+@@ -547,6 +566,14 @@ pub fn parse_amount(s: &str) -> Option<f64> {
      (v.is_finite() && v > 0.0 && v < 1e15).then(|| (v * 100.0).round() / 100.0)
  }
  
@@ -727,7 +847,7 @@ index 73d7c42..eb28082 100644
  pub fn money(v: f64, symbol: &str) -> String {
      let neg = v < 0.0;
      let cents = (v.abs() * 100.0).round() as u64;
-@@ -560,7 +584,12 @@ pub fn money(v: f64, symbol: &str) -> String {
+@@ -560,7 +587,12 @@ pub fn money(v: f64, symbol: &str) -> String {
      }
      let frac = cents % 100;
      let body = if frac == 0 { grouped } else { format!("{grouped}.{frac:02}") };
@@ -741,7 +861,7 @@ index 73d7c42..eb28082 100644
  }
  
  /// Move money; returns false (and changes nothing) when `from` cannot pay.
-@@ -1408,3 +1437,28 @@ mod tests {
+@@ -1408,3 +1440,28 @@ mod tests {
          assert_eq!((p.balance, p.playtime, p.homes.len()), (12.5, 77, 1));
      }
  }
@@ -1557,10 +1677,26 @@ index 6844a02..801438b 100644
 +    }
 +}
 diff --git a/clans/src/plugin.rs b/clans/src/plugin.rs
-index 49f8595..6bc645b 100644
+index 49f8595..a36ba7e 100644
 --- a/clans/src/plugin.rs
 +++ b/clans/src/plugin.rs
-@@ -58,15 +58,15 @@ fn save(st: &State) {
+@@ -34,6 +34,15 @@ struct State {
+     invites: HashMap<String, (String, u64)>,
+     trips: Vec<Trip>,
+     tick: u64,
++    /// MINEVATES PATCH: tick of the last PvP hit per player (combat tag, no /clan home).
++    combat: HashMap<String, u64>,
++}
++
++/// MINEVATES PATCH: 15 s, the same as `combat-tag-seconds` in Basics.
++const COMBAT_TICKS: u64 = 15 * 20;
++
++fn combat_left(st: &State, who: &str) -> u64 {
++    st.combat.get(who).map_or(0, |at| (at + COMBAT_TICKS).saturating_sub(st.tick).div_ceil(20))
+ }
+ 
+ static STATE: Mutex<Option<State>> = Mutex::new(None);
+@@ -58,15 +67,15 @@ fn save(st: &State) {
  
  fn problem(th: bool, p: &Problem) -> String {
      let (t, e) = match p {
@@ -1585,7 +1721,7 @@ index 49f8595..6bc645b 100644
      };
      msg(th, t, e)
  }
-@@ -119,7 +119,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -119,7 +128,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
      let mine = st.book.of(&me).map(|cl| cl.tag.clone());
      match w.first().map(|s| s.to_ascii_lowercase()).as_deref() {
          Some("create") => {
@@ -1594,7 +1730,7 @@ index 49f8595..6bc645b 100644
              let clan_name = if name_text.trim().is_empty() { tag.clone() } else { name_text };
              if st.cfg.create_cost > 0.0 {
                  if st.book.of(&me).is_some() {
-@@ -127,14 +127,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -127,14 +136,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                  }
                  match c::game::money::withdraw(&name, st.cfg.create_cost) {
                      Some(Ok(_)) => {}
@@ -1612,7 +1748,7 @@ index 49f8595..6bc645b 100644
                  }
                  Err(e) => {
                      if st.cfg.create_cost > 0.0 {
-@@ -149,24 +149,24 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -149,24 +158,24 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
              if st.book.of(&me).and_then(|cl| cl.rank_of(&me)) < Some(Rank::Officer) {
                  return vec![problem(th, &Problem::NotAllowed)];
              }
@@ -1643,7 +1779,7 @@ index 49f8595..6bc645b 100644
                      Vec::new()
                  }
                  Err(e) => vec![problem(th, &e)],
-@@ -176,14 +176,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -176,14 +185,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
              Ok(()) => {
                  save(st);
                  if let Some(tag) = &mine {
@@ -1661,7 +1797,7 @@ index 49f8595..6bc645b 100644
              let done = match verb {
                  "kick" => st.book.kick(&me, &who),
                  "promote" => st.book.set_rank(&me, &who, Rank::Officer),
-@@ -194,9 +194,9 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -194,9 +203,9 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                  Ok(()) => {
                      save(st);
                      let line = match verb {
@@ -1674,7 +1810,7 @@ index 49f8595..6bc645b 100644
                      };
                      if let Some(tag) = &mine {
                          tell_clan(server, &st.book, tag, &line);
-@@ -213,14 +213,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -213,14 +222,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
          }
          Some("disband") => {
              if w.get(1).map(String::as_str) != Some("confirm") {
@@ -1691,7 +1827,7 @@ index 49f8595..6bc645b 100644
                          }
                      }
                      Vec::new()
-@@ -233,8 +233,8 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -233,8 +242,8 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                  Some(tag) => st.book.by_tag(tag),
                  None => st.book.of(&me),
              };
@@ -1702,7 +1838,7 @@ index 49f8595..6bc645b 100644
              let mut members = clan.members.clone();
              members.sort_by(|a, b| b.rank.cmp(&a.rank).then(a.name.cmp(&b.name)));
              out.extend(members.iter().map(|m| format!("&8- &f{} &7{}{}", m.name, m.rank.label(th), if c::game::online(server, &m.key).is_some() { " &a●" } else { "" })));
-@@ -263,16 +263,16 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -263,16 +272,20 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
              let at = p.get_position();
              clan.home = Some(Home { world: p.get_world().get_dimension(), x: at.0, y: at.1, z: at.2, yaw: p.get_yaw() });
              save(st);
@@ -1714,6 +1850,10 @@ index 49f8595..6bc645b 100644
              if clan.home.is_none() {
 -                return vec![msg(th, "&cแคลนยังไม่มีบ้าน (/clan sethome)", "&cThe clan has no home yet (/clan sethome)")];
 +                return vec![msg(th, "&cแคลนยังไม่มีบ้าน (/clan sethome)", "&cO clan ainda nao tem casa (/clan sethome)")];
++            }
++            let fight = combat_left(st, &me);
++            if fight > 0 {
++                return vec![format!("&cVoce esta em combate! Espere {fight}s para se teleportar.")];
              }
              st.trips.retain(|t| t.player != me);
              st.trips.push(Trip { player: me, at: st.tick + u64::from(st.cfg.home_delay) * 20, from: p.get_position() });
@@ -1722,7 +1862,7 @@ index 49f8595..6bc645b 100644
          }
          Some("ff") => {
              let Some(clan) = st.book.of_mut(&me) else { return vec![problem(th, &Problem::NotInAClan)] };
-@@ -282,25 +282,40 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+@@ -282,25 +295,40 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
              clan.friendly_fire = matches!(w.get(1).map(String::as_str), Some("on"));
              let on = clan.friendly_fire;
              save(st);
@@ -1769,16 +1909,58 @@ index 49f8595..6bc645b 100644
              ];
              if admin {
                  out.push(msg(th, "&f/clan delete <แท็ก> &7| &freload &7| &fversion", "&f/clan delete <tag> &7| &freload &7| &fversion"));
-@@ -324,7 +339,7 @@ fn on_tick(server: Server) {
+@@ -324,7 +352,11 @@ fn on_tick(server: Server) {
      for t in due {
          let Some(p) = c::game::online(&server, &t.player) else { continue };
          if c::game::dist2(p.get_position(), t.from) > 0.25 {
 -            c::action_bar(&p, &msg(th, "&cขยับแล้ว ยกเลิกการวาร์ป", "&cYou moved: the trip is off"));
 +            c::action_bar(&p, &msg(th, "&cขยับแล้ว ยกเลิกการวาร์ป", "&cVoce se mexeu: teleporte cancelado"));
++            continue;
++        }
++        if combat_left(st, &t.player) > 0 {
++            c::action_bar(&p, "&cVoce entrou em combate: teleporte cancelado");
              continue;
          }
          let Some(home) = st.book.of(&t.player).and_then(|cl| cl.home.clone()) else { continue };
-@@ -456,7 +471,7 @@ impl Plugin for Clans {
+@@ -343,17 +375,19 @@ impl EventHandler<EntityDamageByEntityEvent> for OnHit {
+         if e.cancelled {
+             return e;
+         }
+-        let Some(guard) = try_lock() else { return e };
+-        let Some(st) = guard.as_ref() else { return e };
+-        if st.book.clans.is_empty() {
+-            return e;
+-        }
++        let Some(mut guard) = try_lock() else { return e };
++        let Some(st) = guard.as_mut() else { return e };
+         let players = server.get_all_players();
+         let find = |id: i32| players.iter().find(|p| p.as_entity().get_id() as i32 == id).map(c::game::key);
+-        if let (Some(a), Some(b)) = (find(e.damager_id), find(e.entity_id))
+-            && st.book.friends(&a, &b)
+-        {
+-            e.cancelled = true;
++        if let (Some(a), Some(b)) = (find(e.damager_id), find(e.entity_id)) {
++            if !st.book.clans.is_empty() && st.book.friends(&a, &b) {
++                e.cancelled = true;
++            } else if a != b {
++                // MINEVATES PATCH: a real PvP hit tags both players
++                let now = st.tick;
++                st.combat.insert(a, now);
++                st.combat.insert(b, now);
++            }
+         }
+         e
+     }
+@@ -413,7 +447,7 @@ impl Plugin for Clans {
+         let cfg = c::load_config::<Config>("config.toml").cleaned();
+         let book: Book = c::load_json(FILE).unwrap_or_default();
+         c::log_info(&format!("{} clan(s)", book.clans.len()));
+-        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0 });
++        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new() });
+         let cmd = Command::new(&["clan".to_owned(), NS.to_owned()], "Clans").execute(Cmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
+         context.register_command(cmd, &format!("{NS}:use"));
+         let chat = Command::new(&["cc".to_owned()], "Clan chat").then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(ChatCmd));
+@@ -456,7 +490,7 @@ impl Plugin for Clans {
              }
              "clan" => {
                  let clan = st.book.of(&text("player"));
