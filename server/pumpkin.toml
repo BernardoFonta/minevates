@@ -94,8 +94,8 @@ address = "0.0.0.0:26568"
 encryption = true
 online_mode = false
 max_players = 1000
-view_distance = 16
-simulation_distance = 16
+view_distance = 10
+simulation_distance = 10
 keep_alive_time = 15
 motd = """
 §fMine§9vates §7- dati.dev.br
@@ -144,8 +144,8 @@ total_multiplier = 0.98
 enabled = true
 online_mode = true
 max_players = 1000
-view_distance = 16
-simulation_distance = 16
+view_distance = 10
+simulation_distance = 10
 motd = "Minevates | dati.dev.br | End Hosting"
 username_prefix = ""
 replace_username_spaces = true
@@ -318,6 +318,13 @@ allowed_permissions = ["fs.read.data", "fs.write.data"]
 blocked_permissions = []
 
 [plugins.overrides.claims.environment]
+
+[plugins.overrides.eventos]
+enabled = true
+allowed_permissions = ["fs.read.data", "fs.write.data", "http.outbound", "network.dns"]
+blocked_permissions = []
+
+[plugins.overrides.eventos.environment]
 
 [advancement]
 enabled = true

@@ -1,11 +1,19 @@
 # Minevates: plugins modificados (leia antes de atualizar)
 
-Três plugins do servidor NÃO são os oficiais: `basics`, `clans` e `graves`. Os três são
-a versão 0.10.1 da coleção https://github.com/artmasster/pumpkin-plugins com
-alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceiro,
-`oldpvp`, é nosso por inteiro. O código de todos está na pasta `plugins/` do
-repositório do Minevates: o commit `758fd35` é a coleção oficial sem mudanças, e
-os commits seguintes são as nossas alterações.
+Nenhum plugin do servidor é o oficial puro. Dez são a versão 0.10.1 da coleção
+https://github.com/artmasster/pumpkin-plugins com alterações nossas: `basics`, `clans`
+e `graves` mudam de comportamento (marcado no código com `MINEVATES PATCH`), e
+`blocklog`, `claims`, `login`, `perms`, `regions`, `rewards` e `skins` só foram
+traduzidos. Dois são nossos por inteiro: `oldpvp` e `eventos`. O `scripts` é o
+oficial. O código de todos está na pasta `plugins/` do repositório do Minevates:
+o commit `758fd35` é a coleção oficial sem mudanças, e os commits seguintes são as
+nossas alterações.
+
+## Manutenção
+
+Terças e quintas, às 7h (Brasília). Reinícios, plugins novos e correções entram
+nesse horário. Antes de reiniciar: `list` para ver quem está online, aviso no chat
+com `broadcast`, `save-all`. Fora do horário, só correção urgente, com aviso.
 
 ## O que muda
 
@@ -69,24 +77,49 @@ os commits seguintes são as nossas alterações.
   mesmo clique. Derrubou o servidor em 10/12/2026. Antes de voltar ao `graves`
   oficial, veja se o Pumpkin novo corrigiu isso.
 
+- `eventos`: nosso. Eventos relâmpago sorteados (corrida do chat, febre do
+  minério, drop em dobro), eventos agendados em `plugins/data/eventos/agenda.toml`
+  com avisos no jogo e no Discord, prêmios em pilas pelo `basics`. Desenho e
+  limites em `docs/eventos.md` do repositório. Comando `/evento` (admin:
+  `testar`, `iniciar`, `parar`, `sortear`, `status`, `discord`, `recarregar`).
+  O webhook do Discord vai em `plugins/data/eventos/config.toml`
+  (`discord-webhook`), só no painel: é segredo. Precisa de `fs.read.data`,
+  `fs.write.data`, `http.outbound` e `network.dns` no `pumpkin.toml`. Instalado
+  em 11/12/2026 com `relampago-ligado = false` (só testes).
+
 O `basics` oficial não pergunta ao `clans` qual é a tag, e o `clans` oficial
 não tem cor de tag.
 
-Arquivos nesta pasta:
+Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 
 - `basics-0.10.1-minevates.wasm`
   sha256 `aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059`
+- `blocklog-0.10.1-minevates.wasm`
+  sha256 `8ea2f5296251850404e7d407a8dcfd249ed4ae31afffbfc2a881226a5f30ba24`
+- `claims-0.10.1-minevates.wasm`
+  sha256 `d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445`
 - `clans-0.10.1-minevates.wasm`
   sha256 `0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d`
-
+- `eventos-minevates.wasm`
+  sha256 `57a49b6d0ebfd08406d60b237435aed7475356f3ca97c3bd5405afd5dbb54297`
 - `graves-0.10.1-minevates.wasm`
-  sha256 `da210d965b8a8e68e374aa40ee5dd10781c7f7d1c84243dcf1e42da17042608a`
+  sha256 `7811c7d55d5aa9cd547b8a4788cbd9df0129f2e248090d1767a9f83b6b262556`
+- `login-0.10.1-minevates.wasm`
+  sha256 `b7f24373d9af45228ca431e8cf7890ce90913745a044272db6d213675e4370f7`
 - `oldpvp-minevates.wasm`
   sha256 `35929bf63fe8cdecc83179a324c9d46aba07d8e0f8ec1a7d93c95aede0768f7a`
+- `perms-0.10.1-minevates.wasm`
+  sha256 `11b6a021638c7c0897aca0dcbde9809c898f794d4ad8f36833e84495d8fce8ac`
+- `regions-0.10.1-minevates.wasm`
+  sha256 `a931766a6f406e252b20399fc3c43d63ab09d4da7755fef5b76e212827d6ab3f`
+- `rewards-0.10.1-minevates.wasm`
+  sha256 `6711ac04b65c51a459b159360f5c0f0a95d88fa424ee842b9316475efe7712cd`
+- `skins-0.10.1-minevates.wasm`
+  sha256 `987ef39c9cce52cb014c00970de271435d86cdd25337982624293094eb5f3bee`
 
 Os originais estão na pasta `plugins/` do servidor como
-`basics.wasm.oficial-0.10.1.bak`, `clans.wasm.oficial-0.10.1.bak` e
-`graves.wasm.oficial-0.10.1.bak`.
+`<plugin>.wasm.oficial-0.10.1.bak`, um para cada um dos dez alterados. Um backup
+só é ignorado pelo Pumpkin se o nome não terminar em `.wasm`.
 
 ## Ao atualizar a coleção
 

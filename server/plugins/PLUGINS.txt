@@ -14,3 +14,4 @@ rewards.wasm  6711ac04b65c51a459b159360f5c0f0a95d88fa424ee842b9316475efe7712cd  
 basics.wasm  aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059  modificado
 clans.wasm  0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d  modificado
 oldpvp.wasm  35929bf63fe8cdecc83179a324c9d46aba07d8e0f8ec1a7d93c95aede0768f7a  nosso (minevates/plugins-patch)
+eventos.wasm  57a49b6d0ebfd08406d60b237435aed7475356f3ca97c3bd5405afd5dbb54297  nosso (minevates/plugins-patch)

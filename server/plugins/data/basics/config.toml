@@ -6,6 +6,7 @@ default-homes = 3
 starting-balance = 100.0
 currency-symbol = "$"
 currency-format = "{n} pilas"
+combat-tag-seconds = 15
 first-join-spawn = true
 spawn-on-join = false
 respawn-at-spawn = false
