@@ -33,11 +33,11 @@
       "text": "&fMine&9vates|&7Um servidor do &f&lDATI &7- &bdati.dev.br|&7Apoiado por &9&lEnd Hosting"
     },
     "equipe": {
-      "uuid": "a99cc304d0f44807823d5e2b868ccd40",
+      "uuid": "93dc7d655cc148f8a7f63191d8e1adbb",
       "dim": "minecraft:overworld",
-      "x": -25.5,
+      "x": -19.5,
       "y": 74.6,
-      "z": 0.5,
+      "z": 23.5,
       "text": "&a&lEquipe do Minevates|&fAdmin: &cHUKERS &7(Mateus Roveda)"
     },
     "gitshow": {
@@ -73,11 +73,11 @@
       "text": "&6&lTech Talks Day|&fTalks curtas de aluno para aluno|&7Todo semestre, no CCTEC|&bdati.dev.br/techtalks"
     },
     "terminal": {
-      "uuid": "7d378dccdbe94d7f952d9e077c3056bb",
+      "uuid": "3d105e949ac74766a8f045091d0337db",
       "dim": "minecraft:overworld",
-      "x": -26.5,
-      "y": 82.1,
-      "z": 0.5,
+      "x": -20.511046647958537,
+      "y": 81.6,
+      "z": 22.863867346918983,
       "text": "&adati@univates:~$ &fcat equipe.txt"
     }
   },
