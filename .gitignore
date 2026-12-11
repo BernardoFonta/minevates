@@ -11,3 +11,6 @@ accounts.json
 world/
 logs/
 backups/
+
+# Webhook do Discord do plugin eventos (segredo)
+webhook
