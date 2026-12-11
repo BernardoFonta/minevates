@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+*.secret
+*.key
+*.pem
+*.der
+
+# Estado do jogo e segredos ficam fora (ver README)
+accounts.json
+world/
+logs/
+backups/
