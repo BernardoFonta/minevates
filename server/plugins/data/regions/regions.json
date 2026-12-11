@@ -20,7 +20,8 @@
         "explosions": "deny",
         "fire-spread": "deny",
         "mob-spawning": "deny",
-        "greeting": "&bSpawn do Minevates &7- area protegida"
+        "greeting": "&bSpawn do Minevates &7- area protegida",
+        "mob-damage": "deny"
       },
       "members": {},
       "owners": {}
