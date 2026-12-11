@@ -1,6 +1,6 @@
 # Minevates: plugins modificados (leia antes de atualizar)
 
-Dois plugins do servidor NÃO são os oficiais: `basics` e `clans`. Os dois são
+Três plugins do servidor NÃO são os oficiais: `basics`, `clans` e `graves`. Os três são
 a versão 0.10.1 da coleção https://github.com/artmasster/pumpkin-plugins com
 alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceiro,
 `oldpvp`, é nosso por inteiro (pasta `oldpvp/` dentro do patch).
@@ -25,22 +25,32 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
   jogador. A mudança fica gravada no item: se o plugin for removido, os itens
   já alterados continuam sem recarga.
 
+- `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
+  Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
+  servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
+  `events/player.rs`) se outro plugin (claims, login) ainda estiver tratando o
+  mesmo clique. Derrubou o servidor em 10/12/2026. Antes de voltar ao `graves`
+  oficial, veja se o Pumpkin novo corrigiu isso.
+
 O `basics` oficial não pergunta ao `clans` qual é a tag, e o `clans` oficial
 não tem cor de tag.
 
 Arquivos nesta pasta:
 
-- `minevates-clans.patch`: todas as alterações (basics, clans e o plugin oldpvp).
+- `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
   sha256 `8e1f89cdc5d710ef626e556843f0a91a7758fcc4a6f089b682ad5318cfa8b15f`
 - `clans-0.10.1-minevates.wasm`
   sha256 `8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1`
 
+- `graves-0.10.1-minevates.wasm`
+  sha256 `da210d965b8a8e68e374aa40ee5dd10781c7f7d1c84243dcf1e42da17042608a`
 - `oldpvp-minevates.wasm`
   sha256 `66a94906cef6e45b7ef18245c1fb0860cf8522380ec52fc4a5604e8009fa39a2`
 
 Os originais estão na pasta `plugins/` do servidor como
-`basics.wasm.oficial-0.10.1.bak` e `clans.wasm.oficial-0.10.1.bak`.
+`basics.wasm.oficial-0.10.1.bak`, `clans.wasm.oficial-0.10.1.bak` e
+`graves.wasm.oficial-0.10.1.bak`.
 
 ## Ao atualizar a coleção
 
@@ -53,9 +63,9 @@ Os originais estão na pasta `plugins/` do servidor como
        git checkout <versão nova>
        git apply minevates-clans.patch
        rustup target add wasm32-wasip2
-       cargo test -p clans -p basics -p oldpvp
-       cargo build --release --target wasm32-wasip2 -p basics -p clans -p oldpvp
-       # resultado: target/wasm32-wasip2/release/{basics,clans,oldpvp}.wasm
+       cargo test -p clans -p basics -p graves -p oldpvp
+       cargo build --release --target wasm32-wasip2 -p basics -p clans -p graves -p oldpvp
+       # resultado: target/wasm32-wasip2/release/{basics,clans,graves,oldpvp}.wasm
 
 3. Atualize sempre `basics` e `clans` juntos. O `oldpvp` só depende da API de
    plugins do Pumpkin: recompile se uma versão nova do Pumpkin não carregá-lo.
