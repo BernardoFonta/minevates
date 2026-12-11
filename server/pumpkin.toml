@@ -307,7 +307,7 @@ blocked_permissions = []
 
 [plugins.overrides.oldpvp]
 enabled = true
-allowed_permissions = []
+allowed_permissions = ["fs.read.data", "fs.write.data"]
 blocked_permissions = []
 
 [plugins.overrides.oldpvp.environment]

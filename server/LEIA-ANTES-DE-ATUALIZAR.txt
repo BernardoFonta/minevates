@@ -23,7 +23,12 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
 - `oldpvp`: tira a recarga do ataque (PvP como antes da 1.9). A cada meio
   segundo, aumenta a velocidade de ataque da arma ou ferramenta na mão do
   jogador. A mudança fica gravada no item: se o plugin for removido, os itens
-  já alterados continuam sem recarga.
+  já alterados continuam sem recarga. Por isso, para desligar, use
+  `/pvpantigo desligar` (admin, também no console) em vez de remover o plugin:
+  desligado, ele devolve os valores normais às armas no inventário de quem
+  está online. `/pvpantigo ligar` volta. O estado fica em
+  `plugins/data/oldpvp/config.toml` (`ligado = true`) e vale após reiniciar.
+  O plugin precisa de `fs.read.data` e `fs.write.data` no `pumpkin.toml`.
 
 - `basics`: nome da moeda. `currency-format = "{n} pilas"` no `config.toml`
   mostra o dinheiro como `70 pilas`. O `basics` oficial ignora essa chave e
@@ -76,7 +81,7 @@ Arquivos nesta pasta:
 - `graves-0.10.1-minevates.wasm`
   sha256 `da210d965b8a8e68e374aa40ee5dd10781c7f7d1c84243dcf1e42da17042608a`
 - `oldpvp-minevates.wasm`
-  sha256 `5027da4cb8b4f55814d424e3f7d40a0f7d35a98064da6639c7292aa31940f9dd`
+  sha256 `2cb234ea995bf9760fc5fed43e63820748e299c01e7972715d5119048c7d54be`
 
 Os originais estão na pasta `plugins/` do servidor como
 `basics.wasm.oficial-0.10.1.bak`, `clans.wasm.oficial-0.10.1.bak` e
