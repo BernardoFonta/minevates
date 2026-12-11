@@ -1087,6 +1087,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "eventos"
+version = "0.10.1"
+dependencies = [
+ "mcsv-common",
+ "pumpkin-plugin-api",
+ "serde",
+ "serde_json",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

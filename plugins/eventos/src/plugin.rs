@@ -1,0 +1,754 @@
+//! Pumpkin WASM glue for Eventos: relogio, sorteio, eventos do jogo, premios e Discord.
+//!
+//! Um evento por vez. A cada segundo: o evento atual anda (barra de chefe com o tempo) ou
+//! termina (premios); senao a agenda dispara avisos e eventos agendados; senao o baralho sorteia
+//! um relampago quando chega a hora. O Discord recebe por webhook, sem travar o servidor.
+use std::collections::VecDeque;
+use std::sync::Mutex;
+
+use mcsv_common as c;
+use mcsv_common::http::{self, Pending, Request};
+use pumpkin_plugin_api::boss_bar::{BossBar, BossBarColor, BossBarDivision};
+use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
+use pumpkin_plugin_api::commands::CommandHandler;
+use pumpkin_plugin_api::common::{GameMode, Hand};
+use pumpkin_plugin_api::events::{BlockBreakEvent, BlockPlaceEvent, EventHandler, EventPriority, FromIntoEvent, PlayerChatEvent};
+use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
+use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA, HTTP_OUTBOUND, NETWORK_DNS};
+use pumpkin_plugin_api::player::Player;
+use pumpkin_plugin_api::scheduler::SchedulerExt;
+use pumpkin_plugin_api::wit::pumpkin::plugin::enchantments::Enchantment;
+use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
+
+use crate::*;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const NS: &str = "eventos";
+const ADMIN: &str = "eventos:admin";
+const P: &str = "&8[&6Eventos&8]&r ";
+const FILA_MAX: usize = 20;
+
+struct State {
+    cfg: Config,
+    agenda: Agenda,
+    estado: Estado,
+    rng: Rng,
+    fila: VecDeque<String>,
+    envio: Option<Pending>,
+    falhas: u32,
+    espera_discord: u64,
+    bar: Option<BossBar>,
+    bar_players: Vec<String>,
+    salvar: bool,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+/// Never blocks: WASM has one thread and Pumpkin calls handlers from inside host calls.
+fn try_lock() -> Option<std::sync::MutexGuard<'static, Option<State>>> {
+    match STATE.try_lock() {
+        Ok(g) => Some(g),
+        Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    }
+}
+
+/// O que se faz depois de soltar o estado (mensagens e premios).
+enum Efeito {
+    Todos(String),
+    Para(String, String),
+}
+
+fn aplicar(server: &Server, efeitos: Vec<Efeito>) {
+    for e in efeitos {
+        match e {
+            Efeito::Todos(texto) => {
+                for p in server.get_all_players() {
+                    if !c::awaiting_login(&p) {
+                        c::tell(&p, &format!("{P}{texto}"));
+                    }
+                }
+                c::log_info(&sem_cor(&texto));
+            }
+            Efeito::Para(nome, texto) => {
+                if let Some(p) = server.get_player_by_name(&nome) {
+                    c::tell(&p, &format!("{P}{texto}"));
+                }
+            }
+        }
+    }
+}
+
+/// Paga o que der; devolve o que o Basics nao aceitou ainda (ocupado ou fora do ar).
+fn pagar(pendentes: Vec<Pagamento>) -> Vec<Pagamento> {
+    let mut falta = vec![];
+    for mut pg in pendentes {
+        if c::game::money::deposit(&pg.nome, pg.valor).is_some() {
+            c::log_info(&format!("eventos: {} recebeu {} pilas", pg.nome, pg.valor));
+            continue;
+        }
+        pg.tentativas += 1;
+        // Um segundo por tentativa: dez minutos sem o Basics aceitar e algo esta errado de vez
+        if pg.tentativas >= 600 {
+            c::log_info(&format!("eventos: desisti de pagar {} pilas a {} (Basics nao aceitou)", pg.valor, pg.nome));
+        } else {
+            falta.push(pg);
+        }
+    }
+    falta
+}
+
+fn online(server: &Server) -> Vec<Player> {
+    server.get_all_players().into_iter().filter(|p| !c::awaiting_login(p)).collect()
+}
+
+fn discord(st: &mut State, texto: &str) {
+    if !st.cfg.webhook_ok() {
+        return;
+    }
+    if st.fila.len() >= FILA_MAX {
+        c::log_info("eventos: fila do Discord cheia, aviso perdido");
+        return;
+    }
+    st.fila.push_back(discord_json(&st.cfg.discord_nome, texto));
+}
+
+/// Um envio por vez; o seguinte so depois da resposta.
+fn andar_discord(st: &mut State, agora: u64) {
+    if let Some(envio) = st.envio.as_mut() {
+        let Some(resultado) = envio.poll() else { return };
+        st.envio = None;
+        match resultado {
+            Ok(r) if r.status < 300 => {
+                st.fila.pop_front();
+                st.falhas = 0;
+            }
+            Ok(r) if r.status == 429 => {
+                // Discord diz quanto esperar: no cabecalho ou no corpo (segundos, com fracao)
+                let corpo = serde_json::from_slice::<serde_json::Value>(&r.body).ok().and_then(|v| v.get("retry_after").and_then(serde_json::Value::as_f64));
+                let s = r.header("retry-after").and_then(|h| h.trim().parse::<f64>().ok()).or(corpo).unwrap_or(5.0);
+                st.espera_discord = agora + (s.ceil() as u64).clamp(1, 600);
+            }
+            Ok(r) if r.status >= 500 => falhou(st, agora, &format!("HTTP {}", r.status)),
+            Ok(r) => {
+                // Recusado de vez (webhook apagado, URL errada): nao adianta repetir
+                st.fila.pop_front();
+                c::log_info(&format!("eventos: Discord recusou (HTTP {})", r.status));
+                st.espera_discord = agora + if matches!(r.status, 401 | 403 | 404) { 60 } else { 2 };
+            }
+            Err(e) => falhou(st, agora, &e),
+        }
+        return;
+    }
+    if agora < st.espera_discord || !st.cfg.webhook_ok() {
+        return;
+    }
+    let Some(corpo) = st.fila.front() else { return };
+    match http::start(Request::post_json(&st.cfg.discord_webhook, corpo.clone()).header("user-agent", "Minevates-Eventos")) {
+        Ok(p) => st.envio = Some(p),
+        Err(e) => falhou(st, agora, &e),
+    }
+}
+
+/// Falha que pode passar (rede, Discord fora): tenta de novo com espera crescente; na quinta
+/// falha seguida a mensagem e descartada.
+fn falhou(st: &mut State, agora: u64, erro: &str) {
+    st.falhas += 1;
+    c::log_info(&format!("eventos: Discord falhou ({}a vez): {erro}", st.falhas));
+    st.espera_discord = agora + 5 * (1 << st.falhas.min(6));
+    if st.falhas >= 5 {
+        st.fila.pop_front();
+        st.falhas = 0;
+    }
+}
+
+fn intervalo(st: &mut State) -> u64 {
+    let [a, b] = st.cfg.relampago_intervalo_min;
+    st.rng.entre(u64::from(a), u64::from(b)) * 60
+}
+
+fn duracao_de(st: &State, t: Tipo, minutos: u32) -> u64 {
+    u64::from(if minutos > 0 { minutos } else { st.cfg.evento(t).duracao_min.max(1) }) * 60
+}
+
+fn comecar(st: &mut State, tipo: Tipo, agendado: bool, segundos: u64, teste: Option<String>, ef: &mut Vec<Efeito>) {
+    let agora = c::now_secs();
+    let mut a = Atual::novo(tipo, agora, segundos, agendado, teste);
+    let tempo = duracao(segundos);
+    let texto = match tipo {
+        Tipo::CorridaChat => {
+            let d = desafio(&st.cfg, &mut st.rng);
+            let t = format!("&6&lCorrida do chat! &7{} &7- o primeiro a responder no chat ganha.", d.texto);
+            a.desafio = Some(d);
+            t
+        }
+        Tipo::FebreMinerio => {
+            let m = st.rng.um_de(&st.cfg.minerios).cloned().unwrap_or_else(|| "coal_ore".into());
+            let m = minerio(&m).unwrap_or(m);
+            let t = format!("&6&lFebre do minerio! &7Quem minerar mais &f{} &7em {tempo} ganha (deepslate conta).", nome_minerio(&m));
+            a.minerio = Some(m);
+            t
+        }
+        Tipo::DropDuplo => format!("&6&lDrop em dobro! &7Por {tempo}, minerios dao +1 (sem toque de seda)."),
+    };
+    match &a.teste {
+        Some(admin) => ef.push(Efeito::Para(admin.clone(), format!("&d[teste] &r{texto}"))),
+        None => {
+            ef.push(Efeito::Todos(texto.clone()));
+            if agendado || st.cfg.discord_relampago {
+                discord(st, &format!("🎉 Comecou: {}", sem_cor(&texto)));
+            }
+        }
+    }
+    st.bar = Some(nova_barra(tipo));
+    st.bar_players.clear();
+    st.estado.atual = Some(a);
+    st.salvar = true;
+}
+
+fn nova_barra(tipo: Tipo) -> BossBar {
+    BossBar::new(c::color(&format!("&6{}", tipo.nome())), BossBarColor::Yellow, BossBarDivision::NoDivision)
+}
+
+/// Fim do evento atual. `premiar` falso: cancelado por um admin.
+fn terminar(st: &mut State, server: &Server, premiar: bool, ef: &mut Vec<Efeito>) {
+    let Some(a) = st.estado.atual.take() else { return };
+    st.salvar = true;
+    if let Some(bar) = st.bar.take() {
+        bar.remove_all();
+    }
+    st.bar_players.clear();
+    let agora = c::now_secs();
+    if !a.agendado && a.teste.is_none() {
+        st.estado.proximo = agora + intervalo(st);
+    }
+    let avisar = |ef: &mut Vec<Efeito>, texto: String| match &a.teste {
+        Some(admin) => ef.push(Efeito::Para(admin.clone(), format!("&d[teste] &r{texto}"))),
+        None => ef.push(Efeito::Todos(texto)),
+    };
+    if !premiar {
+        avisar(ef, format!("&c{} cancelado.", a.tipo.nome()));
+        return;
+    }
+    let vencedores: Vec<(String, u32)> = match a.tipo {
+        Tipo::CorridaChat => a.vencedor.iter().map(|n| (n.clone(), 0)).collect(),
+        Tipo::FebreMinerio => a.placar.top(3),
+        Tipo::DropDuplo => vec![],
+    };
+    let mut linhas = vec![];
+    if vencedores.is_empty() {
+        linhas.push(match (a.tipo, &a.desafio) {
+            (Tipo::CorridaChat, Some(d)) => format!("&7Ninguem acertou. Resposta: &f{}", d.respostas.first().map_or("", String::as_str)),
+            (Tipo::DropDuplo, _) => format!("&7{} acabou.", a.tipo.nome()),
+            _ => format!("&7{} acabou sem ninguem pontuar.", a.tipo.nome()),
+        });
+    }
+    let premios = st.cfg.evento(a.tipo).premios;
+    let hoje = dia_local(agora, st.cfg.fuso_horas);
+    for (i, (nome, pontos)) in vencedores.iter().enumerate() {
+        let lugar = if a.tipo == Tipo::CorridaChat { "&a&lAcertou:".to_owned() } else { format!("&e{}o", i + 1) };
+        let mut linha = if *pontos > 0 { format!("{lugar} &f{nome} &7({pontos})") } else { format!("{lugar} &f{nome}") };
+        let valor = premios.get(i).copied().unwrap_or(0.0);
+        if valor > 0.0 && a.teste.is_none() {
+            let admin = a.admins.contains(nome) || server.get_player_by_name(nome).is_some_and(|p| p.has_permission(ADMIN));
+            if admin && !st.cfg.premiar_admin {
+                linha.push_str(" &8(admin, sem premio)");
+            } else if !a.agendado && !st.estado.contar_vitoria(nome, hoje, st.cfg.vitorias_relampago_por_dia) {
+                linha.push_str(" &8(limite de premios de hoje)");
+                st.salvar = true;
+            } else {
+                linha.push_str(&format!(" &a+{valor} pilas"));
+                st.estado.pagar.push(Pagamento { nome: nome.clone(), valor, tentativas: 0 });
+                st.salvar = true;
+            }
+        }
+        linhas.push(linha);
+    }
+    let titulo = format!("&6Fim: {}", a.tipo.nome());
+    if a.teste.is_none() && (a.agendado || st.cfg.discord_relampago) {
+        let corpo: Vec<String> = linhas.iter().map(|l| sem_cor(l)).collect();
+        discord(st, &format!("🏁 {}\n{}", sem_cor(&titulo), corpo.join("\n")));
+    }
+    avisar(ef, titulo);
+    for l in linhas {
+        avisar(ef, l);
+    }
+}
+
+/// Barra com o nome e o tempo; aparece para todos (ou so para quem testa).
+fn barra(st: &mut State, server: &Server, agora: u64) {
+    let (Some(a), Some(bar)) = (&st.estado.atual, &st.bar) else { return };
+    let resta = a.fim.saturating_sub(agora);
+    let total = (a.fim - a.inicio).max(1);
+    let extra = match (a.tipo, &a.minerio) {
+        (Tipo::FebreMinerio, Some(m)) => format!(" &7({})", nome_minerio(m)),
+        _ => String::new(),
+    };
+    bar.set_title(c::color(&format!("&6{}{extra} &7- &f{:02}:{:02}", a.tipo.nome(), resta / 60, resta % 60)));
+    bar.set_health((resta as f32 / total as f32).clamp(0.0, 1.0));
+    let quem: Vec<Player> = online(server).into_iter().filter(|p| a.teste.as_ref().is_none_or(|t| *t == p.get_name())).collect();
+    let nomes: Vec<String> = quem.iter().map(Player::get_name).collect();
+    for p in quem {
+        if !st.bar_players.contains(&p.get_name()) {
+            bar.add_player(p);
+        }
+    }
+    for nome in st.bar_players.iter().filter(|n| !nomes.contains(n)) {
+        if let Some(p) = server.get_player_by_name(nome) {
+            bar.remove_player(p);
+        }
+    }
+    st.bar_players = nomes;
+}
+
+/// Avisos e inicio dos agendados.
+fn agenda(st: &mut State, agora: u64, ef: &mut Vec<Efeito>) {
+    let fuso = st.cfg.fuso_horas;
+    let maior = u64::from(st.cfg.avisos_min.iter().copied().max().unwrap_or(0));
+    let entradas: Vec<Agendado> = st.agenda.evento.iter().filter(|e| e.problema().is_none()).cloned().collect();
+    for e in entradas {
+        let Some(tipo) = Tipo::de(&e.tipo) else { continue };
+        // Comeca ate 10 min depois da hora (se outro evento ainda estava rolando, espera ele)
+        for t in e.inicios(agora.saturating_sub(600), agora, fuso) {
+            let chave = format!("{}@{t}", tipo.id());
+            if st.estado.atual.is_none() && !st.estado.feitos.contains(&chave) {
+                st.estado.feitos.insert(chave);
+                st.salvar = true;
+                let segundos = duracao_de(st, tipo, e.duracao_min).saturating_sub(agora - t).max(60);
+                comecar(st, tipo, true, segundos, None, ef);
+            }
+        }
+        for t in e.inicios(agora + 1, agora + maior * 60, fuso) {
+            let Some((min, vencidos)) = aviso_devido(&st.cfg.avisos_min, t - agora) else { continue };
+            let chave = |m: u32| format!("{}@{t}@{m}", tipo.id());
+            if !st.estado.avisos.contains(&chave(min)) {
+                let texto = format!("&e{} &7comeca em &f{} &7({}).", tipo.nome(), duracao(t - agora), quando(t, fuso));
+                ef.push(Efeito::Todos(texto.clone()));
+                discord(st, &format!("📅 {}", sem_cor(&texto)));
+            }
+            for m in vencidos {
+                st.salvar |= st.estado.avisos.insert(chave(m));
+            }
+        }
+    }
+}
+
+fn relampago(st: &mut State, agora: u64, jogadores: u32, ef: &mut Vec<Efeito>) {
+    if !st.cfg.relampago_ligado || agora < st.estado.proximo {
+        return;
+    }
+    let folga = u64::from(st.cfg.relampago_folga_agendado_min) * 60;
+    let fuso = st.cfg.fuso_horas;
+    if st.agenda.evento.iter().any(|e| !e.inicios(agora, agora + folga, fuso).is_empty()) {
+        return;
+    }
+    let pesos: Vec<(String, u32)> = Tipo::TODOS.iter().map(|t| (t.id().to_owned(), st.cfg.evento(*t))).filter(|(_, c)| c.sorteio).map(|(id, c)| (id, c.peso)).collect();
+    let cfg = st.cfg.clone();
+    let pode = |id: &str| Tipo::de(id).is_some_and(|t| jogadores >= cfg.evento(t).min_jogadores);
+    let carta = st.estado.baralho.tirar(&pesos, pode, &mut st.rng);
+    st.salvar = true;
+    match carta.as_deref().and_then(Tipo::de) {
+        Some(t) => {
+            let s = duracao_de(st, t, 0);
+            comecar(st, t, false, s, None, ef);
+        }
+        // Pouca gente para qualquer evento: olha de novo daqui a pouco
+        None => st.estado.proximo = agora + 300,
+    }
+}
+
+fn on_tick(server: Server) {
+    let efeitos = {
+        let Some(mut guard) = try_lock() else { return };
+        let Some(st) = guard.as_mut() else { return };
+        let agora = c::now_secs();
+        let mut ef = vec![];
+        andar_discord(st, agora);
+        if let Some(a) = &st.estado.atual {
+            if agora >= a.fim || a.vencedor.is_some() {
+                terminar(st, &server, true, &mut ef);
+            } else {
+                barra(st, &server, agora);
+            }
+        }
+        st.estado.limpar(agora);
+        agenda(st, agora, &mut ef);
+        if st.estado.atual.is_none() {
+            let n = online(&server).len() as u32;
+            relampago(st, agora, n, &mut ef);
+        }
+        if st.salvar {
+            st.salvar = false;
+            c::save_json("estado.json", &st.estado);
+        }
+        (ef, std::mem::take(&mut st.estado.pagar))
+    };
+    let (efeitos, pendentes) = efeitos;
+    aplicar(&server, efeitos);
+    if pendentes.is_empty() {
+        return;
+    }
+    // Fora do estado: o Basics responde por IPC. O que sobrou volta para a fila e para o arquivo.
+    // ponytail: se o servidor cair entre um deposito aceito e o save abaixo, aquele premio e pago
+    // de novo ao ligar; resolver com uma chave por pagamento guardada no Basics se acontecer.
+    let falta = pagar(pendentes);
+    if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+        st.estado.pagar.splice(0..0, falta);
+        c::save_json("estado.json", &st.estado);
+    }
+}
+
+type Data<E> = <E as FromIntoEvent>::Data;
+
+/// Basics cancela o evento de chat para mandar a linha ele mesmo, entao `cancelled` nao diz se
+/// a mensagem apareceu. Mutado nao vale: pergunta ao Basics, e sem resposta conta como mutado
+/// (quem acertou responde de novo). ponytail: outro filtro que cancele (chatguard, script) nao e
+/// visto; ver quando houver um instalado.
+fn mutado(nome: &str) -> bool {
+    c::ipc("basics", &serde_json::json!({ "kind": "placeholder", "params": "muted", "player": nome }))
+        .is_none_or(|v| v.get("value").and_then(serde_json::Value::as_str) != Some("no"))
+}
+
+struct OnChat;
+impl EventHandler<PlayerChatEvent> for OnChat {
+    fn handle(&self, _server: Server, e: Data<PlayerChatEvent>) -> Data<PlayerChatEvent> {
+        if c::awaiting_login(&e.player) {
+            return e;
+        }
+        let nome = e.player.get_name();
+        let acertou = {
+            let Some(mut g) = try_lock() else { return e };
+            let Some(st) = g.as_mut() else { return e };
+            st.estado.atual.as_ref().is_some_and(|a| {
+                a.tipo == Tipo::CorridaChat && a.vencedor.is_none() && a.teste.as_ref().is_none_or(|t| *t == nome) && a.desafio.as_ref().is_some_and(|d| d.acertou(&e.message))
+            })
+        };
+        if !acertou || mutado(&nome) {
+            return e;
+        }
+        let admin = e.player.has_permission(ADMIN);
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut())
+            && let Some(a) = st.estado.atual.as_mut().filter(|a| a.tipo == Tipo::CorridaChat && a.vencedor.is_none())
+        {
+            if admin {
+                a.admins.insert(nome.clone());
+            }
+            a.vencedor = Some(nome);
+            st.salvar = true;
+        }
+        e
+    }
+}
+
+/// Minerio colocado por jogador: guardado, para nao contar quando for quebrado.
+/// ponytail: minerio empurrado por pistao ou colocado antes deste plugin nao esta na lista;
+/// consultar o BlockLog se alguem explorar isso.
+struct OnPlace;
+impl EventHandler<BlockPlaceEvent> for OnPlace {
+    fn handle(&self, _server: Server, e: Data<BlockPlaceEvent>) -> Data<BlockPlaceEvent> {
+        if e.cancelled || minerio(&e.block_placed).is_none() {
+            return e;
+        }
+        let onde = lugar(&e.player.get_world().get_dimension(), e.block_pos.x, e.block_pos.y, e.block_pos.z);
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+            st.salvar |= st.estado.colocados.insert(onde);
+        }
+        e
+    }
+}
+
+struct OnBreak;
+impl EventHandler<BlockBreakEvent> for OnBreak {
+    fn handle(&self, _server: Server, e: Data<BlockBreakEvent>) -> Data<BlockBreakEvent> {
+        let Some(p) = &e.player else { return e };
+        if e.cancelled {
+            return e;
+        }
+        let Some(m) = minerio(&e.block) else { return e };
+        let onde = lugar(&p.get_world().get_dimension(), e.block_pos.x, e.block_pos.y, e.block_pos.z);
+        let sobrevivencia = matches!(p.get_gamemode(), GameMode::Survival);
+        let ferramenta = p.get_inventory().get_item_in_hand(Hand::Right);
+        let silk = ferramenta.as_ref().is_some_and(|t| t.get_enchantments().iter().any(|x| matches!(x.enchantment, Enchantment::SilkTouch)));
+        let serve = picareta_serve(&m, &ferramenta.as_ref().map(c::game::kind_of).unwrap_or_default());
+        let admin = p.has_permission(ADMIN);
+        let nome = p.get_name();
+        let mut dar = None;
+        let mut barra_txt = None;
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+            // Colocado por alguem: sai da lista e nao conta
+            if st.estado.colocados.remove(&onde) {
+                st.salvar = true;
+                return e;
+            }
+            let Some(a) = st.estado.atual.as_mut() else { return e };
+            if !sobrevivencia || !serve || a.teste.as_ref().is_some_and(|t| *t != nome) {
+                return e;
+            }
+            if silk {
+                return e;
+            }
+            if admin {
+                a.admins.insert(nome.clone());
+            }
+            match a.tipo {
+                Tipo::FebreMinerio if a.minerio.as_deref() == Some(m.as_str()) => {
+                    a.placar.somar(&nome, 1);
+                    st.salvar = true;
+                    let top = a.placar.top(1);
+                    let lider = top.first().map(|(n, v)| format!(" &8| &7lider: &f{n} ({v})")).unwrap_or_default();
+                    barra_txt = Some(format!("&6{} &7{}{lider}", a.placar.de(&nome), nome_minerio(&m)));
+                }
+                Tipo::DropDuplo => dar = drop_extra(&e.block),
+                _ => {}
+            }
+        }
+        if let Some(item) = dar {
+            c::game::give_game(p, &item, 1);
+        }
+        if let Some(t) = barra_txt {
+            c::action_bar(p, &t);
+        }
+        e
+    }
+}
+
+fn info(st: &State, quem: Option<&str>) -> Vec<String> {
+    let agora = c::now_secs();
+    let mut v = vec![];
+    match &st.estado.atual {
+        Some(a) if a.teste.is_none() || a.teste.as_deref() == quem => {
+            v.push(format!("&eAgora: &f{} &7- faltam {}", a.tipo.nome(), duracao(a.fim.saturating_sub(agora))));
+            match a.tipo {
+                Tipo::CorridaChat => v.push(format!("&7{}", a.desafio.as_ref().map_or("", |d| d.texto.as_str()))),
+                Tipo::FebreMinerio => {
+                    v.push(format!("&7Minerio: &f{}", a.minerio.as_deref().map_or("?", nome_minerio)));
+                    for (i, (n, p)) in a.placar.top(3).iter().enumerate() {
+                        v.push(format!("&e{}o &f{n} &7({p})", i + 1));
+                    }
+                }
+                Tipo::DropDuplo => {}
+            }
+        }
+        _ => v.push("&7Nenhum evento agora. Os relampagos aparecem de surpresa!".into()),
+    }
+    let fuso = st.cfg.fuso_horas;
+    let mut proximos: Vec<(u64, Tipo)> = st.agenda.evento.iter().filter(|e| e.problema().is_none()).flat_map(|e| e.inicios(agora + 1, agora + 7 * 86_400, fuso).into_iter().map(|t| (t, Tipo::de(&e.tipo).unwrap_or(Tipo::DropDuplo)))).collect();
+    proximos.sort_by_key(|(t, _)| *t);
+    if !proximos.is_empty() {
+        v.push("&eAgenda:".into());
+        for (t, tipo) in proximos.into_iter().take(5) {
+            v.push(format!("&7- &f{} &7{} (em {})", tipo.nome(), quando(t, fuso), duracao(t - agora)));
+        }
+    }
+    v
+}
+
+fn ajuda_admin() -> Vec<String> {
+    vec![
+        "&e/evento iniciar <tipo> [min] &7- comeca agora, para todos".into(),
+        "&e/evento testar <tipo> [min] &7- so voce ve, sem premio nem Discord".into(),
+        "&e/evento parar &7- cancela o atual, sem premio".into(),
+        "&e/evento sortear &7- o proximo relampago sai ja".into(),
+        "&e/evento status &7- sorteio, baralho e Discord".into(),
+        "&e/evento discord &7- manda uma mensagem de teste ao webhook".into(),
+        "&e/evento recarregar &7- le config.toml e agenda.toml de novo".into(),
+        format!("&7Tipos: {}", Tipo::TODOS.map(Tipo::id).join(", ")),
+    ]
+}
+
+fn run(st: &mut State, server: &Server, sender: &CommandSender, w: &[String], ef: &mut Vec<Efeito>) -> Vec<String> {
+    let jogador = c::sender_player(sender).map(|p| p.get_name());
+    let sub = w.first().map(|s| s.to_lowercase());
+    let admin = c::has_perm(sender, ADMIN);
+    let tipo_min = |w: &[String]| -> Result<(Tipo, u32), String> {
+        let t = w.get(1).and_then(|s| Tipo::de(&s.to_lowercase())).ok_or_else(|| format!("&cTipo? {}", Tipo::TODOS.map(Tipo::id).join(", ")))?;
+        let m = w.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+        Ok((t, m))
+    };
+    match sub.as_deref() {
+        None | Some("info" | "agenda") => info(st, jogador.as_deref()),
+        Some(_) if !admin => info(st, jogador.as_deref()),
+        Some(s @ ("iniciar" | "testar")) => {
+            if let Some(a) = &st.estado.atual {
+                return vec![format!("&cJa tem um evento rolando ({}). Use &e/evento parar&c.", a.tipo.nome())];
+            }
+            let teste = s == "testar";
+            if teste && jogador.is_none() {
+                return vec!["&cO teste e para um jogador: use dentro do jogo.".into()];
+            }
+            match tipo_min(w) {
+                Ok((t, m)) => {
+                    let seg = duracao_de(st, t, m);
+                    comecar(st, t, false, seg, if teste { jogador } else { None }, ef);
+                    vec![format!("&a{} comecou ({}).", t.nome(), duracao(seg))]
+                }
+                Err(e) => vec![e],
+            }
+        }
+        Some("parar") => {
+            if st.estado.atual.is_none() {
+                return vec!["&7Nenhum evento rolando.".into()];
+            }
+            terminar(st, server, false, ef);
+            vec!["&7Cancelado, sem premio.".into()]
+        }
+        Some("sortear") => {
+            st.estado.proximo = 0;
+            vec!["&aO proximo relampago sai no proximo segundo (se houver jogadores o bastante).".into()]
+        }
+        Some("status") => {
+            let agora = c::now_secs();
+            vec![
+                format!("&7Relampagos: {} &7- proximo em {}", if st.cfg.relampago_ligado { "&aligados" } else { "&cdesligados" }, duracao(st.estado.proximo.saturating_sub(agora))),
+                format!("&7Baralho: {}", if st.estado.baralho.cartas.is_empty() { "(vazio, embaralha no proximo)".into() } else { st.estado.baralho.cartas.join(", ") }),
+                format!("&7Discord: {} &7- {} na fila", if st.cfg.webhook_ok() { "&aconfigurado" } else { "&cdesligado (sem webhook)" }, st.fila.len()),
+                format!("&7Agenda: {} entradas", st.agenda.evento.len()),
+            ]
+        }
+        Some("discord") => {
+            if !st.cfg.webhook_ok() {
+                return vec!["&cSem webhook valido em plugins/data/eventos/config.toml (discord-webhook).".into()];
+            }
+            discord(st, "✅ Teste do plugin de eventos do Minevates.");
+            vec!["&aMensagem de teste na fila.".into()]
+        }
+        Some("recarregar") => {
+            st.cfg = c::load_config("config.toml");
+            st.agenda = carregar_agenda();
+            vec![format!("&aRecarregado: {} entradas na agenda.", st.agenda.evento.len())]
+        }
+        _ => ajuda_admin(),
+    }
+}
+
+struct Cmd;
+impl CommandHandler for Cmd {
+    fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
+        let w = c::words(&args, "args");
+        let mut ef = vec![];
+        let linhas = {
+            let Some(mut guard) = try_lock() else { return Ok(0) };
+            let Some(st) = guard.as_mut() else { return Ok(0) };
+            run(st, &server, &sender, &w, &mut ef)
+        };
+        for l in linhas {
+            c::reply(&sender, &format!("{P}{l}"));
+        }
+        aplicar(&server, ef);
+        Ok(1)
+    }
+}
+
+const AGENDA_EXEMPLO: &str = "# Eventos agendados do Minevates. Avisos saem antes (avisos-min no config.toml).
+# dia: domingo, segunda, terca, quarta, quinta, sexta, sabado ou todo-dia
+# hora: HH:MM no fuso do config.toml (padrao: Brasilia)
+# tipo: corrida-chat, febre-minerio, drop-duplo
+# duracao-min: 0 = a duracao do tipo no config.toml
+# Depois de mudar: /evento recarregar
+#
+# [[evento]]
+# tipo = \"drop-duplo\"
+# dia = \"sexta\"
+# hora = \"20:00\"
+# duracao-min = 60
+";
+
+fn carregar_agenda() -> Agenda {
+    let caminho = c::data_path("agenda.toml");
+    if !caminho.exists() {
+        let _ = std::fs::write(&caminho, AGENDA_EXEMPLO);
+    }
+    let texto = std::fs::read_to_string(&caminho).unwrap_or_default();
+    match toml::from_str::<Agenda>(&texto) {
+        Ok(a) => {
+            for e in &a.evento {
+                if let Some(p) = e.problema() {
+                    c::log_info(&format!("eventos: agenda.toml: {p} (entrada ignorada)"));
+                }
+            }
+            a
+        }
+        Err(e) => {
+            c::log_info(&format!("eventos: agenda.toml com erro, agenda vazia: {e}"));
+            Agenda::default()
+        }
+    }
+}
+
+struct Eventos;
+
+impl Plugin for Eventos {
+    fn new() -> Self {
+        Eventos
+    }
+
+    fn metadata(&self) -> PluginMetadata {
+        PluginMetadata {
+            name: NS.into(),
+            version: VERSION.into(),
+            authors: vec!["Minevates".into()],
+            description: "Eventos aleatorios e agendados com avisos no Discord".into(),
+            dependencies: vec![],
+            permissions: vec![FS_READ_DATA.into(), FS_WRITE_DATA.into(), HTTP_OUTBOUND.into(), NETWORK_DNS.into()],
+        }
+    }
+
+    fn on_load(&self, context: Context) -> Result<(), String> {
+        c::init_data_dir(context.get_data_folder());
+        let _ = std::fs::create_dir_all(c::data_path(""));
+        let _ = context.register_permission(&Permission { node: "eventos:usar".into(), description: "Ver os eventos".into(), default: PermissionDefault::Allow, children: vec![] });
+        let _ = context.register_permission(&Permission { node: ADMIN.into(), description: "Comandar os eventos".into(), default: PermissionDefault::Op(PermissionLevel::Two), children: vec![] });
+        let cfg: Config = c::load_config("config.toml");
+        if !cfg.discord_webhook.is_empty() && !cfg.webhook_ok() {
+            c::log_info("eventos: discord-webhook nao e um webhook do Discord; avisos so no jogo");
+        }
+        let agora = c::now_secs();
+        let mut st = State {
+            agenda: carregar_agenda(),
+            estado: c::load_json("estado.json").unwrap_or_default(),
+            rng: Rng::new(agora ^ 0x5eed),
+            fila: VecDeque::new(),
+            envio: None,
+            falhas: 0,
+            espera_discord: 0,
+            bar: None,
+            bar_players: vec![],
+            salvar: false,
+            cfg,
+        };
+        // Ligando: nada de relampago logo de cara (um proximo salvo que ainda nao venceu vale)
+        if st.estado.proximo <= agora {
+            st.estado.proximo = agora + intervalo(&mut st);
+        }
+        // Evento que estava rolando continua (ou termina no primeiro segundo, se ja passou da hora)
+        if let Some(a) = &st.estado.atual {
+            c::log_info(&format!("eventos: continuando {} depois do reinicio", a.tipo.nome()));
+            st.bar = Some(nova_barra(a.tipo));
+        }
+        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(st);
+        // No `.suggest()`: Pumpkin 0.2.2 panics when a console that is a TTY asks a WASM plugin for suggestions
+        let cmd = Command::new(&["evento".to_owned(), "eventos".to_owned()], "Eventos do servidor")
+            .execute(Cmd)
+            .then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
+        context.register_command(cmd, "eventos:usar");
+        context.register_event_handler(OnChat, EventPriority::Lowest, false)?;
+        context.register_event_handler(OnBreak, EventPriority::Lowest, false)?;
+        context.register_event_handler(OnPlace, EventPriority::Lowest, false)?;
+        context.schedule_repeating_task(20, 20, on_tick);
+        c::mark_running(VERSION);
+        Ok(())
+    }
+
+    fn on_unload(&self, _context: Context) -> Result<(), String> {
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+            if let Some(bar) = st.bar.take() {
+                bar.remove_all();
+            }
+            c::save_json("estado.json", &st.estado);
+        }
+        c::mark_stopped();
+        Ok(())
+    }
+}
+
+register_plugin!(Eventos);

@@ -1,0 +1,234 @@
+use super::*;
+
+// 2026-12-11 (sexta) 12:00 UTC = 09:00 em Brasilia
+const SEXTA_9H: u64 = 1_796_990_400;
+
+fn ag(dia: &str, hora: &str) -> Agendado {
+    Agendado { tipo: "drop-duplo".into(), dia: dia.into(), hora: hora.into(), duracao_min: 0 }
+}
+
+#[test]
+fn relogio_de_referencia() {
+    assert_eq!(quando(SEXTA_9H, -3.0), "sexta 09:00");
+    assert_eq!(quando(SEXTA_9H, 0.0), "sexta 12:00");
+}
+
+#[test]
+fn agenda_acha_o_proximo_horario() {
+    let semana = SEXTA_9H + 8 * 86_400;
+    let v = ag("sexta", "20:00").inicios(SEXTA_9H, semana, -3.0);
+    assert_eq!(v.len(), 2);
+    assert_eq!(v[0], SEXTA_9H + 11 * 3600);
+    assert_eq!(quando(v[0], -3.0), "sexta 20:00");
+    // acentos e "-feira" valem
+    assert_eq!(ag("Sábado", "19:30").inicios(SEXTA_9H, semana, -3.0).first().map(|t| quando(*t, -3.0)), Some("sabado 19:30".into()));
+    assert_eq!(ag("terça-feira", "08:00").inicios(SEXTA_9H, semana, -3.0).len(), 1);
+    assert_eq!(ag("todo-dia", "10:00").inicios(SEXTA_9H, SEXTA_9H + 3 * 86_400, -3.0).len(), 3);
+    // ja passou hoje: so a da semana que vem
+    assert_eq!(ag("sexta", "08:00").inicios(SEXTA_9H, SEXTA_9H + 7 * 86_400, -3.0), vec![SEXTA_9H - 3600 + 7 * 86_400]);
+}
+
+#[test]
+fn agenda_aponta_erros() {
+    assert!(ag("sexta", "20:00").problema().is_none());
+    assert!(ag("sextou", "20:00").problema().is_some());
+    assert!(ag("sexta", "25:00").problema().is_some());
+    assert!(ag("sexta", "20h").problema().is_some());
+    assert!(Agendado { tipo: "arena".into(), ..ag("sexta", "20:00") }.problema().is_some());
+    assert!(ag("sextou", "20:00").inicios(0, u64::MAX / 2, -3.0).is_empty());
+}
+
+#[test]
+fn avisos_nao_chegam_juntos() {
+    let a = [1440, 60, 10];
+    assert_eq!(aviso_devido(&a, 2 * 86_400), None);
+    assert_eq!(aviso_devido(&a, 23 * 3600), Some((1440, vec![1440])));
+    assert_eq!(aviso_devido(&a, 50 * 60), Some((60, vec![1440, 60])));
+    // servidor ligou 5 min antes: so o de 10 min sai, os outros ficam como enviados
+    assert_eq!(aviso_devido(&a, 5 * 60), Some((10, vec![1440, 60, 10])));
+}
+
+#[test]
+fn baralho_mostra_todos_antes_de_repetir() {
+    let pesos = vec![("a".to_string(), 1), ("b".to_string(), 2), ("c".to_string(), 1)];
+    let mut b = Baralho::default();
+    let mut rng = Rng::new(42);
+    for volta in 0..50 {
+        let mut tirados: Vec<String> = (0..4).map(|_| b.tirar(&pesos, |_| true, &mut rng).unwrap()).collect();
+        tirados.sort();
+        assert_eq!(tirados, ["a", "b", "b", "c"], "volta {volta}");
+    }
+}
+
+#[test]
+fn baralho_nao_repete_na_virada() {
+    let pesos = vec![("a".to_string(), 1), ("b".to_string(), 1), ("c".to_string(), 1)];
+    let mut b = Baralho::default();
+    let mut rng = Rng::new(7);
+    let mut antes = String::new();
+    for _ in 0..300 {
+        let c = b.tirar(&pesos, |_| true, &mut rng).unwrap();
+        assert_ne!(c, antes);
+        antes = c;
+    }
+}
+
+#[test]
+fn baralho_guarda_o_que_nao_pode_agora() {
+    let pesos = vec![("a".to_string(), 1), ("b".to_string(), 1)];
+    let mut b = Baralho::default();
+    let mut rng = Rng::new(1);
+    assert_eq!(b.tirar(&pesos, |c| c == "a", &mut rng).as_deref(), Some("a"));
+    assert_eq!(b.cartas, ["b"]);
+    // nada pode: nada sai, e o baralho nao se perde
+    assert_eq!(b.tirar(&pesos, |_| false, &mut rng), None);
+    assert!(b.cartas.contains(&"b".to_string()));
+    // evento tirado do sorteio some do baralho
+    assert_eq!(b.tirar(&[("a".to_string(), 1)], |_| true, &mut rng).as_deref(), Some("a"));
+    assert!(!b.cartas.contains(&"b".to_string()));
+}
+
+#[test]
+fn respostas_sem_frescura() {
+    let d = Desafio { texto: String::new(), respostas: vec!["Porto Alegre".into()] };
+    assert!(d.acertou("porto alegre"));
+    assert!(d.acertou("  PORTO   ALEGRE! "));
+    assert!(!d.acertou("porto"));
+    assert!(!d.acertou(""));
+    let d = Desafio { texto: String::new(), respostas: vec!["variavel".into()] };
+    assert!(d.acertou("Variável"));
+}
+
+#[test]
+fn desafios_tem_resposta() {
+    let cfg = Config::default();
+    let mut rng = Rng::new(3);
+    for _ in 0..200 {
+        let d = desafio(&cfg, &mut rng);
+        assert!(!d.respostas.is_empty() && !d.texto.is_empty());
+        assert!(d.acertou(&d.respostas[0]));
+        if let Some(emb) = d.texto.strip_prefix("Desembaralhe: &e&l") {
+            assert_ne!(emb.to_lowercase(), d.respostas[0]);
+        }
+    }
+    // sem palavras e perguntas, sobra a conta
+    let vazio = Config { palavras: vec![], perguntas: vec![], ..Config::default() };
+    assert!(desafio(&vazio, &mut rng).respostas[0].parse::<u64>().is_ok());
+}
+
+#[test]
+fn minerios() {
+    assert_eq!(minerio("minecraft:deepslate_iron_ore").as_deref(), Some("iron_ore"));
+    assert_eq!(minerio("coal_ore").as_deref(), Some("coal_ore"));
+    assert_eq!(minerio("minecraft:stone"), None);
+    assert_eq!(drop_extra("minecraft:deepslate_diamond_ore").as_deref(), Some("minecraft:diamond"));
+    assert_eq!(drop_extra("iron_ore").as_deref(), Some("minecraft:raw_iron"));
+    assert_eq!(drop_extra("minecraft:dirt"), None);
+}
+
+#[test]
+fn placar_desempata_por_quem_chegou_antes() {
+    let mut p = Placar::default();
+    p.somar("ana", 1);
+    p.somar("bia", 1);
+    p.somar("bia", 1);
+    p.somar("ana", 1);
+    p.somar("caio", 1);
+    assert_eq!(p.top(2), vec![("bia".to_string(), 2), ("ana".to_string(), 2)]);
+    assert_eq!(p.top(9).len(), 3);
+    assert_eq!(p.de("ze"), 0);
+}
+
+#[test]
+fn limite_de_vitorias_por_dia() {
+    let mut e = Estado::default();
+    assert!(e.contar_vitoria("Ana", 10, 2));
+    assert!(e.contar_vitoria("ana", 10, 2));
+    assert!(!e.contar_vitoria("ANA", 10, 2));
+    assert!(e.contar_vitoria("ana", 11, 2)); // virou o dia
+}
+
+#[test]
+fn estado_esquece_o_velho() {
+    let mut e = Estado::default();
+    e.avisos.insert(format!("drop-duplo@{}@60", SEXTA_9H));
+    e.feitos.insert(format!("drop-duplo@{}", SEXTA_9H + 86_400));
+    e.limpar(SEXTA_9H + 3 * 86_400);
+    assert!(e.avisos.is_empty());
+    assert_eq!(e.feitos.len(), 1);
+}
+
+#[test]
+fn discord_sem_cor_e_sem_mencao() {
+    let j: serde_json::Value = serde_json::from_str(&discord_json("Eventos", "&aComeca &l@everyone &7agora")).unwrap();
+    assert_eq!(j["content"], "Comeca @everyone agora");
+    assert_eq!(j["allowed_mentions"]["parse"], serde_json::json!([]));
+}
+
+#[test]
+fn webhook_so_do_discord() {
+    let mut c = Config::default();
+    assert!(!c.webhook_ok());
+    c.discord_webhook = "https://discord.com/api/webhooks/1/abc".into();
+    assert!(c.webhook_ok());
+    c.discord_webhook = "https://evil.example/discord.com/api/webhooks/".into();
+    assert!(!c.webhook_ok());
+}
+
+#[test]
+fn config_padrao_ida_e_volta() {
+    // O arquivo que o plugin escreve na primeira vez tem que ser lido de volta igual
+    let c = Config::default();
+    let texto = toml::to_string_pretty(&c).unwrap();
+    assert_eq!(toml::from_str::<Config>(&texto).unwrap(), c);
+    let agenda = Agenda { evento: vec![ag("sexta", "20:00")] };
+    assert_eq!(toml::from_str::<Agenda>(&toml::to_string_pretty(&agenda).unwrap()).unwrap(), agenda);
+    for t in Tipo::TODOS {
+        assert!(c.eventos.contains_key(t.id()));
+        assert_eq!(Tipo::de(t.id()), Some(t));
+    }
+}
+
+#[test]
+fn textos_de_tempo() {
+    assert_eq!(duracao(3900), "1h05");
+    assert_eq!(duracao(61), "2 min");
+    assert_eq!(duracao(40), "40 s");
+}
+
+#[test]
+fn picareta_certa() {
+    assert!(picareta_serve("diamond_ore", "minecraft:iron_pickaxe"));
+    assert!(!picareta_serve("diamond_ore", "minecraft:stone_pickaxe"));
+    assert!(!picareta_serve("diamond_ore", "wooden_pickaxe"));
+    assert!(picareta_serve("coal_ore", "wooden_pickaxe"));
+    assert!(!picareta_serve("iron_ore", "golden_pickaxe"));
+    assert!(picareta_serve("iron_ore", "copper_pickaxe"));
+    assert!(!picareta_serve("coal_ore", "diamond_shovel"));
+    assert!(!picareta_serve("coal_ore", ""));
+}
+
+#[test]
+fn baralho_evita_repetir_dentro_da_volta() {
+    // com peso 2, "b" so sai duas vezes seguidas quando nao sobra outra carta
+    let pesos = vec![("a".to_string(), 1), ("b".to_string(), 2), ("c".to_string(), 1)];
+    let mut b = Baralho { cartas: vec!["b".into(), "b".into(), "a".into(), "c".into()], ultimo: None };
+    let mut rng = Rng::new(9);
+    let tirados: Vec<String> = (0..4).map(|_| b.tirar(&pesos, |_| true, &mut rng).unwrap()).collect();
+    assert_eq!(tirados, ["b", "a", "b", "c"]);
+}
+
+#[test]
+fn estado_com_evento_volta_igual() {
+    let mut a = Atual::novo(Tipo::FebreMinerio, SEXTA_9H, 600, true, None);
+    a.placar.somar("ana", 3);
+    a.minerio = Some("iron_ore".into());
+    a.admins.insert("HUKERS".into());
+    let e = Estado { atual: Some(a), proximo: SEXTA_9H + 60, pagar: vec![Pagamento { nome: "ana".into(), valor: 50.0, tentativas: 2 }], ..Estado::default() };
+    let volta: Estado = serde_json::from_str(&serde_json::to_string(&e).unwrap()).unwrap();
+    assert_eq!(volta, e);
+    assert_eq!(volta.atual.unwrap().placar.top(1), vec![("ana".to_string(), 3)]);
+    // estado.json de antes desta versao (sem os campos novos) ainda carrega
+    let velho: Estado = serde_json::from_str(r#"{"dia":3,"vitorias":{"ana":1}}"#).unwrap();
+    assert!(velho.atual.is_none() && velho.colocados.is_empty());
+}
