@@ -1,0 +1,15 @@
+# Plugins instalados em plugins/ (coleção artmasster/pumpkin-plugins v0.10.1)
+# Oficiais: baixar de https://github.com/artmasster/pumpkin-plugins/releases/tag/v0.10.1
+# Modificados: ../plugins-patch/ (ver LEIA-ANTES-DE-ATUALIZAR.md)
+
+login.wasm  4fd7703e19ad484e4713fb5ba9116188db575309ce2d60c2b7202c1ef2908e05  oficial
+perms.wasm  4b2011a95c162a78a03f45bfb2ac5cf1fecfccc9747ebde5e106fee00e4b887b  oficial
+skins.wasm  c8bca9b9a3e667704a344f0782773f7f33127a59626bbf0874b6a2f82594e6dd  oficial
+regions.wasm  b766342d5cdce14bb02ca9a64f7926a2102df9288b90396972bbd74fd81c54e8  oficial
+blocklog.wasm  2e7f63eba371dfee0a35528b2d6d262297c3e684ce9b0a57c32e808e9309c9a0  oficial
+claims.wasm  a0046c99ca3685bcad5e4277283d62a62ebafe79ec473e643e4f51a72e216e7b  oficial
+scripts.wasm  d11b6fbdb65b8058a4efba43811547ab643129461fb6b98e6063ba1b59484960  oficial
+graves.wasm  f3ba571a8eded2b99e446ed061995a18197cfec6cb34151e2820c84a72bf0aa9  oficial
+rewards.wasm  c3035e2ed100bd22e6b9af5cc12e13286a6c7306532619d960d3f66fdbbdd903  oficial
+basics.wasm  5667c11684aac77f43053e892db373f72886e594601ed0c62323f706e88e76f9  modificado
+clans.wasm  8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1  modificado

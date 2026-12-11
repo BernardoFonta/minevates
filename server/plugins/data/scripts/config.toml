@@ -1,0 +1,10 @@
+language = "en"
+timezone-offset-hours = -3.0
+save-interval-seconds = 60
+max-instructions-per-run = 50000
+max-instructions-per-tick = 200000
+max-variables = 100000
+max-list-size = 10000
+max-pending-waits = 2000
+max-script-bytes = 262144
+allow-console-commands = true

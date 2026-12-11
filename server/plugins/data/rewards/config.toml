@@ -1,0 +1,4 @@
+language = "en"
+utc-offset = -3.0
+reset-missed = true
+remind-on-join = true

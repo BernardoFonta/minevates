@@ -1,0 +1,12 @@
+command /clantutorial:
+	trigger:
+		send "&b&lClans do Minevates"
+		send "&f1. &7Crie o seu: &b/clan create <tag> <nome> &7(tag de 2 a 6 letras)"
+		send "&f2. &7Convide amigos: &b/clan invite <nick> &7(o convite vale 5 minutos)"
+		send "&f3. &7Aceite um convite clicando no botao ou com &b/clan join <tag>"
+		send "&f4. &7Fale so com o clan: &b/cc <mensagem>"
+		send "&f5. &7Base do clan: &b/clan sethome &7e &b/clan home"
+		send "&f6. &7Veja membros e ranking: &b/clan info &7e &b/clan list"
+		send "&f7. &7Lider: &b/clan promote <nick> &7cria oficiais, que tambem convidam e expulsam"
+		send "&f8. &7Membros nao se machucam. O lider muda com &b/clan ff on"
+		send "&7Dica: clan nao divide terreno. Use &b/trust <nick> &7no seu terreno."

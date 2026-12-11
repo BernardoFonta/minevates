@@ -1,0 +1,33 @@
+language = "en"
+retention-days = 90
+flush-interval = 5
+max-lookup-rows = 2000
+page-size = 7
+max-radius = 500
+tick-ms = 8
+
+[log]
+block-break = true
+block-place = true
+bucket = true
+burn = true
+explosion = true
+sign = true
+container = true
+chat = true
+command = true
+session = true
+kill = true
+item = true
+world-edit = true
+ignite = true
+fire-spread = true
+natural-break = true
+entity-change = true
+click = true
+leaf-decay = false
+growth = false
+tree-growth = false
+flow = false
+piston = false
+hopper = false

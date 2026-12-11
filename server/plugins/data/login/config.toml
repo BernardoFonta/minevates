@@ -1,0 +1,13 @@
+language = "en"
+force-register = true
+min-password = 6
+confirm-password = true
+login-timeout = 60
+remind-interval = 8
+max-tries = 5
+lock-minutes = 10
+session-minutes = 0
+max-accounts-per-ip = 3
+strict-names = true
+bedrock-auto-login = false
+allowed-commands = []

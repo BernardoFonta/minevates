@@ -1,0 +1,10 @@
+language = "en"
+restore-own-skin = true
+default-skins = []
+players-can-change = true
+allow-url = true
+mineskin-api-key = ""
+cooldown-seconds = 30
+cache-hours = 720
+instant-refresh = true
+blocked-skins = []

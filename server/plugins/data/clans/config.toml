@@ -1,0 +1,5 @@
+language = "en"
+max-members = 20
+create-cost = 0.0
+home-delay = 3
+chat-format = "&8[&b{tag}&8] &f{player}&7: &b{message}"

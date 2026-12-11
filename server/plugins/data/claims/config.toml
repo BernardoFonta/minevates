@@ -1,0 +1,17 @@
+language = "en"
+initial-blocks = 2500
+blocks-per-hour = 500
+max-accrued = 50000
+min-width = 5
+min-area = 100
+max-claims = 0
+claim-radius = 5
+claim-tool = "golden_shovel"
+inspect-tool = "stick"
+worlds = []
+protect-explosions = true
+protect-fire = true
+protect-fluids = true
+protect-pistons = true
+protect-entities = true
+claim-pvp = false

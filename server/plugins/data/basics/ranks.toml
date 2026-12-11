@@ -1,0 +1,27 @@
+[groups.default]
+default = true
+prefix = ""
+suffix = ""
+inherits = []
+permissions = []
+after-hours = 0.0
+
+[groups.vip]
+default = false
+prefix = "&6[VIP] &r"
+suffix = ""
+inherits = ["default"]
+permissions = [
+    "basics:homes.10",
+    "basics:command.fly",
+    "basics:kit.vip",
+]
+after-hours = 0.0
+
+[groups.admin]
+default = false
+prefix = "&c[Admin] &r"
+suffix = ""
+inherits = ["default"]
+permissions = []
+after-hours = 0.0

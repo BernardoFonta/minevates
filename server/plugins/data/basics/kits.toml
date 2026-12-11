@@ -1,0 +1,17 @@
+[kits.starter]
+items = [
+    "minecraft:stone_sword",
+    "minecraft:stone_pickaxe",
+    "minecraft:stone_axe",
+    "minecraft:bread 16",
+]
+cooldown = 86400
+everyone = true
+
+[kits.terreno]
+items = [
+    "minecraft:golden_shovel",
+    "minecraft:stick",
+]
+cooldown = 3600
+everyone = true

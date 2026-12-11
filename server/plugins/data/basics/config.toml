@@ -1,0 +1,69 @@
+language = "en"
+teleport-delay = 3
+teleport-cooldown = 0
+tpa-timeout = 60
+default-homes = 3
+starting-balance = 100.0
+currency-symbol = "$"
+first-join-spawn = true
+spawn-on-join = false
+respawn-at-spawn = false
+back-on-death = true
+msg-format = "&7[&f{from} &7-> &f{to}&7] &f{message}"
+chat-format = "{clan}{prefix}{name}{suffix}&7: &f{message}"
+motd = [
+  "&fBem-vindo ao &fMine&bvates&f, {name}!",
+  "&7Regras: &b/rules   &7Itens iniciais: &b/kit starter",
+  "&f1. &7Pegue as ferramentas de terreno: &b/kit terreno",
+  "&f2. &7Va ate sua base e proteja a area: &b/claim",
+  "&f3. &7Libere amigos para construir: &b/trust <nick>",
+  "&f4. &7Marque sua casa com &b/sethome &7e volte com &b/home",
+  "&f5. &7Clans: veja como funcionam em &b/clantutorial",
+  "&7Voltar ao spawn: &b/spawn   &7Rever este guia: &b/tutorial",
+  "&7Apoio: &fEnd Hosting &7- &bdati.dev.br",
+]
+announcements = []
+announce-interval = 600
+afk-auto = 300
+afk-broadcast = true
+warp-permission = false
+rtp-min-radius = 200
+rtp-max-radius = 3000
+rtp-cooldown = 60
+near-radius = 200
+mail-max = 50
+rules = [
+  "&b&lRegras do Minevates",
+  "&f1. &7Respeite todo mundo: sem ofensa, assedio ou discriminacao.",
+  "&f2. &7Nao destrua nem altere construcoes dos outros.",
+  "&f3. &7Nao pegue itens de baus que nao sao seus.",
+  "&f4. &7Proibido hack, cheat, xray e abuso de bugs.",
+  "&f5. &7Sem spam e sem propaganda no chat.",
+  "&f6. &7PvP so com acordo dos dois lados.",
+  "&f7. &7Nao passe sua senha a ninguem. A staff nunca pede.",
+  "&f8. &7Duvidas e denuncias: &bdati.dev.br",
+]
+tab-header = ""
+tab-footer = ""
+afk-kick-minutes = 0
+command-burst = 12
+warn-ban-at = 0
+warn-ban-minutes = 1440
+jail-radius = 8
+join-message = ""
+quit-message = ""
+first-join-message = ""
+announce-bossbar = false
+announce-bossbar-seconds = 10
+auto-rank-broadcast = true
+
+[aliases]
+admin = "vanish"
+tutorial = "motd"
+ajuda = "motd"
+clanajuda = "clantutorial"
+clans-ajuda = "clantutorial"
+
+[warp-cost]
+
+[warp-delay]

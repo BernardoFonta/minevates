@@ -1,0 +1,8 @@
+language = "en"
+default-group = "default"
+tab-list-prefix = true
+export-custom-data = true
+verbose-max-per-second = 20
+verbose-timeout = 300
+wildcard-exempt = ["tablist:group."]
+editor-url = ""

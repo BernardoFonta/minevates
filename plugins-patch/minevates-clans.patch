@@ -1,0 +1,139 @@
+diff --git a/basics/src/more.rs b/basics/src/more.rs
+index dec9967..4382c8a 100644
+--- a/basics/src/more.rs
++++ b/basics/src/more.rs
+@@ -186,11 +186,21 @@ pub(crate) fn on_chat(st: &mut State, server: &Server, p: &Player, message: &str
+         (a.to_owned(), b.to_owned())
+     });
+     let real = p.get_name();
++    // MINEVATES PATCH: clan tag in public chat, as {clan} in chat-format ("" for a player with no
++    // clan). Asks the Clans plugin directly; nothing happens when it is not installed or busy.
++    // The tag colour is the one the clan leader chose with /clan color (patched Clans), else aqua.
++    let clan = c::ipc("clans", &serde_json::json!({ "kind": "clan", "player": k }))
++        .and_then(|v| {
++            let color = v.get("color").and_then(serde_json::Value::as_str).filter(|c| c.len() == 2 && c.starts_with('&')).unwrap_or("&b").to_owned();
++            v.get("tag").and_then(serde_json::Value::as_str).map(|t| format!("&8[{color}{t}&8] "))
++        })
++        .unwrap_or_default();
+     let vars = [
+         ("prefix", prefix),
+         ("suffix", suffix),
+         ("name", d.nick.clone().unwrap_or_else(|| real.clone())),
+         ("player", real.clone()),
++        ("clan", clan),
+     ];
+     let colored = player_perm(p, "chat.color");
+     for r in server.get_all_players() {
+diff --git a/clans/src/defs.rs b/clans/src/defs.rs
+index 6844a02..8fd5e96 100644
+--- a/clans/src/defs.rs
++++ b/clans/src/defs.rs
+@@ -85,6 +85,35 @@ pub struct Clan {
+     /// Members may hurt each other.
+     pub friendly_fire: bool,
+     pub made: u64,
++    /// MINEVATES PATCH: colour code of the tag in public chat (`&b`), chosen with /clan color.
++    #[serde(default)]
++    pub color: Option<String>,
++}
++
++/// MINEVATES PATCH: colours a leader may pick for the tag (Portuguese name, English name, code).
++/// Black and dark gray are left out: they cannot be read on the chat background.
++pub const COLORS: &[(&str, &str, &str)] = &[
++    ("azul-escuro", "dark_blue", "&1"),
++    ("verde-escuro", "dark_green", "&2"),
++    ("ciano-escuro", "dark_aqua", "&3"),
++    ("vermelho-escuro", "dark_red", "&4"),
++    ("roxo", "purple", "&5"),
++    ("dourado", "gold", "&6"),
++    ("cinza", "gray", "&7"),
++    ("azul", "blue", "&9"),
++    ("verde", "green", "&a"),
++    ("ciano", "aqua", "&b"),
++    ("vermelho", "red", "&c"),
++    ("rosa", "pink", "&d"),
++    ("amarelo", "yellow", "&e"),
++    ("branco", "white", "&f"),
++];
++
++/// MINEVATES PATCH: the code of a colour given by name or code (`verde`, `green`, `a`, `&a`).
++pub fn color_code(input: &str) -> Option<&'static str> {
++    let w = input.trim().to_ascii_lowercase();
++    let w = w.trim_start_matches('&');
++    COLORS.iter().find(|(pt, en, code)| *pt == w || *en == w || &code[1..] == w).map(|(_, _, code)| *code)
+ }
+ 
+ impl Clan {
+@@ -151,7 +180,7 @@ impl Book {
+         if self.of(leader).is_some() {
+             return Err(Problem::InAClan);
+         }
+-        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now });
++        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None });
+         Ok(())
+     }
+ 
+@@ -273,3 +302,19 @@ mod tests {
+         assert_eq!(chat_line(&cfg, "RED", "Al", "hi &4there"), "&8[&bRED&8] &fAl&7: &bhi ＆4there");
+     }
+ }
++
++#[cfg(test)]
++mod minevates_color_tests {
++    use super::color_code;
++
++    #[test]
++    fn names_and_codes() {
++        assert_eq!(color_code("verde"), Some("&a"));
++        assert_eq!(color_code("Green"), Some("&a"));
++        assert_eq!(color_code("&c"), Some("&c"));
++        assert_eq!(color_code("d"), Some("&d"));
++        assert_eq!(color_code("preto"), None);
++        assert_eq!(color_code("&0"), None);
++        assert_eq!(color_code("&k"), None);
++    }
++}
+diff --git a/clans/src/plugin.rs b/clans/src/plugin.rs
+index 49f8595..885e59d 100644
+--- a/clans/src/plugin.rs
++++ b/clans/src/plugin.rs
+@@ -284,6 +284,21 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+             save(st);
+             vec![msg(th, if on { "&7สมาชิกตีกันได้แล้ว" } else { "&7สมาชิกตีกันไม่ได้แล้ว" }, if on { "&7Members can hurt each other now" } else { "&7Members cannot hurt each other now" })]
+         }
++        // MINEVATES PATCH: /clan color <cor>, leader only; without a colour it lists them.
++        Some("color" | "cor") => {
++            let Some(clan) = st.book.of_mut(&me) else { return vec![problem(th, &Problem::NotInAClan)] };
++            let list = || crate::defs::COLORS.iter().map(|(pt, _, code)| format!("{code}{pt}")).collect::<Vec<_>>().join("&7, ");
++            let Some(code) = w.get(1).and_then(|c| crate::defs::color_code(c)) else {
++                return vec![format!("&7Use &f/clan color <cor>&7: {}", list())];
++            };
++            if clan.rank_of(&me) != Some(Rank::Leader) {
++                return vec![problem(th, &Problem::NotAllowed)];
++            }
++            clan.color = Some(code.to_owned());
++            let tag = clan.tag.clone();
++            save(st);
++            vec![format!("&7Cor da tag: {code}[{tag}]")]
++        }
+         Some("delete") if admin => match w.get(1).and_then(|t| st.book.clans.iter().position(|cl| cl.tag.eq_ignore_ascii_case(t))) {
+             Some(at) => {
+                 st.book.clans.remove(at);
+@@ -300,7 +315,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
+         _ => {
+             let mut out = vec![
+                 msg(th, "&f/clan create <แท็ก> <ชื่อ> &7| &finvite <ผู้เล่น> &7| &fjoin <แท็ก> &7| &fleave &7| &finfo [แท็ก] &7| &flist", "&f/clan create <tag> <name> &7| &finvite <player> &7| &fjoin <tag> &7| &fleave &7| &finfo [tag] &7| &flist"),
+-                msg(th, "&f/clan kick|promote|demote|leader <ผู้เล่น> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &f/cc <ข้อความ>", "&f/clan kick|promote|demote|leader <player> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &f/cc <message>"),
++                msg(th, "&f/clan kick|promote|demote|leader <ผู้เล่น> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &f/cc <ข้อความ>", "&f/clan kick|promote|demote|leader <player> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &fcolor <cor> &7| &f/cc <message>"),
+             ];
+             if admin {
+                 out.push(msg(th, "&f/clan delete <แท็ก> &7| &freload &7| &fversion", "&f/clan delete <tag> &7| &freload &7| &fversion"));
+@@ -456,7 +471,7 @@ impl Plugin for Clans {
+             }
+             "clan" => {
+                 let clan = st.book.of(&text("player"));
+-                serde_json::json!({ "ok": true, "tag": clan.map(|c| c.tag.clone()), "name": clan.map(|c| c.name.clone()) })
++                serde_json::json!({ "ok": true, "tag": clan.map(|c| c.tag.clone()), "name": clan.map(|c| c.name.clone()), "color": clan.and_then(|c| c.color.clone()) })
+             }
+             other => return Err(format!("unknown kind {other}")),
+         };

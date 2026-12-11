@@ -1,0 +1,7 @@
+# Perms group "default". Edit, then run /lp sync.
+# A node is "key", "-key" (denied) or
+# { key = "…", value = true, expiry = <unix seconds, 0 = never>, context = { world = "the_nether" } }
+# Special keys: group.<parent>, weight.<n>, prefix.<priority>.<text>, suffix.<priority>.<text>,
+# meta.<key>.<value>, displayname.<name>
+nodes = [
+]

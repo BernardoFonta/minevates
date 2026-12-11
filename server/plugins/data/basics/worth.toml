@@ -1,0 +1,4 @@
+# Minevates: so itens que nao saem de fazenda automatica podem ser vendidos.
+[items]
+"minecraft:coal" = 1.0
+"minecraft:diamond" = 30.0
