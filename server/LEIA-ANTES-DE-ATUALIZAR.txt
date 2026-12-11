@@ -37,6 +37,9 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
   porque a página de ajuda já foi publicada. Os `.wasm` estão nesta pasta como
   `<plugin>-0.10.1-minevates.wasm`, e os originais ficam no servidor como
   `<plugin>.wasm.oficial-0.10.1.bak`.
+- `basics`: os atalhos de `[aliases]` (como `/tutorial`) também são registrados
+  como comandos, para o jogo não pintá-los de vermelho enquanto o jogador
+  digita. Um atalho novo só aparece assim depois de reiniciar.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
@@ -51,7 +54,7 @@ Arquivos nesta pasta:
 
 - `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
-  sha256 `89a751ad62eaae4decced852bc420ee3565a0c62ce784431d7790615939b07f0`
+  sha256 `45c31e293aff6e744b7580bcbf05270d70bbb931903cd7708e08fb67799896d2`
 - `clans-0.10.1-minevates.wasm`
   sha256 `8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1`
 

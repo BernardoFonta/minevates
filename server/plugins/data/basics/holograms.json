@@ -41,11 +41,11 @@
       "text": "&a&lEquipe do Minevates|&fAdmin: &cHUKERS &7(Mateus Roveda)"
     },
     "gitshow": {
-      "uuid": "488c2be808d84ef3a811212c879771df",
+      "uuid": "bf771fbde06844eba7b7ea3bb0778f6b",
       "dim": "minecraft:overworld",
-      "x": 18.5,
+      "x": 6.5,
       "y": 72.6,
-      "z": 0.5,
+      "z": 17.3,
       "text": "&6&lgit show|&fPremiacao de projetos no GitHub|&7Banca de professores e empresas + Demo Day|&bdati.dev.br/git-show"
     },
     "nasa": {
@@ -73,11 +73,11 @@
       "text": "&6&lTech Talks Day|&fTalks curtas de aluno para aluno|&7Todo semestre, no CCTEC|&bdati.dev.br/techtalks"
     },
     "terminal": {
-      "uuid": "3d105e949ac74766a8f045091d0337db",
+      "uuid": "72396706476d4baca73c8790f95a8c5c",
       "dim": "minecraft:overworld",
-      "x": -20.511046647958537,
-      "y": 81.6,
-      "z": 22.863867346918983,
+      "x": -19.5,
+      "y": 78.6,
+      "z": 23.5,
       "text": "&adati@univates:~$ &fcat equipe.txt"
     }
   },

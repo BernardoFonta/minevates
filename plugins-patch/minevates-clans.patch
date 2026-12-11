@@ -549,7 +549,7 @@ index dec9967..4382c8a 100644
      let colored = player_perm(p, "chat.color");
      for r in server.get_all_players() {
 diff --git a/basics/src/plugin.rs b/basics/src/plugin.rs
-index 58b5407..77596fc 100644
+index 58b5407..620ced3 100644
 --- a/basics/src/plugin.rs
 +++ b/basics/src/plugin.rs
 @@ -572,7 +572,7 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
@@ -561,7 +561,23 @@ index 58b5407..77596fc 100644
                  st.ranks = c::load_config("ranks.toml");
                  st.kits = c::load_config("kits.toml");
                  st.worth = c::load_config("worth.toml");
-@@ -1389,7 +1389,7 @@ impl Plugin for Basics {
+@@ -1069,6 +1069,15 @@ fn load_aliases(st: &mut State) -> Vec<String> {
+ 
+ struct Cmd(&'static str);
+ 
++/// MINEVATES PATCH: placeholder for an `[aliases]` name (see the registration on load).
++struct AliasCmd;
++
++impl CommandHandler for AliasCmd {
++    fn handle(&self, _sender: CommandSender, _server: Server, _args: ConsumedArgs) -> Result<i32, CommandError> {
++        Ok(0)
++    }
++}
++
+ impl CommandHandler for Cmd {
+     fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
+         if !perm(&sender, &format!("command.{}", self.0)) {
+@@ -1389,7 +1398,7 @@ impl Plugin for Basics {
      fn on_load(&self, context: Context) -> Result<(), String> {
          c::init_data_dir(context.get_data_folder());
          let mut st = State {
@@ -570,6 +586,30 @@ index 58b5407..77596fc 100644
              ranks: c::load_config("ranks.toml"),
              kits: c::load_config("kits.toml"),
              applied: HashMap::new(),
+@@ -1433,6 +1442,7 @@ impl Plugin for Basics {
+         // The panel reads this to tell "loaded" from "installed, waiting for a restart"
+         c::save_json("status.json", &serde_json::json!({ "version": VERSION, "loaded_at": now_secs() }));
+         let kit_names: Vec<String> = st.kits.kits.keys().cloned().collect();
++        let alias_names: Vec<String> = st.aliases.keys().cloned().collect();
+         *lock() = Some(st);
+ 
+         let reg = |node: String, default: PermissionDefault| {
+@@ -1468,6 +1478,15 @@ impl Plugin for Basics {
+             let cmd = Command::new(&names.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>(), "Basics").execute(Cmd(name)).then(args);
+             context.register_command(cmd, &format!("{NS}:command.{name}"));
+         }
++        // MINEVATES PATCH: register the `[aliases]` names too, so the client knows them and does not
++        // paint `/tutorial` red while it is typed. A player's alias is rewritten before lookup
++        // (OnCommandSend), so this handler only runs from the console. Aliases added later by
++        // `/basics reload` show up in the client after the next restart.
++        reg(format!("{NS}:alias"), PermissionDefault::Allow);
++        for name in alias_names {
++            let args = CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(AliasCmd);
++            context.register_command(Command::new(&[name], "Basics").execute(AliasCmd).then(args), &format!("{NS}:alias"));
++        }
+         context.register_event_handler(OnJoin, EventPriority::Normal, false)?;
+         context.register_event_handler(OnLeave, EventPriority::Normal, false)?;
+         context.register_event_handler(OnDeath, EventPriority::Lowest, false)?;
 diff --git a/basics/src/store.rs b/basics/src/store.rs
 index 73d7c42..eb28082 100644
 --- a/basics/src/store.rs
