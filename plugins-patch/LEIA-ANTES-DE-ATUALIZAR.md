@@ -52,6 +52,9 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
 - `oldpvp`: além de tirar a espera do golpe, deixa o machado com o dano da 1.8
   (1 a menos que a espada do mesmo material), senão ele bateria mais forte que
   a espada sem custo nenhum.
+- `basics`: sem dano de queda durante o `/rtp` e nos 5 s depois. O `/rtp`
+  solta o jogador do alto enquanto o chunk carrega, e só ficar invulnerável não
+  bastava.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
@@ -66,7 +69,7 @@ Arquivos nesta pasta:
 
 - `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
-  sha256 `1fe4ad3788a38c7a8b4ee75e36f440f8f1b188a8508c2d3db8e9f233fde57c8c`
+  sha256 `aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059`
 - `clans-0.10.1-minevates.wasm`
   sha256 `0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d`
 

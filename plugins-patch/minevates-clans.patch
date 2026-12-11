@@ -590,14 +590,14 @@ index dec9967..4382c8a 100644
      let colored = player_perm(p, "chat.color");
      for r in server.get_all_players() {
 diff --git a/basics/src/plugin.rs b/basics/src/plugin.rs
-index 58b5407..f8dc516 100644
+index 58b5407..7733339 100644
 --- a/basics/src/plugin.rs
 +++ b/basics/src/plugin.rs
 @@ -13,6 +13,7 @@ use pumpkin_plugin_api::common::GameMode;
  use pumpkin_plugin_api::events::{
      EventHandler, EventPriority, FromIntoEvent, InventoryClickEvent, InventoryCloseEvent, PlayerChatEvent, PlayerCommandSendEvent,
      PlayerDeathEvent, PlayerJoinEvent, PlayerLeaveEvent, PlayerRespawnEvent, PlayerTeleportEvent,
-+    EntityDamageByEntityEvent,
++    EntityDamageByEntityEvent, EntityDamageEvent,
  };
  use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
  use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
@@ -657,7 +657,7 @@ index 58b5407..f8dc516 100644
              if st.cfg.back_on_death {
                  let k = key(&e.player.get_id());
                  let loc = loc_of(&e.player);
-@@ -1336,6 +1356,42 @@ fn tick_state(server: &Server) {
+@@ -1336,6 +1356,61 @@ fn tick_state(server: &Server) {
      }
  }
  
@@ -697,10 +697,29 @@ index 58b5407..f8dc516 100644
 +    }
 +}
 +
++/// MINEVATES PATCH: /rtp drops the player from the sky while the chunk loads; `set_invulnerable`
++/// alone did not stop the fall damage on landing. No fall damage during an /rtp or its 5 s after.
++struct OnRtpFall;
++impl EventHandler<EntityDamageEvent> for OnRtpFall {
++    fn handle(&self, server: Server, mut e: Data<EntityDamageEvent>) -> Data<EntityDamageEvent> {
++        if e.cancelled || !matches!(e.damage_type, pumpkin_plugin_api::DamageType::Fall) {
++            return e;
++        }
++        let Some(p) = server.get_all_players().into_iter().find(|p| p.as_entity().get_id() as i32 == e.entity_id) else { return e };
++        let k = key(&p.get_id());
++        if let Some(st) = try_lock().as_ref().and_then(|g| g.as_ref()) {
++            if st.rtp.contains_key(&k) || st.protect.contains_key(&k) {
++                e.cancelled = true;
++            }
++        }
++        e
++    }
++}
++
  fn tick_pending(st: &mut State, server: &Server) {
      let l = st.cfg.language.clone();
      let keys: Vec<String> = st.pending.keys().cloned().collect();
-@@ -1354,6 +1410,12 @@ fn tick_pending(st: &mut State, server: &Server) {
+@@ -1354,6 +1429,12 @@ fn tick_pending(st: &mut State, server: &Server) {
                  continue;
              }
          }
@@ -713,7 +732,7 @@ index 58b5407..f8dc516 100644
          if Instant::now() >= pt.due {
              if let Some(pt) = st.pending.remove(&k) {
                  if let Some(loc) = resolve(server, &pt.target) {
-@@ -1389,7 +1451,7 @@ impl Plugin for Basics {
+@@ -1389,7 +1470,7 @@ impl Plugin for Basics {
      fn on_load(&self, context: Context) -> Result<(), String> {
          c::init_data_dir(context.get_data_folder());
          let mut st = State {
@@ -722,7 +741,7 @@ index 58b5407..f8dc516 100644
              ranks: c::load_config("ranks.toml"),
              kits: c::load_config("kits.toml"),
              applied: HashMap::new(),
-@@ -1408,6 +1470,7 @@ impl Plugin for Basics {
+@@ -1408,6 +1489,7 @@ impl Plugin for Basics {
              names: HashMap::new(),
              burst: HashMap::new(),
              tpa_last: HashMap::new(),
@@ -730,7 +749,7 @@ index 58b5407..f8dc516 100644
              chat_locked: false,
              started: Instant::now(),
              wins: HashMap::new(),
-@@ -1433,13 +1496,14 @@ impl Plugin for Basics {
+@@ -1433,13 +1515,14 @@ impl Plugin for Basics {
          // The panel reads this to tell "loaded" from "installed, waiting for a restart"
          c::save_json("status.json", &serde_json::json!({ "version": VERSION, "loaded_at": now_secs() }));
          let kit_names: Vec<String> = st.kits.kits.keys().cloned().collect();
@@ -746,7 +765,7 @@ index 58b5407..f8dc516 100644
              reg(format!("{NS}:{extra}"), op());
          }
          for kit in kit_names {
-@@ -1468,11 +1532,21 @@ impl Plugin for Basics {
+@@ -1468,11 +1551,22 @@ impl Plugin for Basics {
              let cmd = Command::new(&names.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>(), "Basics").execute(Cmd(name)).then(args);
              context.register_command(cmd, &format!("{NS}:command.{name}"));
          }
@@ -765,6 +784,7 @@ index 58b5407..f8dc516 100644
          context.register_event_handler(OnRespawn, EventPriority::Normal, true)?;
          context.register_event_handler(OnTeleport, EventPriority::Lowest, false)?;
 +        context.register_event_handler(OnPvp, EventPriority::Highest, false)?;
++        context.register_event_handler(OnRtpFall, EventPriority::Normal, true)?;
          context.register_event_handler(OnChat, EventPriority::Normal, true)?;
          context.register_event_handler(OnClick, EventPriority::Normal, true)?;
          context.register_event_handler(OnClose, EventPriority::Normal, true)?;
