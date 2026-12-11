@@ -2308,10 +2308,10 @@ index 0000000..e421c83
 +mcsv-common.workspace = true
 diff --git a/oldpvp/src/lib.rs b/oldpvp/src/lib.rs
 new file mode 100644
-index 0000000..326d673
+index 0000000..406eed6
 --- /dev/null
 +++ b/oldpvp/src/lib.rs
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,127 @@
 +//! OldPvP (Minevates): hits without the attack cooldown, as before Minecraft 1.9.
 +//!
 +//! Pumpkin 0.2.2 reads attack speed only from the held item's `minecraft:base_attack_speed`
@@ -2332,7 +2332,7 @@ index 0000000..326d673
 +/// modern axe (diamond 9) would beat the sword (diamond 7) on every hit. Returns the amount of the
 +/// item's `minecraft:base_attack_damage` modifier (total damage minus the base 1).
 +pub fn axe_damage(item: &str) -> Option<f64> {
-+    let material = item.strip_prefix("minecraft:")?.strip_suffix("_axe")?;
++    let material = item.strip_prefix("minecraft:").unwrap_or(item).strip_suffix("_axe")?;
 +    // modern sword modifier for the material, minus 1
 +    let sword = match material {
 +        "wooden" | "golden" => 3.0,
@@ -2348,7 +2348,7 @@ index 0000000..326d673
 +/// Vanilla `minecraft:base_attack_speed` amount of an item, to give it back when the plugin is
 +/// switched off. `None` for items the plugin never changes.
 +pub fn vanilla_speed(item: &str) -> Option<f64> {
-+    let name = item.strip_prefix("minecraft:")?;
++    let name = item.strip_prefix("minecraft:").unwrap_or(item);
 +    if name == "trident" {
 +        return Some(-2.9);
 +    }
@@ -2373,7 +2373,7 @@ index 0000000..326d673
 +
 +/// Vanilla `minecraft:base_attack_damage` amount of an axe the plugin changed.
 +pub fn vanilla_axe_damage(item: &str) -> Option<f64> {
-+    let material = item.strip_prefix("minecraft:")?.strip_suffix("_axe")?;
++    let material = item.strip_prefix("minecraft:").unwrap_or(item).strip_suffix("_axe")?;
 +    Some(match material {
 +        "wooden" | "golden" => 6.0,
 +        "stone" | "iron" | "diamond" => 8.0,
@@ -2413,6 +2413,8 @@ index 0000000..326d673
 +        assert_eq!(axe_damage("minecraft:pickaxe"), None);
 +        assert_eq!(axe_damage("minecraft:diamond_pickaxe"), None);
 +        assert_eq!(axe_damage("minecraft:diamond_sword"), None);
++        // Pumpkin 0.2.2 gives the registry key without the namespace
++        assert_eq!(axe_damage("diamond_axe"), Some(5.0));
 +    }
 +
 +    #[test]
@@ -2425,6 +2427,7 @@ index 0000000..326d673
 +        // untouched items stay as they are
 +        assert_eq!(restore("minecraft:diamond_axe", Some(-3.0), Some(8.0)), (None, None));
 +        assert_eq!(restore("minecraft:stick", Some(FAST), None), (None, None));
++        assert_eq!(restore("diamond_axe", Some(FAST), Some(5.0)), (Some(-3.0), Some(8.0)));
 +        // every item the plugin speeds up has a vanilla speed to go back to
 +        for m in ["wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"] {
 +            for t in ["sword", "axe", "pickaxe", "shovel", "hoe"] {

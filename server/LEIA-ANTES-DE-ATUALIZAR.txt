@@ -81,7 +81,7 @@ Arquivos nesta pasta:
 - `graves-0.10.1-minevates.wasm`
   sha256 `da210d965b8a8e68e374aa40ee5dd10781c7f7d1c84243dcf1e42da17042608a`
 - `oldpvp-minevates.wasm`
-  sha256 `2cb234ea995bf9760fc5fed43e63820748e299c01e7972715d5119048c7d54be`
+  sha256 `35929bf63fe8cdecc83179a324c9d46aba07d8e0f8ec1a7d93c95aede0768f7a`
 
 Os originais estão na pasta `plugins/` do servidor como
 `basics.wasm.oficial-0.10.1.bak`, `clans.wasm.oficial-0.10.1.bak` e
