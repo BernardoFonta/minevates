@@ -2287,10 +2287,10 @@ index 0000000..fd0a515
 +pumpkin-plugin-api.workspace = true
 diff --git a/oldpvp/src/lib.rs b/oldpvp/src/lib.rs
 new file mode 100644
-index 0000000..d4aae43
+index 0000000..f1a6213
 --- /dev/null
 +++ b/oldpvp/src/lib.rs
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,58 @@
 +//! OldPvP (Minevates): hits without the attack cooldown, as before Minecraft 1.9.
 +//!
 +//! Pumpkin 0.2.2 reads attack speed only from the held item's `minecraft:base_attack_speed`
@@ -2307,6 +2307,23 @@ index 0000000..d4aae43
 +    base_attack_speed.is_some_and(|amount| amount < FAST)
 +}
 +
++/// Axe damage as in 1.8: one less than the sword of the same material. Without the cooldown a
++/// modern axe (diamond 9) would beat the sword (diamond 7) on every hit. Returns the amount of the
++/// item's `minecraft:base_attack_damage` modifier (total damage minus the base 1).
++pub fn axe_damage(item: &str) -> Option<f64> {
++    let material = item.strip_prefix("minecraft:")?.strip_suffix("_axe")?;
++    // modern sword modifier for the material, minus 1
++    let sword = match material {
++        "wooden" | "golden" => 3.0,
++        "stone" => 4.0,
++        "iron" => 5.0,
++        "diamond" => 6.0,
++        "netherite" => 7.0,
++        _ => return None,
++    };
++    Some(sword - 1.0)
++}
++
 +#[cfg(target_family = "wasm")]
 +mod plugin;
 +
@@ -2321,21 +2338,32 @@ index 0000000..d4aae43
 +        assert!(!needs_change(Some(FAST))); // already done
 +        assert!(!needs_change(None)); // block, food, empty hand
 +    }
++
++    #[test]
++    fn axes_hit_less_than_swords() {
++        assert_eq!(axe_damage("minecraft:diamond_axe"), Some(5.0)); // 6 total, sword 7
++        assert_eq!(axe_damage("minecraft:wooden_axe"), Some(2.0));
++        assert_eq!(axe_damage("minecraft:netherite_axe"), Some(6.0));
++        assert_eq!(axe_damage("minecraft:pickaxe"), None);
++        assert_eq!(axe_damage("minecraft:diamond_pickaxe"), None);
++        assert_eq!(axe_damage("minecraft:diamond_sword"), None);
++    }
 +}
 diff --git a/oldpvp/src/plugin.rs b/oldpvp/src/plugin.rs
 new file mode 100644
-index 0000000..c1569cf
+index 0000000..03d4e66
 --- /dev/null
 +++ b/oldpvp/src/plugin.rs
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,71 @@
 +//! Pumpkin WASM glue for OldPvP.
 +use pumpkin_plugin_api::enchantment::AttributeModifierSlot;
 +use pumpkin_plugin_api::scheduler::SchedulerExt;
 +use pumpkin_plugin_api::{Attribute, AttributeModifier, Context, ItemAttributeModifier, ModifierOperation, Plugin, PluginMetadata, Server, register_plugin};
 +
-+use crate::{FAST, needs_change};
++use crate::{FAST, axe_damage, needs_change};
 +
 +const ID: &str = "minecraft:base_attack_speed";
++const DAMAGE_ID: &str = "minecraft:base_attack_damage";
 +
 +/// Every half second: the item in each player's main hand.
 +// ponytail: polls the held item; switch to the held-item and pickup events if many players
@@ -2344,17 +2372,32 @@ index 0000000..c1569cf
 +    for p in server.get_all_players() {
 +        let slot = p.get_selected_slot();
 +        let Some(stack) = p.get_inventory_item(slot) else { continue };
-+        let speed = stack.get_attribute_modifiers().into_iter().find(|m| m.attribute == Attribute::AttackSpeed && m.modifier.id == ID);
-+        if !needs_change(speed.as_ref().map(|m| m.modifier.amount)) {
-+            continue;
++        let mods = stack.get_attribute_modifiers();
++        let speed = mods.iter().find(|m| m.attribute == Attribute::AttackSpeed && m.modifier.id == ID).cloned();
++        let damage = mods.iter().find(|m| m.attribute == Attribute::AttackDamage && m.modifier.id == DAMAGE_ID).cloned();
++        let slot_kind = speed.as_ref().map_or(AttributeModifierSlot::MainHand, |m| m.slot);
++        let mut changed = false;
++        if needs_change(speed.as_ref().map(|m| m.modifier.amount)) {
++            stack.add_attribute_modifier(&ItemAttributeModifier {
++                attribute: Attribute::AttackSpeed,
++                modifier: AttributeModifier { id: ID.into(), amount: FAST, operation: ModifierOperation::Add },
++                slot: slot_kind,
++            });
++            changed = true;
 +        }
-+        let slot_kind = speed.map_or(AttributeModifierSlot::MainHand, |m| m.slot);
-+        stack.add_attribute_modifier(&ItemAttributeModifier {
-+            attribute: Attribute::AttackSpeed,
-+            modifier: AttributeModifier { id: ID.into(), amount: FAST, operation: ModifierOperation::Add },
-+            slot: slot_kind,
-+        });
-+        p.set_inventory_item(slot, Some(stack));
++        if let Some(want) = axe_damage(&stack.get_registry_key())
++            && damage.as_ref().is_none_or(|m| (m.modifier.amount - want).abs() > 1e-6)
++        {
++            stack.add_attribute_modifier(&ItemAttributeModifier {
++                attribute: Attribute::AttackDamage,
++                modifier: AttributeModifier { id: DAMAGE_ID.into(), amount: want, operation: ModifierOperation::Add },
++                slot: slot_kind,
++            });
++            changed = true;
++        }
++        if changed {
++            p.set_inventory_item(slot, Some(stack));
++        }
 +    }
 +}
 +
@@ -2370,7 +2413,7 @@ index 0000000..c1569cf
 +            name: "oldpvp".into(),
 +            version: env!("CARGO_PKG_VERSION").into(),
 +            authors: vec!["Minevates".into()],
-+            description: "Hits without the attack cooldown (1.8-style)".into(),
++            description: "Hits without the attack cooldown and 1.8 axe damage".into(),
 +            dependencies: vec![],
 +            permissions: vec![],
 +        }

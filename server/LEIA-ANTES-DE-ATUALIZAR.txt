@@ -49,6 +49,9 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
   tempo nenhum teleporte do basics (`/spawn`, `/home`, `/warp`, `/tpa`, `/back`,
   `/rtp`) nem o `/clan home` funciona, e um teleporte que estava esperando é
   cancelado. Morrer tira a marca. Admins com `basics:bypass.combat` passam.
+- `oldpvp`: além de tirar a espera do golpe, deixa o machado com o dano da 1.8
+  (1 a menos que a espada do mesmo material), senão ele bateria mais forte que
+  a espada sem custo nenhum.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
@@ -70,7 +73,7 @@ Arquivos nesta pasta:
 - `graves-0.10.1-minevates.wasm`
   sha256 `da210d965b8a8e68e374aa40ee5dd10781c7f7d1c84243dcf1e42da17042608a`
 - `oldpvp-minevates.wasm`
-  sha256 `66a94906cef6e45b7ef18245c1fb0860cf8522380ec52fc4a5604e8009fa39a2`
+  sha256 `5027da4cb8b4f55814d424e3f7d40a0f7d35a98064da6639c7292aa31940f9dd`
 
 Os originais estão na pasta `plugins/` do servidor como
 `basics.wasm.oficial-0.10.1.bak`, `clans.wasm.oficial-0.10.1.bak` e
