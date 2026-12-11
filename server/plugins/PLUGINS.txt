@@ -11,6 +11,6 @@ claims.wasm  d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445  m
 scripts.wasm  d11b6fbdb65b8058a4efba43811547ab643129461fb6b98e6063ba1b59484960  oficial
 graves.wasm  7811c7d55d5aa9cd547b8a4788cbd9df0129f2e248090d1767a9f83b6b262556  modificado (traduzido)
 rewards.wasm  6711ac04b65c51a459b159360f5c0f0a95d88fa424ee842b9316475efe7712cd  modificado (traduzido)
-basics.wasm  aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059  modificado (vale no proximo reinicio)
+basics.wasm  aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059  modificado
 clans.wasm  0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d  modificado
-oldpvp.wasm  5027da4cb8b4f55814d424e3f7d40a0f7d35a98064da6639c7292aa31940f9dd  nosso (minevates/plugins-patch; vale no proximo reinicio)
+oldpvp.wasm  5027da4cb8b4f55814d424e3f7d40a0f7d35a98064da6639c7292aa31940f9dd  nosso (minevates/plugins-patch)
