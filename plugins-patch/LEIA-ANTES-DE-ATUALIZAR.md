@@ -40,6 +40,10 @@ alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceir
 - `basics`: os atalhos de `[aliases]` (como `/tutorial`) também são registrados
   como comandos, para o jogo não pintá-los de vermelho enquanto o jogador
   digita. Um atalho novo só aparece assim depois de reiniciar.
+- `basics`: a venda pela loja (`/shop`, clique direito) respeita o mesmo limite
+  diário de `worth.toml [limits]` que o `/sell`; os dois somam no mesmo contador.
+  Com o `basics` oficial, não ponha `sell` no ouro do `shop.toml`, ou a loja
+  compra ouro sem limite.
 - `graves`: abre o túmulo 1 segundo depois do clique, não no tick seguinte.
   Motivo: abrir o túmulo apaga as entidades dele, e o Pumpkin 0.2.2 trava o
   servidor inteiro ("entity not found", em `pumpkin-wasm-host-v0_1`
@@ -54,7 +58,7 @@ Arquivos nesta pasta:
 
 - `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
-  sha256 `45c31e293aff6e744b7580bcbf05270d70bbb931903cd7708e08fb67799896d2`
+  sha256 `8894c8224aed543fc2b75b826bebfc782eaa0d1f19ce27295214d244dc421b21`
 - `clans-0.10.1-minevates.wasm`
   sha256 `8475fff2fcc62cbc1043e2606bd768464f61885ff29cea449ca5d7fa95ca3bf1`
 

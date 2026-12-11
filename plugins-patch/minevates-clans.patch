@@ -73,6 +73,47 @@ index e546e29..565fa5c 100644
                  return say("sell_none", &[]);
              }
              let sym = st.cfg.currency_symbol.clone();
+diff --git a/basics/src/gui.rs b/basics/src/gui.rs
+index 133ba17..2ef0a71 100644
+--- a/basics/src/gui.rs
++++ b/basics/src/gui.rs
+@@ -483,7 +483,25 @@ fn trade(st: &mut State, p: &Player, item: &store::ShopItem, click: &ClickType)
+             if have == 0 {
+                 return say("shop_none", &[("item", label)]);
+             }
+-            let count = if matches!(click, ClickType::ShiftRight) { have } else { 1 };
++            let mut count = if matches!(click, ClickType::ShiftRight) { have } else { 1 };
++            // MINEVATES PATCH: the same daily limit as /sell (worth.toml [limits], Brasília's day)
++            let limited = st.worth.limit(&item.item);
++            if let Some(max) = limited {
++                let today = (crate::plugin::now_secs() as i64 - 3 * 3600).div_euclid(86_400);
++                let d = st.data(p);
++                if d.sold_day != today {
++                    d.sold_day = today;
++                    d.sold.clear();
++                }
++                let left = max.saturating_sub(d.sold.get(label.as_str()).copied().unwrap_or(0));
++                if left == 0 {
++                    return c::tell(p, "&eVoce atingiu o limite diario de venda desse item. O limite renova a meia-noite.");
++                }
++                if count > left {
++                    count = left;
++                    c::tell(p, "&eLimite diario: so deu para vender mais {n}. O resto ficou no inventario.".replace("{n}", &left.to_string()).as_str());
++                }
++            }
+             match store::shop_sell(item.sell, count, balance) {
+                 Err(ShopError::TooRich) => say("shop_rich", &[]),
+                 Err(_) => say("shop_no_sell", &[("item", label)]),
+@@ -498,6 +516,9 @@ fn trade(st: &mut State, p: &Player, item: &store::ShopItem, click: &ClickType)
+                         p.set_inventory_item(slot, (n > take).then(|| ItemStack::new(&item.item, (n - take) as u8)));
+                     }
+                     st.data(p).balance = new;
++                    if limited.is_some() {
++                        *st.data(p).sold.entry(label.clone()).or_insert(0) += count;
++                    }
+                     st.save(&k);
+                     say("sold", &[("count", count.to_string()), ("money", money(st, total)), ("balance", money(st, new))]);
+                 }
 diff --git a/basics/src/lang.rs b/basics/src/lang.rs
 index 613e8b9..a11868a 100644
 --- a/basics/src/lang.rs
