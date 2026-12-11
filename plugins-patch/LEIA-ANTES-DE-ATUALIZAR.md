@@ -3,7 +3,9 @@
 Três plugins do servidor NÃO são os oficiais: `basics`, `clans` e `graves`. Os três são
 a versão 0.10.1 da coleção https://github.com/artmasster/pumpkin-plugins com
 alterações nossas, todas marcadas no código com `MINEVATES PATCH`. Um terceiro,
-`oldpvp`, é nosso por inteiro (pasta `oldpvp/` dentro do patch).
+`oldpvp`, é nosso por inteiro. O código de todos está na pasta `plugins/` do
+repositório do Minevates: o commit `758fd35` é a coleção oficial sem mudanças, e
+os commits seguintes são as nossas alterações.
 
 ## O que muda
 
@@ -72,7 +74,6 @@ não tem cor de tag.
 
 Arquivos nesta pasta:
 
-- `minevates-clans.patch`: todas as alterações (basics, clans, graves e o plugin oldpvp).
 - `basics-0.10.1-minevates.wasm`
   sha256 `aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059`
 - `clans-0.10.1-minevates.wasm`
@@ -92,15 +93,21 @@ Os originais estão na pasta `plugins/` do servidor como
 1. Veja se a versão nova já faz isso sozinha (tag do clan no chat, cor da tag).
    Se fizer, use os oficiais e troque `{clan}` no `chat-format` pelo que a
    versão nova pedir.
-2. Se não, reaplique o patch no código da versão nova e compile:
+2. Se não, leve as nossas alterações para a versão nova e compile. Na raiz do
+   repositório do Minevates:
 
-       git clone https://github.com/artmasster/pumpkin-plugins && cd pumpkin-plugins
-       git checkout <versão nova>
-       git apply minevates-clans.patch
+       git diff 758fd35 HEAD -- plugins > /tmp/minevates.patch   # nossas alterações
+       # troque o conteúdo de plugins/ pelo da versão nova (sem a pasta .git)
+       git add -A plugins && git commit -m "vendor: pumpkin-plugins <versão nova>"
+       git apply --3way /tmp/minevates.patch
+       cd plugins
        rustup target add wasm32-wasip2
        cargo test -p clans -p basics -p graves -p oldpvp
        cargo build --release --target wasm32-wasip2 -p basics -p clans -p graves -p oldpvp
-       # resultado: target/wasm32-wasip2/release/{basics,clans,graves,oldpvp}.wasm
+       # resultado: plugins/target/wasm32-wasip2/release/{basics,clans,graves,oldpvp}.wasm
+
+   Depois do commit, troque `758fd35` neste texto pelo hash do novo commit
+   "vendor".
 
 3. Atualize sempre `basics` e `clans` juntos. O `oldpvp` só depende da API de
    plugins do Pumpkin: recompile se uma versão nova do Pumpkin não carregá-lo.

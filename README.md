@@ -2,12 +2,16 @@
 
 Servidor de Minecraft for fun do DATI (dati.dev.br), com apoio da End Hosting.
 Roda Pumpkin 0.2.2 (Minecraft Java 26.3) no painel da End Hosting, não neste
-repositório: aqui fica só a configuração, para versionar e reconstruir.
+repositório: aqui ficam a configuração e o código dos plugins, para versionar e
+reconstruir.
 
 - `server/`: cópia da configuração do servidor, nos mesmos caminhos do painel.
   `server/plugins/PLUGINS.txt` lista os plugins instalados e seus sha256.
-- `plugins-patch/`: os dois plugins modificados (`basics` e `clans`), o patch e
-  o aviso `LEIA-ANTES-DE-ATUALIZAR.md`.
+- `plugins/`: código-fonte da coleção de plugins (pumpkin-plugins 0.10.1, MIT)
+  com as nossas alterações e o nosso `oldpvp`. Compile um plugin com
+  `cd plugins && cargo build --release --target wasm32-wasip2 -p <plugin>`.
+- `plugins-patch/`: os `.wasm` compilados que estão no servidor e o aviso
+  `LEIA-ANTES-DE-ATUALIZAR.md` (o que mudamos e como atualizar).
 - `logo/`: logo e ícone, gerados por `logo/gen.py`.
 
 ## O que não está aqui
