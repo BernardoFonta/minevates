@@ -25,6 +25,28 @@
       },
       "members": {},
       "owners": {}
+    },
+    {
+      "id": "entorno-spawn",
+      "world": "minecraft:overworld",
+      "min": [
+        -36,
+        -64,
+        -36
+      ],
+      "max": [
+        36,
+        320,
+        36
+      ],
+      "priority": 5,
+      "flags": {
+        "build": "deny",
+        "explosions": "deny",
+        "fire-spread": "deny"
+      },
+      "members": {},
+      "owners": {}
     }
   ]
 }
