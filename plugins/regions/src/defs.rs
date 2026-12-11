@@ -156,13 +156,13 @@ pub fn flag_value(flag: &str, value: &str) -> Result<Option<String>, (String, St
         return match value.to_ascii_lowercase().as_str() {
             "allow" | "true" | "yes" => Ok(Some("allow".into())),
             "deny" | "false" | "no" => Ok(Some("deny".into())),
-            _ => Err(("ค่าต้องเป็น allow, deny หรือ none".into(), "the value must be allow, deny or none".into())),
+            _ => Err(("ค่าต้องเป็น allow, deny หรือ none".into(), "o valor deve ser allow, deny ou none".into())),
         };
     }
     if TEXTS.contains(&flag) {
         return Ok(Some(value.chars().filter(|c| !c.is_control()).take(200).collect()));
     }
-    Err((format!("ไม่รู้จัก flag {flag}"), format!("unknown flag {flag}")))
+    Err((format!("ไม่รู้จัก flag {flag}"), format!("flag desconhecida {flag}")))
 }
 
 #[cfg(test)]

@@ -101,13 +101,13 @@ fn free(st: &State, k: &str) -> i64 {
 
 fn problem(th: bool, p: &Problem) -> String {
     match p {
-        Problem::World => tr(th, "&cโลกนี้จองที่ดินไม่ได้", "&cLand cannot be claimed in this world").to_owned(),
-        Problem::TooNarrow(n) => format!("&c{} {n} {}", tr(th, "ที่ดินต้องกว้างอย่างน้อย", "A claim must be at least"), tr(th, "บล็อก", "blocks wide")),
-        Problem::TooSmall(n) => format!("&c{} {n} {}", tr(th, "ที่ดินต้องมีพื้นที่อย่างน้อย", "A claim must cover at least"), tr(th, "บล็อก", "blocks")),
-        Problem::TooBig => tr(th, "&cที่ดินใหญ่เกินไป", "&cThat claim is too large").to_owned(),
-        Problem::Overlaps(who) => format!("&c{} {who}", tr(th, "ทับที่ดินของ", "That overlaps the land of")),
-        Problem::NeedBlocks(n) => format!("&c{} {n} {}", tr(th, "บล็อกจองไม่พอ ขาดอีก", "Not enough claim blocks,"), tr(th, "บล็อก", "more needed")),
-        Problem::TooMany(n) => format!("&c{} {n} {}", tr(th, "จองได้ไม่เกิน", "No more than"), tr(th, "ที่", "claims each")),
+        Problem::World => tr(th, "&cโลกนี้จองที่ดินไม่ได้", "&cNao e possivel criar Terreno neste mundo").to_owned(),
+        Problem::TooNarrow(n) => format!("&c{} {n} {}", tr(th, "ที่ดินต้องกว้างอย่างน้อย", "O Terreno precisa ter pelo menos"), tr(th, "บล็อก", "blocos de largura")),
+        Problem::TooSmall(n) => format!("&c{} {n} {}", tr(th, "ที่ดินต้องมีพื้นที่อย่างน้อย", "O Terreno precisa cobrir pelo menos"), tr(th, "บล็อก", "blocos")),
+        Problem::TooBig => tr(th, "&cที่ดินใหญ่เกินไป", "&cEsse Terreno e grande demais").to_owned(),
+        Problem::Overlaps(who) => format!("&c{} {who}", tr(th, "ทับที่ดินของ", "Isso invade o Terreno de")),
+        Problem::NeedBlocks(n) => format!("&c{} {n} {}", tr(th, "บล็อกจองไม่พอ ขาดอีก", "Blocos de Terreno insuficientes, faltam"), tr(th, "บล็อก", "blocos")),
+        Problem::TooMany(n) => format!("&c{} {n} {}", tr(th, "จองได้ไม่เกิน", "No maximo"), tr(th, "ที่", "Terrenos por jogador")),
     }
 }
 
@@ -115,11 +115,11 @@ fn describe(th: bool, cl: &Claim) -> String {
     format!(
         "&f{} &7{} {}x{} ({} {}) &7x {}..{} z {}..{}",
         cl.owner_name,
-        tr(th, "· ขนาด", "· size"),
+        tr(th, "· ขนาด", "· tamanho"),
         cl.x2 - cl.x1 + 1,
         cl.z2 - cl.z1 + 1,
         cl.area(),
-        tr(th, "บล็อก", "blocks"),
+        tr(th, "บล็อก", "blocos"),
         cl.x1, cl.x2, cl.z1, cl.z2
     )
 }
@@ -146,7 +146,7 @@ fn show(st: &mut State, p: &Player, cl: &Claim) {
 }
 
 fn deny(p: &Player, th: bool, owner: &str) {
-    c::action_bar(p, &format!("&c{} {owner}", tr(th, "ที่นี่เป็นที่ดินของ", "This land belongs to")));
+    c::action_bar(p, &format!("&c{} {owner}", tr(th, "ที่นี่เป็นที่ดินของ", "Este Terreno pertence a")));
 }
 
 /// May this player do something needing `need` at this column? Says why not.
@@ -178,7 +178,7 @@ fn tool_click(st: &mut State, p: &Player, x: i32, z: i32) {
                 if let Some(cl) = st.book.claims.iter().find(|cl| cl.id == id).cloned() {
                     show(st, p, &cl);
                 }
-                format!("&a{} &7· {} &f{}", tr(th, "ปรับขนาดที่ดินแล้ว", "Claim resized"), tr(th, "บล็อกจองเหลือ", "claim blocks left"), free(st, &k))
+                format!("&a{} &7· {} &f{}", tr(th, "ปรับขนาดที่ดินแล้ว", "Terreno redimensionado"), tr(th, "บล็อกจองเหลือ", "blocos de Terreno restantes"), free(st, &k))
             }
             Err(e) => problem(th, &e),
         }
@@ -193,8 +193,8 @@ fn tool_click(st: &mut State, p: &Player, x: i32, z: i32) {
                 }
                 format!(
                     "&a{} &7· {} &f{} &7· {}",
-                    tr(th, "จองที่ดินแล้ว", "Land claimed"), tr(th, "บล็อกจองเหลือ", "claim blocks left"), free(st, &k),
-                    tr(th, "ให้เพื่อนสร้างได้ด้วย /trust <ชื่อ>", "let a friend build with /trust <name>")
+                    tr(th, "จองที่ดินแล้ว", "Terreno criado"), tr(th, "บล็อกจองเหลือ", "blocos de Terreno restantes"), free(st, &k),
+                    tr(th, "ให้เพื่อนสร้างได้ด้วย /trust <ชื่อ>", "deixe um amigo construir com /trust <nome>")
                 )
             }
             Err(e) => problem(th, &e),
@@ -205,15 +205,15 @@ fn tool_click(st: &mut State, p: &Player, x: i32, z: i32) {
             Some(cl) if (cl.owner == k || st.ignoring.contains(&k)) && cl.is_corner(x, z) => {
                 let fixed = (if x == cl.x1 { cl.x2 } else { cl.x1 }, if z == cl.z1 { cl.z2 } else { cl.z1 });
                 st.sessions.entry(k).or_default().resize = Some((cl.id, fixed));
-                tr(th, "&eคลิกตำแหน่งใหม่ของมุมนี้เพื่อปรับขนาด", "&eClick where this corner should go").to_owned()
+                tr(th, "&eคลิกตำแหน่งใหม่ของมุมนี้เพื่อปรับขนาด", "&eClique onde este canto deve ficar").to_owned()
             }
             Some(cl) => {
                 show(st, p, &cl);
-                format!("&e{} {}", tr(th, "ตรงนี้เป็นที่ดินของ", "This is the land of"), describe(th, &cl))
+                format!("&e{} {}", tr(th, "ตรงนี้เป็นที่ดินของ", "Este e o Terreno de"), describe(th, &cl))
             }
             None => {
                 st.sessions.entry(k).or_default().first = Some((dim, x, z));
-                format!("&e{} {x}, {z} &7· {}", tr(th, "มุมแรก", "First corner"), tr(th, "คลิกอีกมุมหนึ่งเพื่อจอง", "click the opposite corner to claim"))
+                format!("&e{} {x}, {z} &7· {}", tr(th, "มุมแรก", "Primeiro canto"), tr(th, "คลิกอีกมุมหนึ่งเพื่อจอง", "clique no canto oposto para criar o Terreno"))
             }
         }
     };
@@ -231,8 +231,8 @@ fn is_admin(sender: &CommandSender) -> bool {
 fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &[String]) -> Vec<String> {
     let th = st.cfg.thai();
     let arg = w.first().map_or("", String::as_str);
-    let ingame = || vec![tr(th, "&cคำสั่งนี้ใช้ได้เฉพาะในเกม", "&cThis command only works in game").to_owned()];
-    let no_claim = || vec![tr(th, "&cยืนในที่ดินของคุณก่อน", "&cStand on your own land first").to_owned()];
+    let ingame = || vec![tr(th, "&cคำสั่งนี้ใช้ได้เฉพาะในเกม", "&cEste comando so funciona dentro do jogo").to_owned()];
+    let no_claim = || vec![tr(th, "&cยืนในที่ดินของคุณก่อน", "&cFique dentro do seu Terreno primeiro").to_owned()];
     let player = c::sender_player(sender);
     // Where the sender stands, and the claim there if it is theirs to manage
     let spot = player.as_ref().map(|p| {
@@ -255,7 +255,7 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
                     if let Some(cl) = st.book.claims.iter().find(|cl| cl.id == id).cloned() {
                         show(st, p, &cl);
                     }
-                    vec![format!("&a{} {}x{} &7· {} &f{}", tr(th, "จองที่ดินแล้ว", "Land claimed"), r * 2 + 1, r * 2 + 1, tr(th, "บล็อกจองเหลือ", "claim blocks left"), free(st, k))]
+                    vec![format!("&a{} {}x{} &7· {} &f{}", tr(th, "จองที่ดินแล้ว", "Terreno criado"), r * 2 + 1, r * 2 + 1, tr(th, "บล็อกจองเหลือ", "blocos de Terreno restantes"), free(st, k))]
                 }
                 Err(e) => vec![problem(th, &e)],
             }
@@ -269,7 +269,7 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
             match id.and_then(|id| st.book.remove(id)) {
                 Some(cl) => {
                     st.dirty = true;
-                    vec![format!("&a{} {}", tr(th, "ยกเลิกที่ดินแล้ว:", "Claim removed:"), describe(th, &cl))]
+                    vec![format!("&a{} {}", tr(th, "ยกเลิกที่ดินแล้ว:", "Terreno removido:"), describe(th, &cl))]
                 }
                 None => no_claim(),
             }
@@ -277,11 +277,11 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
         "abandonallclaims" => {
             let Some((k, ..)) = &spot else { return ingame() };
             if arg != "confirm" {
-                return vec![format!("&e{} &f/abandonallclaims confirm", tr(th, "ยกเลิกที่ดินทั้งหมดของคุณ พิมพ์", "This removes all your claims. Type"))];
+                return vec![format!("&e{} &f/abandonallclaims confirm", tr(th, "ยกเลิกที่ดินทั้งหมดของคุณ พิมพ์", "Isso remove todos os seus Terrenos. Digite"))];
             }
             let n = st.book.remove_all(k);
             st.dirty = true;
-            vec![format!("&a{} {n} {}", tr(th, "ยกเลิกที่ดินแล้ว", "Removed"), tr(th, "ที่", "claims"))]
+            vec![format!("&a{} {n} {}", tr(th, "ยกเลิกที่ดินแล้ว", "Removidos"), tr(th, "ที่", "Terrenos"))]
         }
         "trust" | "containertrust" | "accesstrust" | "untrust" => {
             if spot.is_none() {
@@ -290,23 +290,23 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
             let Some(id) = mine(st) else { return no_claim() };
             let target = arg.to_lowercase();
             if target.is_empty() || !(valid_target(&target) || (verb == "untrust" && target == "all")) {
-                return vec![format!("&e{}: &f/{verb} <{}|public>", tr(th, "วิธีใช้", "Usage"), tr(th, "ชื่อผู้เล่น", "player"))];
+                return vec![format!("&e{}: &f/{verb} <{}|public>", tr(th, "วิธีใช้", "Uso"), tr(th, "ชื่อผู้เล่น", "jogador"))];
             }
             let Some(cl) = st.book.get_mut(id) else { return no_claim() };
             let line = match verb {
                 "untrust" if target == "all" => {
                     cl.trust.clear();
-                    tr(th, "&aถอนสิทธิ์ทุกคนในที่ดินนี้แล้ว", "&aNobody else is trusted here now").to_owned()
+                    tr(th, "&aถอนสิทธิ์ทุกคนในที่ดินนี้แล้ว", "&aAgora ninguem mais tem permissao aqui").to_owned()
                 }
                 "untrust" => {
                     cl.trust.remove(&target);
-                    format!("&a{} {target}", tr(th, "ถอนสิทธิ์แล้ว:", "No longer trusted:"))
+                    format!("&a{} {target}", tr(th, "ถอนสิทธิ์แล้ว:", "Permissao removida:"))
                 }
                 _ => {
                     let (level, what) = match verb {
-                        "trust" => (land::BUILD, tr(th, "สร้างและใช้ของได้", "may build and use everything")),
-                        "containertrust" => (land::CONTAINER, tr(th, "เปิดหีบและใช้ของได้", "may open containers")),
-                        _ => (land::ACCESS, tr(th, "ใช้ประตู ปุ่ม และเตียงได้", "may use doors, buttons and beds")),
+                        "trust" => (land::BUILD, tr(th, "สร้างและใช้ของได้", "pode construir e usar tudo")),
+                        "containertrust" => (land::CONTAINER, tr(th, "เปิดหีบและใช้ของได้", "pode abrir baus")),
+                        _ => (land::ACCESS, tr(th, "ใช้ประตู ปุ่ม และเตียงได้", "pode usar portas, botoes e camas")),
                     };
                     cl.trust.insert(target.clone(), level);
                     format!("&a{target} {what}")
@@ -318,18 +318,18 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
         "trustlist" | "claiminfo" => {
             let Some((_, dim, x, z)) = &spot else { return ingame() };
             let Some(cl) = st.book.at(dim, *x, *z).cloned() else {
-                return vec![tr(th, "&7ตรงนี้ยังไม่มีใครจอง", "&7Nobody has claimed this spot").to_owned()];
+                return vec![tr(th, "&7ตรงนี้ยังไม่มีใครจอง", "&7Ninguem criou Terreno aqui").to_owned()];
             };
             let names = |level: u8| cl.trust.iter().filter(|(_, l)| **l == level).map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ");
-            let mut out = vec![format!("&e{} {}", tr(th, "ที่ดินของ", "Land of"), describe(th, &cl))];
-            for (level, label) in [(land::BUILD, tr(th, "สร้างได้", "build")), (land::CONTAINER, tr(th, "เปิดหีบได้", "containers")), (land::ACCESS, tr(th, "ใช้ประตูได้", "access"))] {
+            let mut out = vec![format!("&e{} {}", tr(th, "ที่ดินของ", "Terreno de"), describe(th, &cl))];
+            for (level, label) in [(land::BUILD, tr(th, "สร้างได้", "construir")), (land::CONTAINER, tr(th, "เปิดหีบได้", "baus")), (land::ACCESS, tr(th, "ใช้ประตูได้", "acesso"))] {
                 let list = names(level);
                 if !list.is_empty() {
                     out.push(format!("&7{label}: &f{list}"));
                 }
             }
             if cl.explosions {
-                out.push(format!("&7{}", tr(th, "เจ้าของเปิดให้ระเบิดทำลายได้", "the owner allows explosions")));
+                out.push(format!("&7{}", tr(th, "เจ้าของเปิดให้ระเบิดทำลายได้", "o dono permite explosoes")));
             }
             if let Some(p) = &player {
                 show(st, p, &cl);
@@ -340,7 +340,7 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
             let Some((k, ..)) = &spot else { return ingame() };
             let mut out = vec![format!(
                 "&7{} &f{} &7· {} &f{}",
-                tr(th, "บล็อกจองเหลือ", "claim blocks left"), free(st, k), tr(th, "ใช้ไป", "used"), st.book.used(k)
+                tr(th, "บล็อกจองเหลือ", "blocos de Terreno restantes"), free(st, k), tr(th, "ใช้ไป", "usados"), st.book.used(k)
             )];
             out.extend(st.book.claims.iter().filter(|cl| &cl.owner == k).map(|cl| {
                 format!("&7#{} {} &f{},{} &7{}x{}", cl.id, land::short(&cl.dim), (cl.x1 + cl.x2) / 2, (cl.z1 + cl.z2) / 2, cl.x2 - cl.x1 + 1, cl.z2 - cl.z1 + 1)
@@ -355,7 +355,7 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
             cl.explosions = !cl.explosions;
             let on = cl.explosions;
             st.dirty = true;
-            vec![format!("&a{} {}", tr(th, "ระเบิดในที่ดินนี้:", "Explosions on this land:"), if on { tr(th, "ทำลายได้", "allowed") } else { tr(th, "กันไว้", "blocked") })]
+            vec![format!("&a{} {}", tr(th, "ระเบิดในที่ดินนี้:", "Explosoes neste Terreno:"), if on { tr(th, "ทำลายได้", "permitidas") } else { tr(th, "กันไว้", "bloqueadas") })]
         }
         "ignoreclaims" => {
             if !is_admin(sender) {
@@ -363,14 +363,14 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
             }
             let Some((k, ..)) = &spot else { return ingame() };
             let on = if st.ignoring.remove(k) { false } else { st.ignoring.insert(k.clone()) };
-            vec![format!("&e{} {}", tr(th, "ข้ามการป้องกันที่ดิน:", "Ignoring claims:"), if on { tr(th, "เปิด", "on") } else { tr(th, "ปิด", "off") })]
+            vec![format!("&e{} {}", tr(th, "ข้ามการป้องกันที่ดิน:", "Ignorando Terrenos:"), if on { tr(th, "เปิด", "ligado") } else { tr(th, "ปิด", "desligado") })]
         }
         "adjustclaimblocks" => {
             if !is_admin(sender) {
                 return Vec::new();
             }
             let (Some(target), Some(amount)) = (w.first(), w.get(1).and_then(|s| s.parse::<i64>().ok())) else {
-                return vec![format!("&e{}: &f/adjustclaimblocks <{}> <±{}>", tr(th, "วิธีใช้", "Usage"), tr(th, "ผู้เล่น", "player"), tr(th, "จำนวน", "amount"))];
+                return vec![format!("&e{}: &f/adjustclaimblocks <{}> <±{}>", tr(th, "วิธีใช้", "Uso"), tr(th, "ผู้เล่น", "jogador"), tr(th, "จำนวน", "quantidade"))];
             };
             let k = match server.get_player_by_name(target) {
                 Some(p) => {
@@ -379,35 +379,35 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
                 }
                 None => st.ledgers.iter().find(|(_, l)| l.name.eq_ignore_ascii_case(target)).map(|(k, _)| k.clone()),
             };
-            let Some(k) = k else { return vec![format!("&c{} {target}", tr(th, "ไม่พบผู้เล่น", "No player named"))] };
+            let Some(k) = k else { return vec![format!("&c{} {target}", tr(th, "ไม่พบผู้เล่น", "Nenhum jogador chamado"))] };
             let ledger = st.ledgers.entry(k.clone()).or_default();
             ledger.bonus = (ledger.bonus + amount.clamp(-10_000_000, 10_000_000)).clamp(-10_000_000, 10_000_000);
             st.dirty = true;
-            vec![format!("&a{target}: {} &f{}", tr(th, "บล็อกจองเหลือ", "claim blocks left"), free(st, &k))]
+            vec![format!("&a{target}: {} &f{}", tr(th, "บล็อกจองเหลือ", "blocos de Terreno restantes"), free(st, &k))]
         }
         "transferclaim" => {
             if !is_admin(sender) {
                 return Vec::new();
             }
             let Some((_, dim, x, z)) = &spot else { return ingame() };
-            let Some(to) = server.get_player_by_name(arg) else { return vec![format!("&c{} {arg}", tr(th, "ไม่พบผู้เล่นออนไลน์ชื่อ", "No online player named"))] };
+            let Some(to) = server.get_player_by_name(arg) else { return vec![format!("&c{} {arg}", tr(th, "ไม่พบผู้เล่นออนไลน์ชื่อ", "Nenhum jogador online chamado"))] };
             let Some(cl) = st.book.at_id(dim, *x, *z).and_then(|id| st.book.get_mut(id)) else { return no_claim() };
             cl.owner = key(&to);
             cl.owner_name = to.get_name();
             st.dirty = true;
-            vec![format!("&a{} {}", tr(th, "โอนที่ดินให้", "Claim now belongs to"), to.get_name())]
+            vec![format!("&a{} {}", tr(th, "โอนที่ดินให้", "O Terreno agora pertence a"), to.get_name())]
         }
         "reload" => {
             if !is_admin(sender) {
                 return Vec::new();
             }
             st.cfg = load();
-            vec![format!("&a{}", tr(st.cfg.thai(), "โหลดไฟล์ตั้งค่าใหม่แล้ว", "Configuration reloaded"))]
+            vec![format!("&a{}", tr(st.cfg.thai(), "โหลดไฟล์ตั้งค่าใหม่แล้ว", "Configuracao recarregada"))]
         }
         "version" => vec![format!("&fClaims {VERSION}")],
         _ => vec![
-            format!("&eClaims: {}", tr(th, "คลิกขวาสองมุมด้วยพลั่วทองเพื่อจองที่ดิน คลิกด้วยไม้ (stick) เพื่อดูเจ้าของ", "right-click two corners with a golden shovel to claim, a stick shows the owner")),
-            "&f/claim [รัศมี] &7| &f/abandonclaim &7| &f/trust &7| &f/containertrust &7| &f/accesstrust &7| &f/untrust &7| &f/trustlist &7| &f/claimslist &7| &f/claimexplosions".to_owned(),
+            format!("&eClaims: {}", tr(th, "คลิกขวาสองมุมด้วยพลั่วทองเพื่อจองที่ดิน คลิกด้วยไม้ (stick) เพื่อดูเจ้าของ", "clique com o botao direito em dois cantos com uma pa de ouro para criar um Terreno, um graveto mostra o dono")),
+            format!("&f/claim [{}] &7| &f/abandonclaim &7| &f/trust &7| &f/containertrust &7| &f/accesstrust &7| &f/untrust &7| &f/trustlist &7| &f/claimslist &7| &f/claimexplosions", tr(th, "รัศมี", "raio")),
         ],
     }
 }
@@ -528,9 +528,9 @@ impl EventHandler<PlayerInteractEvent> for OnInteract {
                 match here {
                     Some(cl) => {
                         show(st, p, &cl);
-                        c::tell(p, &format!("{PREFIX}&e{} {}", tr(th, "ที่ดินของ", "Land of"), describe(th, &cl)));
+                        c::tell(p, &format!("{PREFIX}&e{} {}", tr(th, "ที่ดินของ", "Terreno de"), describe(th, &cl)));
                     }
-                    None => c::tell(p, &format!("{PREFIX}&7{}", tr(th, "ตรงนี้ยังไม่มีใครจอง", "Nobody has claimed this spot"))),
+                    None => c::tell(p, &format!("{PREFIX}&7{}", tr(th, "ตรงนี้ยังไม่มีใครจอง", "Ninguem criou Terreno aqui"))),
                 }
             }
             return e;
@@ -699,7 +699,7 @@ impl EventHandler<EntityDamageByEntityEvent> for OnHit {
             if on_claim {
                 e.cancelled = true;
                 let th = try_lock().as_ref().and_then(|g| g.as_ref()).is_none_or(|st| st.cfg.thai());
-                c::action_bar(attacker, tr(th, "&cในที่ดินที่มีเจ้าของ ผู้เล่นทำร้ายกันไม่ได้", "&cNo fighting on claimed land"));
+                c::action_bar(attacker, tr(th, "&cในที่ดินที่มีเจ้าของ ผู้เล่นทำร้ายกันไม่ได้", "&cProibido lutar em Terreno com dono"));
             }
             return e;
         }

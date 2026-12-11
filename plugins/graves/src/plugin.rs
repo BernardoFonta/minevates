@@ -27,6 +27,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const P: &str = "&8[&7Graves&8]&r ";
 const FILE: &str = "graves.json";
 const SHOW: f64 = 48.0;
+/// MINEVATES PATCH: ticks between the click and the opening (1 s at 20 TPS).
+const OPEN_DELAY: u64 = 20;
 
 struct Shown {
     entities: Vec<Entity>,
@@ -38,7 +40,8 @@ struct State {
     yard: Yard,
     shown: HashMap<u64, Shown>,
     boxes: HashMap<i32, u64>,
-    opens: Vec<(String, u64)>,
+    /// MINEVATES PATCH: (player, grave, tick clicked). Opened a few ticks later, see `OPEN_DELAY`.
+    opens: Vec<(String, u64, u64)>,
     tick: u64,
 }
 
@@ -124,9 +127,9 @@ fn died(st: &mut State, p: &Player) {
     for k in &grave.items {
         write_slot(p, k.slot, None);
     }
-    c::tell(p, &msg(th, &format!("&fของของคุณอยู่ในหลุมศพที่ &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z), &format!("&fYour items are in a grave at &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z)));
+    c::tell(p, &msg(th, &format!("&fของของคุณอยู่ในหลุมศพที่ &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z), &format!("&fSeus itens estao em um tumulo em &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z)));
     if let Some(left) = grave.left(&st.cfg, grave.made) {
-        c::tell(p, &msg(th, &format!("&7หลุมศพอยู่ได้อีก {}", defs::span(th, left)), &format!("&7It lasts {}", defs::span(th, left))));
+        c::tell(p, &msg(th, &format!("&7หลุมศพอยู่ได้อีก {}", defs::span(th, left)), &format!("&7O tumulo dura mais {}", defs::span(th, left))));
     }
 }
 
@@ -134,9 +137,9 @@ fn died(st: &mut State, p: &Player) {
 
 fn label(cfg: &Config, g: &Grave, now: u64) -> String {
     let th = cfg.thai();
-    let mut text = format!("&c{} {}", if th { "หลุมศพของ" } else { "Grave of" }, g.owner_name);
+    let mut text = format!("&c{} {}", if th { "หลุมศพของ" } else { "Tumulo de" }, g.owner_name);
     if let Some(left) = g.left(cfg, now) {
-        text.push_str(&format!("\n&7{} {}", if th { "เหลือ" } else { "Gone in" }, defs::span(th, left)));
+        text.push_str(&format!("\n&7{} {}", if th { "เหลือ" } else { "Desaparece em" }, defs::span(th, left)));
     }
     text
 }
@@ -208,7 +211,7 @@ fn open(st: &mut State, p: &Player, id: u64) {
     let g = st.yard.graves[at].clone();
     if !g.may_open(&st.cfg, &c::game::key(p), admin, now) {
         let wait = (g.made + u64::from(st.cfg.public_minutes) * 60).saturating_sub(now);
-        c::action_bar(p, &msg(th, &format!("&cหลุมศพของ {}{}", g.owner_name, if st.cfg.public_minutes > 0 { format!(" &7(เปิดได้ทุกคนในอีก {})", defs::span(th, wait)) } else { String::new() }), &format!("&cThis is {}'s grave{}", g.owner_name, if st.cfg.public_minutes > 0 { format!(" &7(anyone may open it in {})", defs::span(th, wait)) } else { String::new() })));
+        c::action_bar(p, &msg(th, &format!("&cหลุมศพของ {}{}", g.owner_name, if st.cfg.public_minutes > 0 { format!(" &7(เปิดได้ทุกคนในอีก {})", defs::span(th, wait)) } else { String::new() }), &format!("&cEste e o tumulo de {}{}", g.owner_name, if st.cfg.public_minutes > 0 { format!(" &7(qualquer um pode abrir em {})", defs::span(th, wait)) } else { String::new() })));
         return;
     }
     let free = |slot: u8| read_slot(p, slot).is_none();
@@ -225,10 +228,10 @@ fn open(st: &mut State, p: &Player, id: u64) {
     if left.is_empty() {
         st.yard.graves.remove(at);
         hide(st, id);
-        c::tell(p, &msg(th, &format!("&aได้ของคืนครบ {} ชิ้น", moved.len()), &format!("&aAll {} item(s) are back", moved.len())));
+        c::tell(p, &msg(th, &format!("&aได้ของคืนครบ {} ชิ้น", moved.len()), &format!("&aTodos os {} item(ns) voltaram", moved.len())));
     } else {
         st.yard.graves[at].items = left.clone();
-        c::tell(p, &msg(th, &format!("&6ได้คืน {} ชิ้น เหลือในหลุมศพ {} ชิ้น (กระเป๋าเต็ม)", moved.len(), left.len()), &format!("&6{} item(s) back, {} still in the grave (inventory full)", moved.len(), left.len())));
+        c::tell(p, &msg(th, &format!("&6ได้คืน {} ชิ้น เหลือในหลุมศพ {} ชิ้น (กระเป๋าเต็ม)", moved.len(), left.len()), &format!("&6{} item(ns) de volta, {} ainda no tumulo (inventario cheio)", moved.len(), left.len())));
     }
     save(st);
 }
@@ -240,7 +243,13 @@ fn on_tick(server: Server) {
     if st.tick == 40 {
         c::game::sweep(&server, NS);
     }
-    for (player, id) in std::mem::take(&mut st.opens) {
+    // MINEVATES PATCH: opening removes the grave's entities. Done at once, another plugin could
+    // still be handling the same click, and Pumpkin 0.2.2 panics ("entity not found",
+    // pumpkin-wasm-host-v0_1 events/player.rs) when it looks the entity up after that plugin.
+    let now_tick = st.tick;
+    let (due, wait): (Vec<_>, Vec<_>) = std::mem::take(&mut st.opens).into_iter().partition(|(_, _, at)| now_tick >= at + OPEN_DELAY);
+    st.opens = wait;
+    for (player, id, _) in due {
         if let Some(p) = c::game::online(&server, &player) {
             open(st, &p, id);
         }
@@ -286,8 +295,8 @@ impl EventHandler<PlayerInteractEntityEvent> for OnClick {
             && let Some(id) = st.boxes.get(&e.entity_id).copied()
         {
             e.cancelled = true;
-            if !matches!(e.action, EntityInteractionAction::Attack) && !st.opens.iter().any(|(_, g)| *g == id) {
-                st.opens.push((c::game::key(&e.player), id));
+            if !matches!(e.action, EntityInteractionAction::Attack) && !st.opens.iter().any(|(_, g, _)| *g == id) {
+                st.opens.push((c::game::key(&e.player), id, st.tick));
             }
         }
         e
@@ -314,42 +323,42 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
     let me = c::sender_player(sender);
     let admin = c::has_perm(sender, &format!("{NS}:admin"));
     let now = c::now_secs();
-    let line = |g: &Grave| format!("&e#{} &7{} &f{:.0} {:.0} {:.0} &7{} &8| &7{} {}{}", g.id, g.owner_name, g.x, g.y, g.z, g.world.trim_start_matches("minecraft:"), g.items.len(), if th { "ชิ้น" } else { "item(s)" }, g.left(&st.cfg, now).map(|l| format!(" &8| &7{}", defs::span(th, l))).unwrap_or_default());
+    let line = |g: &Grave| format!("&e#{} &7{} &f{:.0} {:.0} {:.0} &7{} &8| &7{} {}{}", g.id, g.owner_name, g.x, g.y, g.z, g.world.trim_start_matches("minecraft:"), g.items.len(), if th { "ชิ้น" } else { "item(ns)" }, g.left(&st.cfg, now).map(|l| format!(" &8| &7{}", defs::span(th, l))).unwrap_or_default());
     match w.first().map(|s| s.to_ascii_lowercase()).as_deref() {
         None | Some("list") if !(admin && w.get(1).is_some_and(|a| a == "all")) => {
             let Some(p) = me else { return vec![msg(th, "&f/graves list all", "&f/graves list all")] };
             let k = c::game::key(&p);
             let mine: Vec<String> = st.yard.graves.iter().filter(|g| g.owner == k).map(line).collect();
-            if mine.is_empty() { vec![msg(th, "&7คุณไม่มีหลุมศพ", "&7You have no graves")] } else { mine }
+            if mine.is_empty() { vec![msg(th, "&7คุณไม่มีหลุมศพ", "&7Voce nao tem tumulos")] } else { mine }
         }
         Some("list") => {
-            let mut out = vec![msg(th, &format!("&fหลุมศพ {} หลุม", st.yard.graves.len()), &format!("&f{} grave(s)", st.yard.graves.len()))];
+            let mut out = vec![msg(th, &format!("&fหลุมศพ {} หลุม", st.yard.graves.len()), &format!("&f{} tumulo(s)", st.yard.graves.len()))];
             out.extend(st.yard.graves.iter().take(40).map(line));
             out
         }
         Some("tp") if admin => {
-            let Some(p) = me else { return vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cIn game only")] };
-            let Some(g) = w.get(1).and_then(|n| n.trim_start_matches('#').parse::<u64>().ok()).and_then(|id| st.yard.graves.iter().find(|g| g.id == id)) else { return vec![msg(th, "&cไม่มีหลุมศพนี้", "&cNo such grave")] };
+            let Some(p) = me else { return vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cSo dentro do jogo")] };
+            let Some(g) = w.get(1).and_then(|n| n.trim_start_matches('#').parse::<u64>().ok()).and_then(|id| st.yard.graves.iter().find(|g| g.id == id)) else { return vec![msg(th, "&cไม่มีหลุมศพนี้", "&cEsse tumulo nao existe")] };
             if let Some(world) = c::game::world_named(server, &g.world) {
                 p.teleport((g.x, g.y + 0.5, g.z), None, None, world);
             }
             Vec::new()
         }
         Some("remove") if admin => {
-            let Some(id) = w.get(1).and_then(|n| n.trim_start_matches('#').parse::<u64>().ok()) else { return vec![msg(th, "&f/graves remove <เลข>", "&f/graves remove <number>")] };
+            let Some(id) = w.get(1).and_then(|n| n.trim_start_matches('#').parse::<u64>().ok()) else { return vec![msg(th, "&f/graves remove <เลข>", "&f/graves remove <numero>")] };
             hide(st, id);
             let before = st.yard.graves.len();
             st.yard.graves.retain(|g| g.id != id);
             save(st);
-            vec![if st.yard.graves.len() < before { msg(th, "&aลบแล้ว (ของในหลุมหายไปด้วย)", "&aRemoved (with its items)") } else { msg(th, "&cไม่มีหลุมศพนี้", "&cNo such grave") }]
+            vec![if st.yard.graves.len() < before { msg(th, "&aลบแล้ว (ของในหลุมหายไปด้วย)", "&aRemovido (junto com os itens)") } else { msg(th, "&cไม่มีหลุมศพนี้", "&cEsse tumulo nao existe") }]
         }
         Some("reload") if admin => {
             st.cfg = c::load_config::<Config>("config.toml").cleaned();
-            vec![msg(st.cfg.thai(), "&aอ่านค่าตั้งใหม่แล้ว", "&aSettings read again")]
+            vec![msg(st.cfg.thai(), "&aอ่านค่าตั้งใหม่แล้ว", "&aConfiguracao recarregada")]
         }
         Some("version") => vec![format!("Graves {VERSION}")],
         _ => {
-            let mut out = vec![msg(th, "&f/graves &7หลุมศพของคุณ", "&f/graves &7your graves")];
+            let mut out = vec![msg(th, "&f/graves &7หลุมศพของคุณ", "&f/graves &7seus tumulos")];
             if admin {
                 out.push(msg(th, "&f/graves list all &7| &ftp <เลข> &7| &fremove <เลข> &7| &freload &7| &fversion", "&f/graves list all &7| &ftp <n> &7| &fremove <n> &7| &freload &7| &fversion"));
             }

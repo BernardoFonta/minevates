@@ -186,11 +186,21 @@ pub(crate) fn on_chat(st: &mut State, server: &Server, p: &Player, message: &str
         (a.to_owned(), b.to_owned())
     });
     let real = p.get_name();
+    // MINEVATES PATCH: clan tag in public chat, as {clan} in chat-format ("" for a player with no
+    // clan). Asks the Clans plugin directly; nothing happens when it is not installed or busy.
+    // The tag colour is the one the clan leader chose with /clan color (patched Clans), else aqua.
+    let clan = c::ipc("clans", &serde_json::json!({ "kind": "clan", "player": k }))
+        .and_then(|v| {
+            let color = v.get("color").and_then(serde_json::Value::as_str).filter(|c| c.len() == 2 && c.starts_with('&')).unwrap_or("&b").to_owned();
+            v.get("tag").and_then(serde_json::Value::as_str).map(|t| format!("&8[{color}{t}&8] "))
+        })
+        .unwrap_or_default();
     let vars = [
         ("prefix", prefix),
         ("suffix", suffix),
         ("name", d.nick.clone().unwrap_or_else(|| real.clone())),
         ("player", real.clone()),
+        ("clan", clan),
     ];
     let colored = player_perm(p, "chat.color");
     for r in server.get_all_players() {

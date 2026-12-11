@@ -66,19 +66,19 @@ fn deny(st: &mut State, p: &Player, flag: &str) {
     st.told.insert(k, std::time::Instant::now());
     let what = match (flag, th) {
         ("build", true) => "สร้างหรือทุบ",
-        ("build", false) => "build",
+        ("build", false) => "construir",
         ("interact", true) => "ใช้สิ่งนี้",
-        ("interact", false) => "use that",
+        ("interact", false) => "usar isso",
         ("pvp", true) => "ตีผู้เล่น",
-        ("pvp", false) => "fight players",
+        ("pvp", false) => "atacar jogadores",
         ("entry", true) => "เข้าไป",
-        ("entry", false) => "go in",
+        ("entry", false) => "entrar",
         ("item-drop", true) => "ทิ้งของ",
-        ("item-drop", false) => "drop items",
+        ("item-drop", false) => "soltar itens",
         (_, true) => "ทำแบบนี้",
-        (_, false) => "do that",
+        (_, false) => "fazer isso",
     };
-    c::action_bar(p, &msg(th, &format!("&cที่นี่{what}ไม่ได้"), &format!("&cYou may not {what} here")));
+    c::action_bar(p, &msg(th, &format!("&cที่นี่{what}ไม่ได้"), &format!("&cVoce nao pode {what} aqui")));
 }
 
 /// Is a player refused `flag` at a block (and told so)?
@@ -296,11 +296,11 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
     let usage = || {
         vec![
             msg(th, "&f/rg pos1 &7| &fpos2 &7| &fdefine <ชื่อ> &7| &fredefine <ชื่อ> &7| &fremove <ชื่อ> &7| &flist &7| &finfo [ชื่อ] &7| &fpriority <ชื่อ> <เลข>", "&f/rg pos1 &7| &fpos2 &7| &fdefine <id> &7| &fredefine <id> &7| &fremove <id> &7| &flist &7| &finfo [id] &7| &fpriority <id> <n>"),
-            msg(th, "&f/rg flag <ชื่อ> <flag> <allow|deny|ข้อความ|none> &7| &faddmember|removemember|addowner|removeowner <ชื่อ> <ผู้เล่น>", "&f/rg flag <id> <flag> <allow|deny|text|none> &7| &faddmember|removemember|addowner|removeowner <id> <player>"),
+            msg(th, "&f/rg flag <ชื่อ> <flag> <allow|deny|ข้อความ|none> &7| &faddmember|removemember|addowner|removeowner <ชื่อ> <ผู้เล่น>", "&f/rg flag <id> <flag> <allow|deny|texto|none> &7| &faddmember|removemember|addowner|removeowner <id> <jogador>"),
             format!("&7flags: {} &8| &7{}", defs::SWITCHES.join(" "), defs::TEXTS.join(" ")),
         ]
     };
-    let in_game = || vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cIn game only")];
+    let in_game = || vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cSo dentro do jogo")];
     let find = |st: &State, id: &str| st.map.regions.iter().position(|r| r.id == id && (!r.global() || r.world == world));
     match w.first().map(|s| s.to_ascii_lowercase()).as_deref() {
         Some(which @ ("pos1" | "pos2")) => {
@@ -313,18 +313,18 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             } else {
                 entry.1 = corner;
             }
-            vec![msg(th, &format!("&aตั้ง {which} ที่ {} {} {}", at.0, at.1, at.2), &format!("&a{which} set at {} {} {}", at.0, at.1, at.2))]
+            vec![msg(th, &format!("&aตั้ง {which} ที่ {} {} {}", at.0, at.1, at.2), &format!("&a{which} definido em {} {} {}", at.0, at.1, at.2))]
         }
         Some(verb @ ("define" | "redefine")) => {
-            let Some(id) = w.get(1).map(|s| s.to_ascii_lowercase()).filter(|s| defs::valid_id(s) && s != GLOBAL) else { return vec![msg(th, "&cชื่อใช้ได้แค่ a-z, 0-9, _ และ -", "&cAn id may only have a-z, 0-9, _ and -")] };
-            let Some((Some((w1, a)), Some((w2, b)))) = st.corners.get(&who).cloned() else { return vec![msg(th, "&cตั้ง /rg pos1 และ /rg pos2 ก่อน", "&cSet /rg pos1 and /rg pos2 first")] };
+            let Some(id) = w.get(1).map(|s| s.to_ascii_lowercase()).filter(|s| defs::valid_id(s) && s != GLOBAL) else { return vec![msg(th, "&cชื่อใช้ได้แค่ a-z, 0-9, _ และ -", "&cO id so pode ter a-z, 0-9, _ e -")] };
+            let Some((Some((w1, a)), Some((w2, b)))) = st.corners.get(&who).cloned() else { return vec![msg(th, "&cตั้ง /rg pos1 และ /rg pos2 ก่อน", "&cDefina /rg pos1 e /rg pos2 primeiro")] };
             if w1 != w2 {
-                return vec![msg(th, "&cสองมุมต้องอยู่โลกเดียวกัน", "&cBoth corners must be in one world")];
+                return vec![msg(th, "&cสองมุมต้องอยู่โลกเดียวกัน", "&cOs dois cantos precisam estar no mesmo mundo")];
             }
             let existing = st.map.regions.iter().position(|r| r.id == id);
             match (verb, existing) {
-                ("define", Some(_)) => return vec![msg(th, "&cมีชื่อนี้แล้ว (ใช้ redefine)", "&cThat id exists (use redefine)")],
-                ("redefine", None) => return vec![msg(th, "&cไม่มีพื้นที่นี้", "&cNo such region")],
+                ("define", Some(_)) => return vec![msg(th, "&cมีชื่อนี้แล้ว (ใช้ redefine)", "&cEsse id ja existe (use redefine)")],
+                ("redefine", None) => return vec![msg(th, "&cไม่มีพื้นที่นี้", "&cEssa regiao nao existe")],
                 ("redefine", Some(at)) => {
                     let fresh = Region::new(&id, &w1, a, b);
                     let r = &mut st.map.regions[at];
@@ -339,18 +339,18 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                 }
             }
             save(st);
-            vec![msg(th, &format!("&aพื้นที่ {id} พร้อมแล้ว ตั้ง flag ด้วย /rg flag {id} <flag> <ค่า>"), &format!("&aRegion {id} is set: give it flags with /rg flag {id} <flag> <value>"))]
+            vec![msg(th, &format!("&aพื้นที่ {id} พร้อมแล้ว ตั้ง flag ด้วย /rg flag {id} <flag> <ค่า>"), &format!("&aRegiao {id} criada: defina flags com /rg flag {id} <flag> <valor>"))]
         }
         Some("remove") => match w.get(1).and_then(|id| find(st, id)) {
             Some(at) => {
                 st.map.regions.remove(at);
                 save(st);
-                vec![msg(th, "&aลบแล้ว", "&aRemoved")]
+                vec![msg(th, "&aลบแล้ว", "&aRemovida")]
             }
-            None => vec![msg(th, "&cไม่มีพื้นที่นี้", "&cNo such region")],
+            None => vec![msg(th, "&cไม่มีพื้นที่นี้", "&cEssa regiao nao existe")],
         },
         Some("list") => {
-            let mut out = vec![msg(th, &format!("&fพื้นที่ {} แห่ง", st.map.regions.len()), &format!("&f{} region(s)", st.map.regions.len()))];
+            let mut out = vec![msg(th, &format!("&fพื้นที่ {} แห่ง", st.map.regions.len()), &format!("&f{} regiao(oes)", st.map.regions.len()))];
             out.extend(st.map.regions.iter().map(|r| format!("&e{} &7{} &8| &7{} {:?} → {:?} &8| &7prio {}", r.id, r.world.trim_start_matches("minecraft:"), if r.global() { "global" } else { "" }, r.min, r.max, r.priority)));
             out
         }
@@ -364,7 +364,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                 _ => Vec::new(),
             };
             if regions.is_empty() {
-                return vec![msg(th, "&7ไม่มีพื้นที่ตรงนี้", "&7No region here")];
+                return vec![msg(th, "&7ไม่มีพื้นที่ตรงนี้", "&7Nenhuma regiao aqui")];
             }
             regions
                 .iter()
@@ -372,7 +372,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                     vec![
                         format!("&e{} &7{:?} → {:?} prio {}", r.id, r.min, r.max, r.priority),
                         format!("&7flags: {}", r.flags.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(", ")),
-                        format!("&7owners: {} &8| &7members: {}", r.owners.values().cloned().collect::<Vec<_>>().join(", "), r.members.values().cloned().collect::<Vec<_>>().join(", ")),
+                        format!("&7donos: {} &8| &7membros: {}", r.owners.values().cloned().collect::<Vec<_>>().join(", "), r.members.values().cloned().collect::<Vec<_>>().join(", ")),
                     ]
                 })
                 .collect()
@@ -381,7 +381,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             let (Some(at), Some(n)) = (w.get(1).and_then(|id| find(st, id)), w.get(2).and_then(|n| n.parse::<i32>().ok())) else { return usage() };
             st.map.regions[at].priority = n;
             save(st);
-            vec![msg(th, "&aตั้งลำดับแล้ว", "&aPriority set")]
+            vec![msg(th, "&aตั้งลำดับแล้ว", "&aPrioridade definida")]
         }
         Some("flag") => {
             let (Some(id), Some(flag)) = (w.get(1).map(|s| s.to_ascii_lowercase()), w.get(2).map(|s| s.to_ascii_lowercase())) else { return usage() };
@@ -393,7 +393,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             if id == GLOBAL && find(st, GLOBAL).is_none() {
                 st.map.regions.push(Region::new(GLOBAL, &world, [0, 0, 0], [0, 0, 0]));
             }
-            let Some(at) = find(st, &id) else { return vec![msg(th, "&cไม่มีพื้นที่นี้", "&cNo such region")] };
+            let Some(at) = find(st, &id) else { return vec![msg(th, "&cไม่มีพื้นที่นี้", "&cEssa regiao nao existe")] };
             match value {
                 Some(v) => {
                     st.map.regions[at].flags.insert(flag, v);
@@ -403,14 +403,14 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                 }
             }
             save(st);
-            vec![msg(th, "&aตั้ง flag แล้ว", "&aFlag set")]
+            vec![msg(th, "&aตั้ง flag แล้ว", "&aFlag definida")]
         }
         Some(verb @ ("addmember" | "removemember" | "addowner" | "removeowner")) => {
             let (Some(at), Some(name)) = (w.get(1).and_then(|id| find(st, id)), w.get(2)) else { return usage() };
             let found = server.get_all_players().into_iter().find(|p| p.get_name().eq_ignore_ascii_case(name)).map(|p| (c::game::key(&p), p.get_name())).or_else(|| {
                 st.map.regions.iter().flat_map(|r| r.members.iter().chain(r.owners.iter())).find(|(_, n)| n.eq_ignore_ascii_case(name)).map(|(k, n)| (k.clone(), n.clone()))
             });
-            let Some((key, name)) = found else { return vec![msg(th, "&cไม่รู้จักผู้เล่นนี้ (ต้องออนไลน์)", "&cUnknown player (they must be online)")] };
+            let Some((key, name)) = found else { return vec![msg(th, "&cไม่รู้จักผู้เล่นนี้ (ต้องออนไลน์)", "&cJogador desconhecido (precisa estar online)")] };
             let r = &mut st.map.regions[at];
             let list = if verb.ends_with("member") { &mut r.members } else { &mut r.owners };
             if verb.starts_with("add") {
@@ -419,12 +419,12 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                 list.remove(&key);
             }
             save(st);
-            vec![msg(th, "&aแก้รายชื่อแล้ว", "&aDone")]
+            vec![msg(th, "&aแก้รายชื่อแล้ว", "&aPronto")]
         }
         Some("reload") => {
             st.cfg = c::load_config::<Config>("config.toml").cleaned();
             st.map = c::load_json(FILE).unwrap_or_default();
-            vec![msg(st.cfg.thai(), &format!("&aอ่านใหม่แล้ว: {} พื้นที่", st.map.regions.len()), &format!("&aRead again: {} region(s)", st.map.regions.len()))]
+            vec![msg(st.cfg.thai(), &format!("&aอ่านใหม่แล้ว: {} พื้นที่", st.map.regions.len()), &format!("&aRecarregado: {} regiao(oes)", st.map.regions.len()))]
         }
         Some("version") => vec![format!("Regions {VERSION}")],
         _ => usage(),

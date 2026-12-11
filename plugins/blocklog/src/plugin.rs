@@ -1683,31 +1683,31 @@ fn row_line(th: bool, now: u64, r: &Row) -> String {
     // An item with data (enchanted, renamed) shows its name and a mark
     let text = if r.action.is_container() { format!("{}{}", safe(items::name(&r.text)), if items::has_data(&r.text) { "*" } else { "" }) } else { safe(&r.text) };
     let what = match r.action {
-        Break => format!("{} &3{text}", t("ทุบ", "broke")),
-        Place => format!("{} &3{text}", t("วาง", "placed")),
-        BucketEmpty => format!("{} &3{text}", t("เทถัง", "emptied a bucket:")),
-        BucketFill => format!("{} &3{text}", t("ตักถัง", "filled a bucket:")),
-        Burn => format!("{} &3{text}", t("เผา", "burned")),
-        Explode => format!("{} &3{text}", t("ระเบิด", "blew up")),
-        Chat => format!("{} &7{text}", t("พูด:", "said:")),
-        Command => format!("{} &7{text}", t("ใช้คำสั่ง", "ran")),
-        Join => t("เข้าเกม", "logged in").to_owned(),
-        Leave => t("ออกเกม", "logged out").to_owned(),
-        Sign => format!("{} &7{text}", t("เขียนป้าย:", "wrote on a sign:")),
-        ContainerAdd => format!("{} &3x{} {text}", t("ใส่ของ", "added"), r.amount),
-        ContainerRemove => format!("{} &3x{} {text}", t("หยิบของ", "removed"), r.amount),
-        Kill => format!("{} &3{text}", t("ฆ่า", "killed")),
-        Drop => format!("{} &3x{} {text}", t("ทิ้ง", "dropped"), r.amount),
-        Click => format!("{} &3{text}", t("คลิก", "clicked")),
+        Break => format!("{} &3{text}", t("ทุบ", "quebrou")),
+        Place => format!("{} &3{text}", t("วาง", "colocou")),
+        BucketEmpty => format!("{} &3{text}", t("เทถัง", "esvaziou um balde:")),
+        BucketFill => format!("{} &3{text}", t("ตักถัง", "encheu um balde:")),
+        Burn => format!("{} &3{text}", t("เผา", "queimou")),
+        Explode => format!("{} &3{text}", t("ระเบิด", "explodiu")),
+        Chat => format!("{} &7{text}", t("พูด:", "disse:")),
+        Command => format!("{} &7{text}", t("ใช้คำสั่ง", "usou")),
+        Join => t("เข้าเกม", "entrou").to_owned(),
+        Leave => t("ออกเกม", "saiu").to_owned(),
+        Sign => format!("{} &7{text}", t("เขียนป้าย:", "escreveu numa placa:")),
+        ContainerAdd => format!("{} &3x{} {text}", t("ใส่ของ", "colocou"), r.amount),
+        ContainerRemove => format!("{} &3x{} {text}", t("หยิบของ", "tirou"), r.amount),
+        Kill => format!("{} &3{text}", t("ฆ่า", "matou")),
+        Drop => format!("{} &3x{} {text}", t("ทิ้ง", "dropou"), r.amount),
+        Click => format!("{} &3{text}", t("คลิก", "clicou")),
     };
     let place = if r.world.is_empty() { String::new() } else { format!(" &8(x{}/y{}/z{}/{})", r.x, r.y, r.z, r.world) };
-    let rolled = if r.rolled { t(" &c(ย้อนแล้ว)", " &c(rolled back)") } else { "" };
-    format!("&7{} {} &8- &3{} &f{what}{place}{rolled}", timefmt::ago(now, u64::from(r.time)), t("ก่อน", "ago"), safe(&r.user))
+    let rolled = if r.rolled { t(" &c(ย้อนแล้ว)", " &c(revertido)") } else { "" };
+    format!("&7{} {} &8- &3{} &f{what}{place}{rolled}", timefmt::ago(now, u64::from(r.time)), t("ก่อน", "atras"), safe(&r.user))
 }
 
 fn page_lines(th: bool, per_page: usize, res: &Results, page: usize) -> Vec<String> {
     if res.rows.is_empty() {
-        return vec![msg(th, &format!("&eไม่พบรายการ &7({})", res.title), &format!("&eNo results &7({})", res.title))];
+        return vec![msg(th, &format!("&eไม่พบรายการ &7({})", res.title), &format!("&eNenhum resultado &7({})", res.title))];
     }
     let pages = res.rows.len().div_ceil(per_page);
     let page = page.clamp(1, pages);
@@ -1716,11 +1716,11 @@ fn page_lines(th: bool, per_page: usize, res: &Results, page: usize) -> Vec<Stri
     let mut lines = vec![if th {
         format!("&8----- &bBlockLog &8----- &7{} &8({}{more} รายการ)", res.title, res.rows.len())
     } else {
-        format!("&8----- &bBlockLog &8----- &7{} &8({}{more} rows)", res.title, res.rows.len())
+        format!("&8----- &bBlockLog &8----- &7{} &8({}{more} registros)", res.title, res.rows.len())
     }];
     lines.extend(res.rows.iter().skip((page - 1) * per_page).take(per_page).map(|r| row_line(th, now, r)));
     if pages > 1 {
-        lines.push(if th { format!("&7หน้า {page}/{pages} &8· &7/co l <หน้า>") } else { format!("&7Page {page}/{pages} &8· &7/co l <page>") });
+        lines.push(if th { format!("&7หน้า {page}/{pages} &8· &7/co l <หน้า>") } else { format!("&7Pagina {page}/{pages} &8· &7/co l <pagina>") });
     }
     lines
 }
@@ -1742,14 +1742,14 @@ fn skipped_note(th: bool, out: &Outcome) -> String {
         note.push_str(&if th {
             format!(" &e(ข้าม {} บล็อกใน {} chunk ที่ยังไม่โหลด เข้าไปใกล้แล้วสั่งซ้ำ)", out.skipped, out.skipped_chunks)
         } else {
-            format!(" &e({} blocks in {} chunks that are not loaded were skipped; go closer and repeat)", out.skipped, out.skipped_chunks)
+            format!(" &e({} blocos em {} chunks nao carregados foram pulados; chegue mais perto e repita)", out.skipped, out.skipped_chunks)
         });
     }
     if out.failed > 0 {
         note.push_str(&if th {
             format!(" &c({} รายการทำไม่ได้: บล็อกที่เซิร์ฟรุ่นนี้ไม่รู้จัก หรือกล่องหายไป/เต็ม)", out.failed)
         } else {
-            format!(" &c({} could not be done: a block this server version does not know, or a container that is gone or full)", out.failed)
+            format!(" &c({} nao puderam ser feitos: bloco que esta versao do servidor nao conhece, ou bau que sumiu ou esta cheio)", out.failed)
         });
     }
     note
@@ -1768,7 +1768,7 @@ fn finish(st: &mut State, run: Running) -> Vec<String> {
             st.results.insert(owner.key().to_owned(), res);
             lines
         }
-        Kind::Count => vec![msg(th, &format!("&bพบ {} รายการ &7({title})", out.matched), &format!("&b{} rows found &7({title})", out.matched))],
+        Kind::Count => vec![msg(th, &format!("&bพบ {} รายการ &7({title})", out.matched), &format!("&b{} registros encontrados &7({title})", out.matched))],
         Kind::Rollback | Kind::Restore | Kind::Undo => {
             let rollback = job.mode == Mode::Rollback;
             c::log_info(&format!(
@@ -1792,18 +1792,18 @@ fn finish(st: &mut State, run: Running) -> Vec<String> {
             }
             let mut note = skipped_note(th, &out);
             if out.items > 0 {
-                note = format!("{}{note}", if th { format!(" &aและของในกล่อง {} รายการ", out.items) } else { format!(" &aand {} container records", out.items) });
+                note = format!("{}{note}", if th { format!(" &aและของในกล่อง {} รายการ", out.items) } else { format!(" &ae {} registros de baus", out.items) });
             }
             if out.truncated {
-                note.push_str(if th { " &e(ยังเหลือ สั่งซ้ำเพื่อทำต่อ)" } else { " &e(more is left; repeat to continue)" });
+                note.push_str(if th { " &e(ยังเหลือ สั่งซ้ำเพื่อทำต่อ)" } else { " &e(ainda falta; repita para continuar)" });
             }
             let blocks = out.matched - out.items;
             vec![if out.matched == 0 && out.skipped == 0 && out.failed == 0 {
-                msg(th, &format!("&eไม่มีอะไรให้{} &7({title})", if rollback { "ย้อน" } else { "คืน" }), &format!("&eNothing to {} &7({title})", if rollback { "roll back" } else { "restore" }))
+                msg(th, &format!("&eไม่มีอะไรให้{} &7({title})", if rollback { "ย้อน" } else { "คืน" }), &format!("&eNada para {} &7({title})", if rollback { "reverter" } else { "restaurar" }))
             } else if rollback {
-                msg(th, &format!("&aย้อนกลับ {blocks} บล็อก ใน {secs:.1} วินาที{note} &7· /co undo ยกเลิกได้"), &format!("&aRolled back {blocks} blocks in {secs:.1}s{note} &7· /co undo reverts it"))
+                msg(th, &format!("&aย้อนกลับ {blocks} บล็อก ใน {secs:.1} วินาที{note} &7· /co undo ยกเลิกได้"), &format!("&aRevertidos {blocks} blocos em {secs:.1}s{note} &7· /co undo desfaz"))
             } else {
-                msg(th, &format!("&aคืนสภาพ {blocks} บล็อก ใน {secs:.1} วินาที{note} &7· /co undo ยกเลิกได้"), &format!("&aRestored {blocks} blocks in {secs:.1}s{note} &7· /co undo reverts it"))
+                msg(th, &format!("&aคืนสภาพ {blocks} บล็อก ใน {secs:.1} วินาที{note} &7· /co undo ยกเลิกได้"), &format!("&aRestaurados {blocks} blocos em {secs:.1}s{note} &7· /co undo desfaz"))
             }]
         }
     }
@@ -1835,10 +1835,10 @@ fn start(st: &mut State, server: &Server, owner: Owner, kind: Kind, mode: Mode, 
         st.jobs.retain(|j| !(j.owner == owner && j.kind == Kind::Inspect));
     }
     if st.jobs.iter().any(|j| j.owner == owner) {
-        return vec![msg(th, "&cงานก่อนหน้ายังไม่เสร็จ รอสักครู่หรือ /co cancel", "&cYour previous job is still running; wait or /co cancel")];
+        return vec![msg(th, "&cงานก่อนหน้ายังไม่เสร็จ รอสักครู่หรือ /co cancel", "&cSua tarefa anterior ainda esta rodando; espere ou /co cancel")];
     }
     if st.jobs.len() >= MAX_JOBS {
-        return vec![msg(th, "&cมีงานค้นหาทำอยู่มากเกินไป ลองใหม่อีกครู่", "&cToo many jobs are running; try again in a moment")];
+        return vec![msg(th, "&cมีงานค้นหาทำอยู่มากเกินไป ลองใหม่อีกครู่", "&cTarefas demais rodando; tente de novo daqui a pouco")];
     }
     // Only what is on disk can be found
     flush(st);
@@ -1847,7 +1847,7 @@ fn start(st: &mut State, server: &Server, owner: Owner, kind: Kind, mode: Mode, 
         return finish(st, run);
     }
     st.jobs.push(run);
-    if kind == Kind::Inspect { Vec::new() } else { vec![msg(th, "&7กำลังทำงาน… จะแจ้งเมื่อเสร็จ", "&7Working… you will be told when it is done")] }
+    if kind == Kind::Inspect { Vec::new() } else { vec![msg(th, "&7กำลังทำงาน… จะแจ้งเมื่อเสร็จ", "&7Trabalhando… voce sera avisado quando terminar")] }
 }
 
 fn flush(st: &mut State) {
@@ -2029,7 +2029,7 @@ fn on_tick(server: Server) {
             let line = msg(
                 th,
                 &format!("&aลบข้อมูลเก่า {} วัน: {} ไฟล์ {:.1} MB", purge.days_removed, purge.files_removed, purge.bytes_removed as f64 / 1_048_576.0),
-                &format!("&aPurged {} old days: {} files, {:.1} MB", purge.days_removed, purge.files_removed, purge.bytes_removed as f64 / 1_048_576.0),
+                &format!("&aApagados {} dias antigos: {} arquivos, {:.1} MB", purge.days_removed, purge.files_removed, purge.bytes_removed as f64 / 1_048_576.0),
             );
             if !*quiet || purge.files_removed > 0 {
                 c::log_info(&c::plain(&line));
@@ -2060,23 +2060,23 @@ fn on_tick(server: Server) {
 
 fn param_error(th: bool, e: &ParamError) -> String {
     match e {
-        ParamError::Time(v) => msg(th, &format!("&cเวลาไม่ถูกต้อง: {} &7(ตัวอย่าง t:30m t:2h t:7d t:1d12h)", safe(v)), &format!("&cInvalid time: {} &7(examples: t:30m t:2h t:7d t:1d12h)", safe(v))),
-        ParamError::Radius(v) => msg(th, &format!("&cรัศมีไม่ถูกต้อง: {} &7(ตัวอย่าง r:10 r:#global r:#world r:#nether)", safe(v)), &format!("&cInvalid radius: {} &7(examples: r:10 r:#global r:#world r:#nether)", safe(v))),
+        ParamError::Time(v) => msg(th, &format!("&cเวลาไม่ถูกต้อง: {} &7(ตัวอย่าง t:30m t:2h t:7d t:1d12h)", safe(v)), &format!("&cTempo invalido: {} &7(exemplos: t:30m t:2h t:7d t:1d12h)", safe(v))),
+        ParamError::Radius(v) => msg(th, &format!("&cรัศมีไม่ถูกต้อง: {} &7(ตัวอย่าง r:10 r:#global r:#world r:#nether)", safe(v)), &format!("&cRaio invalido: {} &7(exemplos: r:10 r:#global r:#world r:#nether)", safe(v))),
         ParamError::Action(v) => msg(
             th,
             &format!("&cไม่รู้จัก action: {} &7(block +block -block bucket burn explosion container kill item click sign chat command session)", safe(v)),
-            &format!("&cUnknown action: {} &7(block +block -block bucket burn explosion container kill item click sign chat command session)", safe(v)),
+            &format!("&cAction desconhecida: {} &7(block +block -block bucket burn explosion container kill item click sign chat command session)", safe(v)),
         ),
-        ParamError::Name(v) => msg(th, &format!("&cชื่อไม่ถูกต้อง: {}", safe(v)), &format!("&cInvalid name: {}", safe(v))),
-        ParamError::Unknown(v) => msg(th, &format!("&cไม่เข้าใจ: {} &7(ใช้ u: t: r: a: i: e:)", safe(v)), &format!("&cNot understood: {} &7(use u: t: r: a: i: e:)", safe(v))),
-        ParamError::TooMany => msg(th, "&cใส่ค่ามากเกินไป", "&cToo many values"),
+        ParamError::Name(v) => msg(th, &format!("&cชื่อไม่ถูกต้อง: {}", safe(v)), &format!("&cNome invalido: {}", safe(v))),
+        ParamError::Unknown(v) => msg(th, &format!("&cไม่เข้าใจ: {} &7(ใช้ u: t: r: a: i: e:)", safe(v)), &format!("&cNao entendi: {} &7(use u: t: r: a: i: e:)", safe(v))),
+        ParamError::TooMany => msg(th, "&cใส่ค่ามากเกินไป", "&cValores demais"),
     }
 }
 
 /// Turn parsed arguments into a query for this sender. `Err` is the line to show.
 fn build_query(st: &State, p: &Params, player: Option<&Player>, default_actions: ActionSet) -> Result<Query, String> {
     let th = st.cfg.language != "en";
-    let need_player = || msg(th, "&cจาก console ใช้ r:#global หรือ r:#world / r:#nether / r:#end", "&cFrom the console use r:#global or r:#world / r:#nether / r:#end");
+    let need_player = || msg(th, "&cจาก console ใช้ r:#global หรือ r:#world / r:#nether / r:#end", "&cNo console use r:#global ou r:#world / r:#nether / r:#end");
     let area = match &p.radius {
         None | Some(Radius::Global) => Area::Global,
         Some(Radius::World(Some(world))) => Area::World(world.clone()),
@@ -2084,7 +2084,7 @@ fn build_query(st: &State, p: &Params, player: Option<&Player>, default_actions:
         Some(Radius::Blocks(r)) => {
             let player = player.ok_or_else(need_player)?;
             if *r > st.cfg.max_radius {
-                return Err(msg(th, &format!("&cรัศมีสูงสุดคือ {} (ทั้งโลกใช้ r:#world)", st.cfg.max_radius), &format!("&cThe largest radius is {} (use r:#world for a whole world)", st.cfg.max_radius)));
+                return Err(msg(th, &format!("&cรัศมีสูงสุดคือ {} (ทั้งโลกใช้ r:#world)", st.cfg.max_radius), &format!("&cO raio maximo e {} (use r:#world para o mundo inteiro)", st.cfg.max_radius)));
             }
             let at = feet(player);
             Area::Column { world: world_key(&player.get_world().get_dimension()), x: at.0, z: at.2, r: *r as i32 }
@@ -2112,19 +2112,19 @@ fn title_of(words: &[String]) -> String {
 
 fn help(th: bool) -> Vec<String> {
     let lines: &[(&str, &str, &str)] = &[
-        ("/co inspect &7(i)", "เปิด/ปิดโหมดตรวจ: คลิกซ้ายดูประวัติบล็อก คลิกขวาดูช่องที่จะวางหรือของในกล่อง", "toggle the inspector: left click a block for its history, right click for the spot next to it or a container"),
-        ("/co lookup &7(l) u:<ผู้เล่น> t:<เวลา> r:<รัศมี> a:<action> i:<บล็อก> e:<ยกเว้น>", "ค้นประวัติ ใหม่สุดก่อน", "search the log, newest first"),
-        ("/co l <หน้า> &7| /co page <หน้า>", "ดูหน้าถัดไปของผลล่าสุด", "another page of the last result"),
-        ("/co near [รัศมี]", "ประวัติรอบตัว (5 บล็อก)", "what happened around you (5 blocks)"),
-        ("/co rollback &7(rb) u:<ผู้เล่น> t:<เวลา> [r:<รัศมี>]", "ย้อนสิ่งที่ผู้เล่นทำ (บล็อกและของในกล่อง)", "undo what a player did (blocks and container items)"),
-        ("/co restore &7(rs) u:<ผู้เล่น> t:<เวลา> [r:<รัศมี>]", "คืนสิ่งที่ย้อนไป", "put back what a rollback removed"),
-        ("/co undo", "ยกเลิก rollback/restore ครั้งล่าสุดของตัวเอง", "revert your last rollback or restore"),
-        ("/co purge t:<เวลา>", "ลบข้อมูลที่เก่ากว่าเวลานี้", "delete data older than this"),
-        ("/co status &7| /co reload | /co version | /co cancel", "สถานะ โหลดตั้งค่า รุ่น ยกเลิกงาน", "status, reload the settings, version, cancel a job"),
+        ("/co inspect &7(i)", "เปิด/ปิดโหมดตรวจ: คลิกซ้ายดูประวัติบล็อก คลิกขวาดูช่องที่จะวางหรือของในกล่อง", "liga/desliga o inspetor: clique esquerdo mostra o historico do bloco, clique direito mostra o espaco ao lado ou um bau"),
+        ("/co lookup &7(l) u:<ผู้เล่น> t:<เวลา> r:<รัศมี> a:<action> i:<บล็อก> e:<ยกเว้น>", "ค้นประวัติ ใหม่สุดก่อน", "busca no historico, mais recentes primeiro"),
+        ("/co l <หน้า> &7| /co page <หน้า>", "ดูหน้าถัดไปของผลล่าสุด", "outra pagina do ultimo resultado"),
+        ("/co near [รัศมี]", "ประวัติรอบตัว (5 บล็อก)", "o que aconteceu perto de voce (5 blocos)"),
+        ("/co rollback &7(rb) u:<ผู้เล่น> t:<เวลา> [r:<รัศมี>]", "ย้อนสิ่งที่ผู้เล่นทำ (บล็อกและของในกล่อง)", "reverte o que um jogador fez (blocos e itens de baus)"),
+        ("/co restore &7(rs) u:<ผู้เล่น> t:<เวลา> [r:<รัศมี>]", "คืนสิ่งที่ย้อนไป", "devolve o que um rollback removeu"),
+        ("/co undo", "ยกเลิก rollback/restore ครั้งล่าสุดของตัวเอง", "desfaz seu ultimo rollback ou restore"),
+        ("/co purge t:<เวลา>", "ลบข้อมูลที่เก่ากว่าเวลานี้", "apaga dados mais antigos que isso"),
+        ("/co status &7| /co reload | /co version | /co cancel", "สถานะ โหลดตั้งค่า รุ่น ยกเลิกงาน", "status, recarregar config, versao, cancelar tarefa"),
     ];
     let mut out = vec!["&8----- &bBlockLog &8-----".to_owned()];
     out.extend(lines.iter().map(|(cmd, thai, english)| format!("&f{cmd} &8- &7{}", if th { thai } else { english })));
-    out.push(if th { "&7เวลา: 30s 10m 2h 7d 1w 1d12h &8· &7รัศมี: 10, #global, #world, #nether, #end".into() } else { "&7time: 30s 10m 2h 7d 1w 1d12h &8· &7radius: 10, #global, #world, #nether, #end".into() });
+    out.push(if th { "&7เวลา: 30s 10m 2h 7d 1w 1d12h &8· &7รัศมี: 10, #global, #world, #nether, #end".into() } else { "&7tempo: 30s 10m 2h 7d 1w 1d12h &8· &7raio: 10, #global, #world, #nether, #end".into() });
     out
 }
 
@@ -2166,7 +2166,7 @@ fn status(st: &State) -> Vec<String> {
     .map(|(name, _)| *name)
     .collect();
     let mut out = vec![format!("&8----- &bBlockLog {VERSION} &8-----")];
-    out.push(if th { format!("&7บันทึก: &f{}", on.join(" ")) } else { format!("&7logging: &f{}", on.join(" ")) });
+    out.push(if th { format!("&7บันทึก: &f{}", on.join(" ")) } else { format!("&7registrando: &f{}", on.join(" ")) });
     out.push(if th {
         format!(
             "&7รอบนี้: &f{} บล็อก {} เหตุการณ์ &7ลงดิสก์แล้ว, รอเขียน &f{}&7, เสีย &f{}&7, ข้ามเพราะมากเกิน &f{}",
@@ -2174,7 +2174,7 @@ fn status(st: &State) -> Vec<String> {
         )
     } else {
         format!(
-            "&7this run: &f{} block and {} other records &7on disk, &f{} &7waiting, &f{} &7lost, &f{} &7dropped in floods",
+            "&7desde o inicio: &f{} registros de blocos e {} outros &7no disco, &f{} &7aguardando, &f{} &7perdidos, &f{} &7descartados por excesso",
             st.store.written_blocks, st.store.written_text, st.store.buffered, st.store.lost, dropped
         )
     });
@@ -2184,7 +2184,7 @@ fn status(st: &State) -> Vec<String> {
             out.push(if th {
                 format!("&7{world}: &f{} วัน &7({} ถึง {})", days.len(), day_name(*first), day_name(*last))
             } else {
-                format!("&7{world}: &f{} days &7({} to {})", days.len(), day_name(*first), day_name(*last))
+                format!("&7{world}: &f{} dias &7({} a {})", days.len(), day_name(*first), day_name(*last))
             });
         }
     }
@@ -2201,10 +2201,10 @@ fn status(st: &State) -> Vec<String> {
         )
     } else {
         format!(
-            "&7users &f{} &7block states &f{} &7· keeping &f{} &7· jobs &f{} &7· inspecting &f{} &7· watching &f{} &7· up &f{}",
+            "&7usuarios &f{} &7estados de bloco &f{} &7· guardando &f{} &7· tarefas &f{} &7· inspecionando &f{} &7· vigiando &f{} &7· ligado ha &f{}",
             st.store.users.len(),
             st.store.states.len(),
-            if st.cfg.retention_days == 0 { "forever".to_owned() } else { format!("{} days", st.cfg.retention_days) },
+            if st.cfg.retention_days == 0 { "para sempre".to_owned() } else { format!("{} dias", st.cfg.retention_days) },
             st.jobs.len() + usize::from(st.purge.is_some()),
             inspecting,
             watching,
@@ -2222,7 +2222,7 @@ fn status(st: &State) -> Vec<String> {
             )
         } else {
             format!(
-                "&7from other plugins: &f{messages} &7messages, &f{changes} &7blocks · &f{:.0} µs &7to receive + &f{:.0} µs &7to store per message",
+                "&7de outros plugins: &f{messages} &7mensagens, &f{changes} &7blocos · &f{:.0} µs &7para receber + &f{:.0} µs &7para guardar por mensagem",
                 receive as f64 / messages as f64,
                 st.ipc_store_micros as f64 / messages as f64
             )
@@ -2232,11 +2232,11 @@ fn status(st: &State) -> Vec<String> {
         out.push(if th {
             format!("&7เหตุการณ์ที่บอกไม่ได้ว่าอยู่โลกไหน (ไม่บันทึก): &f{ambiguous}")
         } else {
-            format!("&7events whose world could not be told (not logged): &f{ambiguous}")
+            format!("&7eventos sem mundo identificado (nao registrados): &f{ambiguous}")
         });
     }
     if let Some(e) = &st.store.last_error {
-        out.push(if th { format!("&cเขียนดิสก์ผิดพลาดล่าสุด: {}", safe(e)) } else { format!("&clast write error: {}", safe(e)) });
+        out.push(if th { format!("&cเขียนดิสก์ผิดพลาดล่าสุด: {}", safe(e)) } else { format!("&cultimo erro de escrita: {}", safe(e)) });
     }
     out
 }
@@ -2244,8 +2244,8 @@ fn status(st: &State) -> Vec<String> {
 fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -> Vec<String> {
     let th = st.cfg.language != "en";
     let can = |node: &str| player.is_none_or(|p| p.has_permission(&format!("{NS}:{node}")));
-    let denied = || vec![msg(th, "&cคุณไม่มีสิทธิ์ใช้คำสั่งนี้", "&cYou do not have permission for this")];
-    let only_player = || vec![msg(th, "&cคำสั่งนี้ใช้ได้เฉพาะในเกม", "&cOnly players can use this")];
+    let denied = || vec![msg(th, "&cคุณไม่มีสิทธิ์ใช้คำสั่งนี้", "&cVoce nao tem permissao para isso")];
+    let only_player = || vec![msg(th, "&cคำสั่งนี้ใช้ได้เฉพาะในเกม", "&cSo jogadores podem usar isso")];
     let owner = match player {
         Some(p) => Owner::Player(key(p)),
         None => Owner::Console,
@@ -2259,7 +2259,7 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
     let per_page = st.cfg.page_size;
     let show_page = |st: &State, page: usize| match st.results.get(owner.key()) {
         Some(res) => page_lines(th, per_page, res, page),
-        None => vec![msg(th, "&eยังไม่มีผลค้นหา ใช้ /co lookup ก่อน", "&eNo lookup yet; use /co lookup first")],
+        None => vec![msg(th, "&eยังไม่มีผลค้นหา ใช้ /co lookup ก่อน", "&eNenhuma busca ainda; use /co lookup antes")],
     };
 
     match sub.as_str() {
@@ -2274,10 +2274,10 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
             let Some(live) = guard.as_mut() else { return Vec::new() };
             let k = key(p);
             if live.inspectors.remove(&k) {
-                vec![msg(th, "&bปิดโหมดตรวจแล้ว", "&bInspector off")]
+                vec![msg(th, "&bปิดโหมดตรวจแล้ว", "&bInspetor desligado")]
             } else {
                 live.inspectors.insert(k);
-                vec![msg(th, "&bเปิดโหมดตรวจแล้ว &7คลิกซ้าย = ประวัติบล็อก, คลิกขวา = ช่องที่จะวางหรือของในกล่อง (/co i ปิด)", "&bInspector on &7left click = block history, right click = the spot next to it or a container (/co i turns it off)")]
+                vec![msg(th, "&bเปิดโหมดตรวจแล้ว &7คลิกซ้าย = ประวัติบล็อก, คลิกขวา = ช่องที่จะวางหรือของในกล่อง (/co i ปิด)", "&bInspetor ligado &7clique esquerdo = historico do bloco, clique direito = espaco ao lado ou bau (/co i desliga)")]
             }
         }
         "page" => {
@@ -2286,7 +2286,7 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
             }
             match rest.first().and_then(|s| s.parse::<usize>().ok()) {
                 Some(page) => show_page(st, page),
-                None => vec![msg(th, "&cวิธีใช้: /co page <หน้า>", "&cUsage: /co page <page>")],
+                None => vec![msg(th, "&cวิธีใช้: /co page <หน้า>", "&cUso: /co page <pagina>")],
             }
         }
         "lookup" | "l" | "near" => {
@@ -2308,7 +2308,7 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
             } else if let (Some(page), true) = (p.page, Params { page: None, ..p.clone() } == Params::default()) {
                 return show_page(st, page as usize);
             } else if rest.is_empty() {
-                return vec![msg(th, "&cวิธีใช้: /co lookup u:<ผู้เล่น> t:<เวลา> r:<รัศมี> a:<action> i:<บล็อก> e:<ยกเว้น>", "&cUsage: /co lookup u:<player> t:<time> r:<radius> a:<action> i:<block> e:<exclude>")];
+                return vec![msg(th, "&cวิธีใช้: /co lookup u:<ผู้เล่น> t:<เวลา> r:<รัศมี> a:<action> i:<บล็อก> e:<ยกเว้น>", "&cUso: /co lookup u:<jogador> t:<tempo> r:<raio> a:<action> i:<bloco> e:<excluir>")];
             }
             let query = match build_query(st, &p, player, ActionSet::default_lookup()) {
                 Ok(q) => q,
@@ -2337,7 +2337,7 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
                 return vec![msg(
                     th,
                     &format!("&cต้องระบุ u:<ผู้เล่น> หรือ r:<รัศมี> และ t:<เวลา> &7เช่น /co {sub} u:Steve t:1h r:20"),
-                    &format!("&cGive u:<player> or r:<radius>, and t:<time> &7e.g. /co {sub} u:Steve t:1h r:20"),
+                    &format!("&cInforme u:<jogador> ou r:<raio>, e t:<tempo> &7ex.: /co {sub} u:Steve t:1h r:20"),
                 )];
             }
             // Blocks and what was put into or taken out of containers can be put back; words cannot
@@ -2347,7 +2347,7 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
                 return vec![msg(
                     th,
                     "&cย้อนได้เฉพาะบล็อกและของในกล่อง (a:block +block -block bucket burn explosion container)",
-                    "&cOnly block changes and container items can be rolled back (a:block +block -block bucket burn explosion container)",
+                    "&cSo mudancas de blocos e itens de baus podem ser revertidos (a:block +block -block bucket burn explosion container)",
                 )];
             }
             let query = match build_query(st, &p, player, can) {
@@ -2359,7 +2359,7 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
         }
         "undo" => {
             let Some((mode, query)) = st.last_op.get(owner.key()).cloned() else {
-                return vec![msg(th, "&eไม่มี rollback หรือ restore ให้ยกเลิก", "&eNo rollback or restore to undo")];
+                return vec![msg(th, "&eไม่มี rollback หรือ restore ให้ยกเลิก", "&eNenhum rollback ou restore para desfazer")];
             };
             let (mode, node) = if mode == Mode::Rollback { (Mode::Restore, "restore") } else { (Mode::Rollback, "rollback") };
             if !can(node) {
@@ -2372,9 +2372,9 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
             // Dropping the job writes the rolled-back bits of what it already did
             st.jobs.retain(|j| j.owner != owner);
             if st.jobs.len() < before {
-                vec![msg(th, "&bยกเลิกงานแล้ว (ส่วนที่ทำไปแล้วยังอยู่ สั่งซ้ำเพื่อทำต่อได้)", "&bJob cancelled (what was done stays; repeat the command to continue)")]
+                vec![msg(th, "&bยกเลิกงานแล้ว (ส่วนที่ทำไปแล้วยังอยู่ สั่งซ้ำเพื่อทำต่อได้)", "&bTarefa cancelada (o que ja foi feito fica; repita o comando para continuar)")]
             } else {
-                vec![msg(th, "&eไม่มีงานที่กำลังทำ", "&eNo job is running")]
+                vec![msg(th, "&eไม่มีงานที่กำลังทำ", "&eNenhuma tarefa rodando")]
             }
         }
         "purge" => {
@@ -2387,29 +2387,29 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
                 Err(e) => return vec![param_error(th, &e)],
             };
             let Some((older, _)) = p.time else {
-                return vec![msg(th, "&cวิธีใช้: /co purge t:<เวลา> &7เช่น t:30d = ลบข้อมูลที่เก่ากว่า 30 วัน", "&cUsage: /co purge t:<time> &7e.g. t:30d = delete data older than 30 days")];
+                return vec![msg(th, "&cวิธีใช้: /co purge t:<เวลา> &7เช่น t:30d = ลบข้อมูลที่เก่ากว่า 30 วัน", "&cUso: /co purge t:<tempo> &7ex.: t:30d = apaga dados com mais de 30 dias")];
             };
             let least = if player.is_some() { PURGE_MIN_PLAYER } else { PURGE_MIN_CONSOLE };
             if older < least {
                 return vec![msg(
                     th,
                     &format!("&cลบได้เฉพาะข้อมูลที่เก่ากว่า {} (ในเกม 30d, console 24h)", timefmt::span(least)),
-                    &format!("&cOnly data older than {} can be purged (30d in game, 24h from the console)", timefmt::span(least)),
+                    &format!("&cSo da para apagar dados mais antigos que {} (30d no jogo, 24h no console)", timefmt::span(least)),
                 )];
             }
             if st.purge.is_some() {
-                return vec![msg(th, "&cกำลังลบข้อมูลเก่าอยู่แล้ว", "&cA purge is already running")];
+                return vec![msg(th, "&cกำลังลบข้อมูลเก่าอยู่แล้ว", "&cJa tem um purge rodando")];
             }
             // Whole days only: a day goes when all of it is older than the limit
             let first_kept = (c::now_secs().saturating_sub(older) / 86_400) as u32;
             let purge = Purge::new(&st.store, first_kept);
             if purge.done {
-                return vec![msg(th, &format!("&eไม่มีข้อมูลก่อนวันที่ {}", day_name(first_kept)), &format!("&eNo data from before {}", day_name(first_kept)))];
+                return vec![msg(th, &format!("&eไม่มีข้อมูลก่อนวันที่ {}", day_name(first_kept)), &format!("&eNenhum dado antes de {}", day_name(first_kept)))];
             }
             let days = purge.days_removed;
             c::log_info(&format!("purge by {}: {} days before {}", owner.key(), days, day_name(first_kept)));
             st.purge = Some((purge, owner, false));
-            vec![msg(th, &format!("&7กำลังลบข้อมูล {days} วันก่อนวันที่ {}…", day_name(first_kept)), &format!("&7Deleting {days} days from before {}…", day_name(first_kept)))]
+            vec![msg(th, &format!("&7กำลังลบข้อมูล {days} วันก่อนวันที่ {}…", day_name(first_kept)), &format!("&7Apagando {days} dias antes de {}…", day_name(first_kept)))]
         }
         "status" => {
             if !can("status") {
@@ -2427,9 +2427,9 @@ fn run(st: &mut State, player: Option<&Player>, server: &Server, w: &[String]) -
                 live.log = st.cfg.log;
             }
             let th = st.cfg.language != "en";
-            vec![msg(th, "&aโหลดไฟล์ตั้งค่าใหม่แล้ว", "&aConfiguration reloaded")]
+            vec![msg(th, "&aโหลดไฟล์ตั้งค่าใหม่แล้ว", "&aConfiguracao recarregada")]
         }
-        _ => vec![msg(th, &format!("&cไม่รู้จักคำสั่ง {} &7ดู /co help", safe(&clean(&sub, 24))), &format!("&cUnknown command {} &7see /co help", safe(&clean(&sub, 24))))],
+        _ => vec![msg(th, &format!("&cไม่รู้จักคำสั่ง {} &7ดู /co help", safe(&clean(&sub, 24))), &format!("&cComando desconhecido {} &7veja /co help", safe(&clean(&sub, 24))))],
     }
 }
 

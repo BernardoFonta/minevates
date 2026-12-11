@@ -109,7 +109,7 @@ fn reward(place: &str, t: &toml::Table, out: &mut Vec<Note>) -> Option<Reward> {
                 None => valid_id(&i),
             };
             if !ok {
-                out.push(Note::new(place, "item ต้องเป็น id ของ CustomItems หรือ minecraft:<ไอเท็ม>", "item must be a CustomItems id or minecraft:<item>"));
+                out.push(Note::new(place, "item ต้องเป็น id ของ CustomItems หรือ minecraft:<ไอเท็ม>", "item deve ser um id do CustomItems ou minecraft:<item>"));
                 return None;
             }
             Some(i)
@@ -123,7 +123,7 @@ fn reward(place: &str, t: &toml::Table, out: &mut Vec<Note>) -> Option<Reward> {
     };
     let money = number(t.get("money")).unwrap_or(0.0).max(0.0);
     if item.is_none() && commands.is_empty() && money <= 0.0 {
-        out.push(Note::new(place, "ต้องมี item, money หรือ commands", "needs an item, money or commands"));
+        out.push(Note::new(place, "ต้องมี item, money หรือ commands", "precisa de item, money ou commands"));
         return None;
     }
     Some(Reward { item, count: number(t.get("count")).unwrap_or(1.0).clamp(1.0, 2304.0) as u32, money, commands, text: t.get("text").and_then(toml::Value::as_str).map(str::to_owned) })
@@ -136,7 +136,7 @@ pub fn parse(text: &str, out: &mut Vec<Note>) -> Rules {
         Ok(t) => t,
         Err(e) => {
             let why = e.to_string().lines().next().unwrap_or_default().to_owned();
-            out.push(Note::new(file, format!("อ่านไม่ได้: {why}"), format!("cannot be read: {why}")));
+            out.push(Note::new(file, format!("อ่านไม่ได้: {why}"), format!("nao foi possivel ler: {why}")));
             return Rules::default();
         }
     };
@@ -154,11 +154,11 @@ pub fn parse(text: &str, out: &mut Vec<Note>) -> Rules {
         let id = t.get("id").and_then(toml::Value::as_str).unwrap_or_default().to_ascii_lowercase();
         let place = format!("{file} playtime {id}");
         if !valid_id(&id) || rules.playtime.iter().any(|x| x.id == id) {
-            out.push(Note::new(&place, "ต้องมี id ที่ไม่ซ้ำ (a-z, 0-9, _)", "needs an id of its own (a-z, 0-9, _)"));
+            out.push(Note::new(&place, "ต้องมี id ที่ไม่ซ้ำ (a-z, 0-9, _)", "precisa de um id unico (a-z, 0-9, _)"));
             continue;
         }
         let Some(minutes) = number(t.get("minutes")).filter(|m| *m >= 1.0) else {
-            out.push(Note::new(&place, "minutes ต้องตั้งแต่ 1", "minutes must be 1 or more"));
+            out.push(Note::new(&place, "minutes ต้องตั้งแต่ 1", "minutes deve ser 1 ou mais"));
             continue;
         };
         if let Some(r) = reward(&place, t, out) {

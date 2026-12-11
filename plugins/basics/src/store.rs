@@ -40,6 +40,10 @@ pub fn dim_name(dim: &str) -> &str {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PlayerData {
+    /// MINEVATES PATCH: day (Brasília) of the counts in `sold`, for the /sell limits.
+    pub sold_day: i64,
+    /// MINEVATES PATCH: items sold with /sell today, by short id (`gold_ingot`).
+    pub sold: BTreeMap<String, u32>,
     pub name: String,
     pub homes: BTreeMap<String, Loc>,
     pub back: Option<Loc>,
@@ -116,6 +120,11 @@ pub struct Config {
     /// Balance of a new player.
     pub starting_balance: f64,
     pub currency_symbol: String,
+    /// MINEVATES PATCH: money as text with `{n}` for the amount (`{n} pilas`); wins over `currency-symbol`.
+    /// A separate key so the official Basics, which ignores it, keeps showing `currency-symbol`.
+    pub currency_format: String,
+    /// MINEVATES PATCH: seconds after a PvP hit (given or taken) in which no teleport works (0 = off).
+    pub combat_tag_seconds: u64,
     /// Send new players to /spawn on their first join.
     pub first_join_spawn: bool,
     /// Send every player to /spawn when they join.
@@ -193,6 +202,8 @@ impl Default for Config {
             default_homes: 3,
             starting_balance: 0.0,
             currency_symbol: "$".into(),
+            currency_format: String::new(),
+            combat_tag_seconds: 15,
             first_join_spawn: true,
             spawn_on_join: false,
             respawn_at_spawn: false,
@@ -412,6 +423,8 @@ pub fn parse_item(s: &str) -> Option<(String, u8)> {
 #[serde(default)]
 pub struct Worth {
     pub items: BTreeMap<String, f64>,
+    /// MINEVATES PATCH: most of an item one player may sell with /sell per day (missing = no limit).
+    pub limits: BTreeMap<String, u32>,
 }
 
 impl Default for Worth {
@@ -425,11 +438,17 @@ impl Default for Worth {
             ("minecraft:emerald", 25.0),
             ("minecraft:diamond", 100.0),
         ];
-        Worth { items: items.into_iter().map(|(k, v)| (k.to_owned(), v)).collect() }
+        Worth { items: items.into_iter().map(|(k, v)| (k.to_owned(), v)).collect(), limits: BTreeMap::new() }
     }
 }
 
 impl Worth {
+    /// MINEVATES PATCH: daily /sell limit of an item, under either name form.
+    pub fn limit(&self, key: &str) -> Option<u32> {
+        let short = key.strip_prefix("minecraft:").unwrap_or(key);
+        self.limits.get(key).or_else(|| self.limits.get(short)).or_else(|| self.limits.get(&format!("minecraft:{short}"))).copied()
+    }
+
     /// Price of one item; `None` when the server does not buy it.
     pub fn price(&self, key: &str) -> Option<f64> {
         // The server names items without the namespace (`diamond`); the file may use either form
@@ -547,6 +566,14 @@ pub fn parse_amount(s: &str) -> Option<f64> {
     (v.is_finite() && v > 0.0 && v < 1e15).then(|| (v * 100.0).round() / 100.0)
 }
 
+/// MINEVATES PATCH: `currency-format`, when set, replaces `currency-symbol` everywhere money is shown.
+pub fn with_currency_format(mut cfg: Config) -> Config {
+    if !cfg.currency_format.trim().is_empty() {
+        cfg.currency_symbol = cfg.currency_format.clone();
+    }
+    cfg
+}
+
 pub fn money(v: f64, symbol: &str) -> String {
     let neg = v < 0.0;
     let cents = (v.abs() * 100.0).round() as u64;
@@ -560,7 +587,12 @@ pub fn money(v: f64, symbol: &str) -> String {
     }
     let frac = cents % 100;
     let body = if frac == 0 { grouped } else { format!("{grouped}.{frac:02}") };
-    format!("{}{symbol}{body}", if neg { "-" } else { "" })
+    let sign = if neg { "-" } else { "" };
+    // MINEVATES PATCH: a format with `{n}` puts the amount where it says (`70 pilas`)
+    if symbol.contains("{n}") {
+        return symbol.replace("{n}", &format!("{sign}{body}"));
+    }
+    format!("{sign}{symbol}{body}")
 }
 
 /// Move money; returns false (and changes nothing) when `from` cannot pay.
@@ -1406,5 +1438,30 @@ mod tests {
         // A 0.5.0 player file loads
         let p: PlayerData = serde_json::from_str(r#"{"name":"Alice","homes":{"home":{"dim":"minecraft:overworld","x":1.0,"y":64.0,"z":2.0}},"balance":12.5,"joined":true,"playtime":77}"#).unwrap();
         assert_eq!((p.balance, p.playtime, p.homes.len()), (12.5, 77, 1));
+    }
+}
+
+#[cfg(test)]
+mod minevates_limit_tests {
+    use super::Worth;
+
+    #[test]
+    fn limit_by_either_name() {
+        let w: Worth = toml::from_str("[items]\ngold_ingot = 15.0\n[limits]\n\"minecraft:gold_ingot\" = 32\n").unwrap();
+        assert_eq!(w.limit("gold_ingot"), Some(32));
+        assert_eq!(w.limit("minecraft:gold_ingot"), Some(32));
+        assert_eq!(w.limit("diamond"), None);
+        let old: Worth = toml::from_str("[items]\ncoal = 1.0\n").unwrap();
+        assert!(old.limits.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod minevates_money_tests {
+    #[test]
+    fn money_formats() {
+        assert_eq!(super::money(70.0, "$"), "$70");
+        assert_eq!(super::money(70.0, "{n} pilas"), "70 pilas");
+        assert_eq!(super::money(-1234.5, "{n} pilas"), "-1,234.50 pilas");
     }
 }

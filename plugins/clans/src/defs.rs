@@ -51,11 +51,11 @@ impl Rank {
     pub fn label(self, th: bool) -> &'static str {
         match (self, th) {
             (Rank::Leader, true) => "หัวหน้า",
-            (Rank::Leader, false) => "leader",
+            (Rank::Leader, false) => "lider",
             (Rank::Officer, true) => "รองหัวหน้า",
-            (Rank::Officer, false) => "officer",
+            (Rank::Officer, false) => "oficial",
             (Rank::Member, true) => "สมาชิก",
-            (Rank::Member, false) => "member",
+            (Rank::Member, false) => "membro",
         }
     }
 }
@@ -85,6 +85,35 @@ pub struct Clan {
     /// Members may hurt each other.
     pub friendly_fire: bool,
     pub made: u64,
+    /// MINEVATES PATCH: colour code of the tag in public chat (`&b`), chosen with /clan color.
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
+/// MINEVATES PATCH: colours a leader may pick for the tag (Portuguese name, English name, code).
+/// Black and dark gray are left out: they cannot be read on the chat background.
+pub const COLORS: &[(&str, &str, &str)] = &[
+    ("azul-escuro", "dark_blue", "&1"),
+    ("verde-escuro", "dark_green", "&2"),
+    ("ciano-escuro", "dark_aqua", "&3"),
+    ("vermelho-escuro", "dark_red", "&4"),
+    ("roxo", "purple", "&5"),
+    ("dourado", "gold", "&6"),
+    ("cinza", "gray", "&7"),
+    ("azul", "blue", "&9"),
+    ("verde", "green", "&a"),
+    ("ciano", "aqua", "&b"),
+    ("vermelho", "red", "&c"),
+    ("rosa", "pink", "&d"),
+    ("amarelo", "yellow", "&e"),
+    ("branco", "white", "&f"),
+];
+
+/// MINEVATES PATCH: the code of a colour given by name or code (`verde`, `green`, `a`, `&a`).
+pub fn color_code(input: &str) -> Option<&'static str> {
+    let w = input.trim().to_ascii_lowercase();
+    let w = w.trim_start_matches('&');
+    COLORS.iter().find(|(pt, en, code)| *pt == w || *en == w || &code[1..] == w).map(|(_, _, code)| *code)
 }
 
 impl Clan {
@@ -151,7 +180,7 @@ impl Book {
         if self.of(leader).is_some() {
             return Err(Problem::InAClan);
         }
-        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now });
+        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None });
         Ok(())
     }
 
@@ -271,5 +300,21 @@ mod tests {
     fn chat_keeps_what_players_write_plain() {
         let cfg = Config::default();
         assert_eq!(chat_line(&cfg, "RED", "Al", "hi &4there"), "&8[&bRED&8] &fAl&7: &bhi ＆4there");
+    }
+}
+
+#[cfg(test)]
+mod minevates_color_tests {
+    use super::color_code;
+
+    #[test]
+    fn names_and_codes() {
+        assert_eq!(color_code("verde"), Some("&a"));
+        assert_eq!(color_code("Green"), Some("&a"));
+        assert_eq!(color_code("&c"), Some("&c"));
+        assert_eq!(color_code("d"), Some("&d"));
+        assert_eq!(color_code("preto"), None);
+        assert_eq!(color_code("&0"), None);
+        assert_eq!(color_code("&k"), None);
     }
 }

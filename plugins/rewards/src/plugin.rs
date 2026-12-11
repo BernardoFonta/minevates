@@ -65,7 +65,7 @@ fn load() -> (Config, Rules, Vec<Note>) {
     let rules = match std::fs::read_to_string(&path) {
         Ok(text) => defs::parse(&text, &mut notes),
         Err(_) => {
-            notes.push(Note::new("rewards.toml", "อ่านไฟล์ไม่ได้", "cannot be read"));
+            notes.push(Note::new("rewards.toml", "อ่านไฟล์ไม่ได้", "nao foi possivel ler"));
             Rules::default()
         }
     };
@@ -81,10 +81,10 @@ fn reward_name(r: &Reward, th: bool) -> String {
         parts.push(format!("{} x{}", i.trim_start_matches("minecraft:"), r.count));
     }
     if r.money > 0.0 {
-        parts.push(format!("{} {}", r.money, if th { "เหรียญ" } else { "coins" }));
+        parts.push(format!("{} {}", r.money, if th { "เหรียญ" } else { "pilas" }));
     }
     if parts.is_empty() {
-        parts.push(if th { "รางวัลพิเศษ".into() } else { "a surprise".into() });
+        parts.push(if th { "รางวัลพิเศษ".into() } else { "uma surpresa".into() });
     }
     parts.join(" + ")
 }
@@ -116,24 +116,24 @@ fn record<'a>(st: &'a mut State, p: &Player) -> &'a mut Record {
 fn claim(st: &mut State, p: &Player) -> String {
     let th = st.cfg.thai();
     if st.rules.days.is_empty() {
-        return msg(th, "&7ยังไม่มีรางวัลรายวัน", "&7No daily rewards set up");
+        return msg(th, "&7ยังไม่มีรางวัลรายวัน", "&7Nenhuma recompensa diaria configurada");
     }
     let now = c::now_secs();
     let days = st.rules.days.len();
     let rec = record(st, p).clone();
     let Today::Open(n) = defs::today(&st.cfg, &rec, days, now) else {
-        return msg(th, &format!("&7รับของวันนี้แล้ว รับได้อีกในอีก {} ชม.", st.cfg.until_tomorrow(now) / 3600 + 1), &format!("&7Claimed today; the next one in {}h", st.cfg.until_tomorrow(now) / 3600 + 1));
+        return msg(th, &format!("&7รับของวันนี้แล้ว รับได้อีกในอีก {} ชม.", st.cfg.until_tomorrow(now) / 3600 + 1), &format!("&7Ja coletada hoje; a proxima em {}h", st.cfg.until_tomorrow(now) / 3600 + 1));
     };
     let r = st.rules.days[(n as usize - 1).min(days - 1)].clone();
     if !give(st, p, &r) {
-        return msg(th, "&cกระเป๋าเต็ม ต้องมีช่องว่างก่อน", "&cYour inventory is full: make room first");
+        return msg(th, "&cกระเป๋าเต็ม ต้องมีช่องว่างก่อน", "&cSeu inventario esta cheio: libere espaco primeiro");
     }
     let mut rec = rec;
     defs::claim(&st.cfg, &mut rec, days, now);
     st.players.insert(c::game::key(p), rec);
     st.dirty = true;
     p.play_custom_sound("minecraft:entity.player.levelup", SoundCategory::Players, 0.6, 1.3);
-    msg(th, &format!("&aรางวัลวันที่ {n}: &f{}", reward_name(&r, th)), &format!("&aDay {n}: &f{}", reward_name(&r, th)))
+    msg(th, &format!("&aรางวัลวันที่ {n}: &f{}", reward_name(&r, th)), &format!("&aDia {n}: &f{}", reward_name(&r, th)))
 }
 
 fn open(st: &mut State, p: &Player) {
@@ -143,7 +143,7 @@ fn open(st: &mut State, p: &Player) {
     let rec = record(st, p).clone();
     let state = defs::today(&st.cfg, &rec, days, now);
     let rows = if days <= 9 { Screen::Generic9x1 } else if days <= 18 { Screen::Generic9x2 } else { Screen::Generic9x3 };
-    let gui = Gui::new(rows, c::color(if th { "&8รางวัลรายวัน" } else { "&8Daily rewards" }));
+    let gui = Gui::new(rows, c::color(if th { "&8รางวัลรายวัน" } else { "&8Recompensas diarias" }));
     gui.set_allow_grab_items(false);
     gui.set_allow_put_items(false);
     let inv = gui.get_inventory();
@@ -155,13 +155,13 @@ fn open(st: &mut State, p: &Player) {
     for (i, r) in st.rules.days.iter().enumerate() {
         let n = i + 1;
         let (material, line) = if n < today_n || (n == today_n && claimed_today) {
-            ("minecraft:lime_stained_glass_pane", if th { "&aรับแล้ว" } else { "&aClaimed" })
+            ("minecraft:lime_stained_glass_pane", if th { "&aรับแล้ว" } else { "&aColetada" })
         } else if n == today_n {
-            ("minecraft:chest", if th { "&eวันนี้ &7| คลิกเพื่อรับ" } else { "&eToday &7| click to claim" })
+            ("minecraft:chest", if th { "&eวันนี้ &7| คลิกเพื่อรับ" } else { "&eHoje &7| clique para coletar" })
         } else {
-            ("minecraft:gray_stained_glass_pane", if th { "&8ยังไม่ถึง" } else { "&8Not yet" })
+            ("minecraft:gray_stained_glass_pane", if th { "&8ยังไม่ถึง" } else { "&8Ainda nao" })
         };
-        let stack = c::game::button(material, &format!("&f{} {n}", if th { "วันที่" } else { "Day" }), &[format!("&7{}", reward_name(r, th)), line.to_owned()]);
+        let stack = c::game::button(material, &format!("&f{} {n}", if th { "วันที่" } else { "Dia" }), &[format!("&7{}", reward_name(r, th)), line.to_owned()]);
         if n == today_n && !claimed_today {
             stack.set_component(DataComponent::EnchantmentGlintOverride, &[1]);
         }
@@ -190,9 +190,9 @@ fn count_minute(st: &mut State, server: &Server) {
             }
             if given > 0 {
                 *record(st, &p).given.entry(t.id.clone()).or_default() += given;
-                c::tell(&p, &msg(th, &format!("&aรางวัลเวลาเล่น: &f{}", reward_name(&t.reward, th)), &format!("&aPlaytime reward: &f{}", reward_name(&t.reward, th))));
+                c::tell(&p, &msg(th, &format!("&aรางวัลเวลาเล่น: &f{}", reward_name(&t.reward, th)), &format!("&aRecompensa por tempo de jogo: &f{}", reward_name(&t.reward, th))));
             } else {
-                c::action_bar(&p, &msg(th, "&cมีรางวัลเวลาเล่นรออยู่ แต่กระเป๋าเต็ม", "&cA playtime reward is waiting: your inventory is full"));
+                c::action_bar(&p, &msg(th, "&cมีรางวัลเวลาเล่นรออยู่ แต่กระเป๋าเต็ม", "&cHa uma recompensa por tempo de jogo esperando: seu inventario esta cheio"));
             }
         }
     }
@@ -217,8 +217,8 @@ fn on_tick(server: Server) {
             let Some(p) = c::game::online(&server, &player) else { continue };
             let rec = record(st, &p).clone();
             if !st.rules.days.is_empty() && matches!(defs::today(&st.cfg, &rec, st.rules.days.len(), c::now_secs()), Today::Open(_)) {
-                let button = c::color(if th { "&a[รับรางวัลวันนี้]" } else { "&a[Claim today's reward]" }).click_run_command("/daily claim");
-                p.send_system_message(TextComponent::text("").add_child(c::color(&msg(th, "&fรางวัลรายวันรออยู่ ", "&fA daily reward is waiting "))).add_child(button), false);
+                let button = c::color(if th { "&a[รับรางวัลวันนี้]" } else { "&a[Coletar recompensa de hoje]" }).click_run_command("/daily claim");
+                p.send_system_message(TextComponent::text("").add_child(c::color(&msg(th, "&fรางวัลรายวันรออยู่ ", "&fUma recompensa diaria esta esperando "))).add_child(button), false);
             }
         }
         if st.tick % 1200 == 0 {
@@ -281,7 +281,7 @@ fn run(st: &mut State, sender: &CommandSender, w: &[String]) -> Vec<String> {
     let th = st.cfg.thai();
     let me = c::sender_player(sender);
     let admin = c::has_perm(sender, &format!("{NS}:admin"));
-    let in_game = || vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cIn game only")];
+    let in_game = || vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cSo dentro do jogo")];
     match w.first().map(|s| s.to_ascii_lowercase()).as_deref() {
         None => {
             let Some(p) = me else { return in_game() };
@@ -295,40 +295,40 @@ fn run(st: &mut State, sender: &CommandSender, w: &[String]) -> Vec<String> {
         Some("playtime") => {
             let Some(p) = me else { return in_game() };
             let rec = record(st, &p).clone();
-            let mut out = vec![msg(th, &format!("&fเวลาเล่น {}", c::hms(rec.played_secs)), &format!("&fTime played {}", c::hms(rec.played_secs)))];
+            let mut out = vec![msg(th, &format!("&fเวลาเล่น {}", c::hms(rec.played_secs)), &format!("&fTempo de jogo {}", c::hms(rec.played_secs)))];
             for t in &st.rules.playtime {
                 let have = rec.given.get(&t.id).copied().unwrap_or(0);
                 let next = if t.repeat { (have + 1) * t.minutes } else { t.minutes };
                 let done = !t.repeat && have > 0;
-                out.push(format!("&8- &7{} &8| &f{}", reward_name(&t.reward, th), if done { if th { "ได้แล้ว".to_owned() } else { "got it".to_owned() } } else { format!("{} {}", if th { "ที่" } else { "at" }, c::hms(next * 60)) }));
+                out.push(format!("&8- &7{} &8| &f{}", reward_name(&t.reward, th), if done { if th { "ได้แล้ว".to_owned() } else { "coletada".to_owned() } } else { format!("{} {}", if th { "ที่" } else { "em" }, c::hms(next * 60)) }));
             }
             out
         }
         Some("reload") if admin => {
             let (cfg, rules, notes) = load();
             (st.cfg, st.rules, st.notes) = (cfg, rules, notes);
-            let mut out = vec![msg(st.cfg.thai(), &format!("&aอ่านใหม่แล้ว: {} วัน, รางวัลเวลาเล่น {} อย่าง", st.rules.days.len(), st.rules.playtime.len()), &format!("&aRead again: {} day(s), {} playtime reward(s)", st.rules.days.len(), st.rules.playtime.len()))];
+            let mut out = vec![msg(st.cfg.thai(), &format!("&aอ่านใหม่แล้ว: {} วัน, รางวัลเวลาเล่น {} อย่าง", st.rules.days.len(), st.rules.playtime.len()), &format!("&aRecarregado: {} dia(s), {} recompensa(s) por tempo de jogo", st.rules.days.len(), st.rules.playtime.len()))];
             out.extend(st.notes.iter().take(20).map(|n| format!("&6! &7{}", n.text(th))));
             out
         }
         Some("reset") if admin => {
-            let Some(name) = w.get(1) else { return vec![msg(th, "&f/daily reset <ผู้เล่น>", "&f/daily reset <player>")] };
+            let Some(name) = w.get(1) else { return vec![msg(th, "&f/daily reset <ผู้เล่น>", "&f/daily reset <jogador>")] };
             let found = st.players.values_mut().find(|r| r.name.eq_ignore_ascii_case(name));
             match found {
                 Some(r) => {
                     r.last_day = None;
                     r.streak = 0;
                     st.dirty = true;
-                    vec![msg(th, "&aล้างรางวัลรายวันแล้ว", "&aDaily rewards reset")]
+                    vec![msg(th, "&aล้างรางวัลรายวันแล้ว", "&aRecompensas diarias zeradas")]
                 }
-                None => vec![msg(th, "&cไม่รู้จักผู้เล่นนี้", "&cUnknown player")],
+                None => vec![msg(th, "&cไม่รู้จักผู้เล่นนี้", "&cJogador desconhecido")],
             }
         }
         Some("version") => vec![format!("Rewards {VERSION}")],
         _ => {
-            let mut out = vec![msg(th, "&f/daily &7เปิดหน้าต่าง &7| &fclaim &7| &fplaytime", "&f/daily &7open &7| &fclaim &7| &fplaytime")];
+            let mut out = vec![msg(th, "&f/daily &7เปิดหน้าต่าง &7| &fclaim &7| &fplaytime", "&f/daily &7abrir &7| &fclaim &7| &fplaytime")];
             if admin {
-                out.push(msg(th, "&f/daily reload &7| &freset <ผู้เล่น> &7| &fversion", "&f/daily reload &7| &freset <player> &7| &fversion"));
+                out.push(msg(th, "&f/daily reload &7| &freset <ผู้เล่น> &7| &fversion", "&f/daily reload &7| &freset <jogador> &7| &fversion"));
             }
             out
         }

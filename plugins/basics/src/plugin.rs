@@ -13,6 +13,7 @@ use pumpkin_plugin_api::common::GameMode;
 use pumpkin_plugin_api::events::{
     EventHandler, EventPriority, FromIntoEvent, InventoryClickEvent, InventoryCloseEvent, PlayerChatEvent, PlayerCommandSendEvent,
     PlayerDeathEvent, PlayerJoinEvent, PlayerLeaveEvent, PlayerRespawnEvent, PlayerTeleportEvent,
+    EntityDamageByEntityEvent, EntityDamageEvent,
 };
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
@@ -210,6 +211,8 @@ pub(crate) struct State {
     /// Recent Basics commands per player (flood limit).
     burst: HashMap<String, Burst>,
     tpa_last: HashMap<String, Instant>,
+    /// MINEVATES PATCH: last PvP hit per player (combat tag).
+    combat: HashMap<String, Instant>,
     /// /mutechat: only staff may talk.
     pub chat_locked: bool,
     pub started: Instant,
@@ -448,6 +451,12 @@ pub(crate) fn teleport_for(st: &mut State, server: &Server, p: &Player, target: 
     let l = st.cfg.language.clone();
     let k = key(&p.get_id());
     let bypass = player_perm(p, "bypass.delay");
+    // MINEVATES PATCH: no teleport while in combat
+    let fight = combat_left(st, &k);
+    if fight > 0 && !player_perm(p, "bypass.combat") {
+        c::tell(p, &combat_msg(fight));
+        return;
+    }
     if st.cfg.teleport_cooldown > 0 && !player_perm(p, "bypass.cooldown") {
         if let Some(t) = st.last_tp.get(&k) {
             let left = st.cfg.teleport_cooldown.saturating_sub(t.elapsed().as_secs());
@@ -572,7 +581,7 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
     match name {
         "basics" => match arg(0) {
             Some("reload") => {
-                st.cfg = c::load_config("config.toml");
+                st.cfg = store::with_currency_format(c::load_config("config.toml"));
                 st.ranks = c::load_config("ranks.toml");
                 st.kits = c::load_config("kits.toml");
                 st.worth = c::load_config("worth.toml");
@@ -1069,6 +1078,15 @@ fn load_aliases(st: &mut State) -> Vec<String> {
 
 struct Cmd(&'static str);
 
+/// MINEVATES PATCH: placeholder for an `[aliases]` name (see the registration on load).
+struct AliasCmd;
+
+impl CommandHandler for AliasCmd {
+    fn handle(&self, _sender: CommandSender, _server: Server, _args: ConsumedArgs) -> Result<i32, CommandError> {
+        Ok(0)
+    }
+}
+
 impl CommandHandler for Cmd {
     fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
         if !perm(&sender, &format!("command.{}", self.0)) {
@@ -1187,6 +1205,8 @@ struct OnDeath;
 impl EventHandler<PlayerDeathEvent> for OnDeath {
     fn handle(&self, _server: Server, e: Data<PlayerDeathEvent>) -> Data<PlayerDeathEvent> {
         if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+            // MINEVATES PATCH: dying ends the combat tag
+            st.combat.remove(&key(&e.player.get_id()));
             if st.cfg.back_on_death {
                 let k = key(&e.player.get_id());
                 let loc = loc_of(&e.player);
@@ -1336,6 +1356,61 @@ fn tick_state(server: &Server) {
     }
 }
 
+/// MINEVATES PATCH: seconds of combat tag left for a player key (0 = free).
+pub(crate) fn combat_left(st: &State, k: &str) -> u64 {
+    let secs = st.cfg.combat_tag_seconds;
+    st.combat.get(k).map_or(0, |t| secs.saturating_sub(t.elapsed().as_secs()))
+}
+
+fn combat_msg(left: u64) -> String {
+    format!("&cVoce esta em combate! Espere {left}s para se teleportar.")
+}
+
+/// MINEVATES PATCH: a PvP hit tags both players for `combat-tag-seconds`.
+struct OnPvp;
+impl EventHandler<EntityDamageByEntityEvent> for OnPvp {
+    fn handle(&self, server: Server, e: Data<EntityDamageByEntityEvent>) -> Data<EntityDamageByEntityEvent> {
+        if e.cancelled {
+            return e;
+        }
+        let players = server.get_all_players();
+        let victim = players.iter().find(|p| p.as_entity().get_id() as i32 == e.entity_id);
+        let attacker = players.iter().find(|p| p.as_entity().get_id() as i32 == e.damager_id);
+        if let (Some(v), Some(a)) = (victim, attacker) {
+            let (vk, ak) = (key(&v.get_id()), key(&a.get_id()));
+            if vk != ak {
+                if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+                    if st.cfg.combat_tag_seconds > 0 {
+                        let now = Instant::now();
+                        st.combat.insert(vk, now);
+                        st.combat.insert(ak, now);
+                    }
+                }
+            }
+        }
+        e
+    }
+}
+
+/// MINEVATES PATCH: /rtp drops the player from the sky while the chunk loads; `set_invulnerable`
+/// alone did not stop the fall damage on landing. No fall damage during an /rtp or its 5 s after.
+struct OnRtpFall;
+impl EventHandler<EntityDamageEvent> for OnRtpFall {
+    fn handle(&self, server: Server, mut e: Data<EntityDamageEvent>) -> Data<EntityDamageEvent> {
+        if e.cancelled || !matches!(e.damage_type, pumpkin_plugin_api::DamageType::Fall) {
+            return e;
+        }
+        let Some(p) = server.get_all_players().into_iter().find(|p| p.as_entity().get_id() as i32 == e.entity_id) else { return e };
+        let k = key(&p.get_id());
+        if let Some(st) = try_lock().as_ref().and_then(|g| g.as_ref()) {
+            if st.rtp.contains_key(&k) || st.protect.contains_key(&k) {
+                e.cancelled = true;
+            }
+        }
+        e
+    }
+}
+
 fn tick_pending(st: &mut State, server: &Server) {
     let l = st.cfg.language.clone();
     let keys: Vec<String> = st.pending.keys().cloned().collect();
@@ -1353,6 +1428,12 @@ fn tick_pending(st: &mut State, server: &Server) {
                 c::tell(&p, &fmt(&l, "tp_moved", &[]));
                 continue;
             }
+        }
+        // MINEVATES PATCH: a hit during the wait cancels the teleport
+        if !pt.start.0.is_nan() && combat_left(st, &k) > 0 && !player_perm(&p, "bypass.combat") {
+            st.pending.remove(&k);
+            c::tell(&p, &combat_msg(combat_left(st, &k)));
+            continue;
         }
         if Instant::now() >= pt.due {
             if let Some(pt) = st.pending.remove(&k) {
@@ -1389,7 +1470,7 @@ impl Plugin for Basics {
     fn on_load(&self, context: Context) -> Result<(), String> {
         c::init_data_dir(context.get_data_folder());
         let mut st = State {
-            cfg: c::load_config("config.toml"),
+            cfg: store::with_currency_format(c::load_config("config.toml")),
             ranks: c::load_config("ranks.toml"),
             kits: c::load_config("kits.toml"),
             applied: HashMap::new(),
@@ -1408,6 +1489,7 @@ impl Plugin for Basics {
             names: HashMap::new(),
             burst: HashMap::new(),
             tpa_last: HashMap::new(),
+            combat: HashMap::new(),
             chat_locked: false,
             started: Instant::now(),
             wins: HashMap::new(),
@@ -1433,13 +1515,14 @@ impl Plugin for Basics {
         // The panel reads this to tell "loaded" from "installed, waiting for a restart"
         c::save_json("status.json", &serde_json::json!({ "version": VERSION, "loaded_at": now_secs() }));
         let kit_names: Vec<String> = st.kits.kits.keys().cloned().collect();
+        let alias_names: Vec<String> = st.aliases.keys().cloned().collect();
         *lock() = Some(st);
 
         let reg = |node: String, default: PermissionDefault| {
             let _ = context.register_permission(&Permission { node, description: "Basics".into(), default, children: vec![] });
         };
         let op = || PermissionDefault::Op(PermissionLevel::Two);
-        for extra in ["bypass.delay", "bypass.cooldown", "bypass.afkkick", "homes.unlimited", "warp.*", "kit.*", "chat.color"] {
+        for extra in ["bypass.combat", "bypass.delay", "bypass.cooldown", "bypass.afkkick", "homes.unlimited", "warp.*", "kit.*", "chat.color"] {
             reg(format!("{NS}:{extra}"), op());
         }
         for kit in kit_names {
@@ -1468,11 +1551,22 @@ impl Plugin for Basics {
             let cmd = Command::new(&names.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>(), "Basics").execute(Cmd(name)).then(args);
             context.register_command(cmd, &format!("{NS}:command.{name}"));
         }
+        // MINEVATES PATCH: register the `[aliases]` names too, so the client knows them and does not
+        // paint `/tutorial` red while it is typed. A player's alias is rewritten before lookup
+        // (OnCommandSend), so this handler only runs from the console. Aliases added later by
+        // `/basics reload` show up in the client after the next restart.
+        reg(format!("{NS}:alias"), PermissionDefault::Allow);
+        for name in alias_names {
+            let args = CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(AliasCmd);
+            context.register_command(Command::new(&[name], "Basics").execute(AliasCmd).then(args), &format!("{NS}:alias"));
+        }
         context.register_event_handler(OnJoin, EventPriority::Normal, false)?;
         context.register_event_handler(OnLeave, EventPriority::Normal, false)?;
         context.register_event_handler(OnDeath, EventPriority::Lowest, false)?;
         context.register_event_handler(OnRespawn, EventPriority::Normal, true)?;
         context.register_event_handler(OnTeleport, EventPriority::Lowest, false)?;
+        context.register_event_handler(OnPvp, EventPriority::Highest, false)?;
+        context.register_event_handler(OnRtpFall, EventPriority::Normal, true)?;
         context.register_event_handler(OnChat, EventPriority::Normal, true)?;
         context.register_event_handler(OnClick, EventPriority::Normal, true)?;
         context.register_event_handler(OnClose, EventPriority::Normal, true)?;

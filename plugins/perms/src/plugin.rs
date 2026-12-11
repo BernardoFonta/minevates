@@ -455,7 +455,7 @@ fn poll_web(st: &mut State, server: &Server) {
             c::tell(&p, &line);
             if let Some(url) = link {
                 // A link in a chat line cannot be clicked or copied: this one opens it
-                let button = c::color(if th { "&b&n[กดที่นี่เพื่อเปิดหน้าเว็บแก้สิทธิ์]" } else { "&b&n[Click here to open the web editor]" });
+                let button = c::color(if th { "&b&n[กดที่นี่เพื่อเปิดหน้าเว็บแก้สิทธิ์]" } else { "&b&n[Clique aqui para abrir o editor web]" });
                 p.send_system_message(button.click_open_url(&url), false);
             }
         }
@@ -545,7 +545,7 @@ impl CommandHandler for Cmd {
             return Ok(0);
         }
         let Some(mut guard) = try_lock() else {
-            c::reply(&sender, &format!("{P}&cระบบไม่ว่าง ลองใหม่อีกครั้ง (busy, try again)"));
+            c::reply(&sender, &format!("{P}&cระบบไม่ว่าง ลองใหม่อีกครั้ง (ocupado, tente de novo)"));
             return Ok(0);
         };
         let Some(st) = guard.as_mut() else { return Ok(0) };

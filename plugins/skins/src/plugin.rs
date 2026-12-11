@@ -342,21 +342,21 @@ fn finish(st: &mut State, server: &Server, job: Job, outcome: Outcome) {
             }
             for t in &job.tell {
                 let how = if server.get_player_by_name(&t.target).is_none() {
-                    if th { " &7(มีผลเมื่อผู้เล่นเข้าเซิร์ฟ)" } else { " &7(applies when the player joins)" }
+                    if th { " &7(มีผลเมื่อผู้เล่นเข้าเซิร์ฟ)" } else { " &7(vale quando o jogador entrar)" }
                 } else if st.cfg.instant_refresh {
-                    if th { " &7(คนอื่นเห็นแล้ว เจ้าตัวจะเห็น skin ใหม่ของตัวเองเมื่อเข้าเซิร์ฟใหม่)" } else { " &7(others see it now; the player sees their own new skin after rejoining)" }
+                    if th { " &7(คนอื่นเห็นแล้ว เจ้าตัวจะเห็น skin ใหม่ของตัวเองเมื่อเข้าเซิร์ฟใหม่)" } else { " &7(os outros ja veem; o jogador ve a propria skin nova ao entrar de novo)" }
                 } else if th {
                     " &7(เห็นผลเมื่อเข้าเซิร์ฟใหม่)"
                 } else {
-                    " &7(seen after rejoining)"
+                    " &7(aparece ao entrar de novo)"
                 };
-                say(server, &t.who, &msg(th, &format!("&aเปลี่ยน skin ของ &f{} &aเป็น &f{label} &aแล้ว{how}", t.target), &format!("&aThe skin of &f{} &ais now &f{label}{how}", t.target)));
+                say(server, &t.who, &msg(th, &format!("&aเปลี่ยน skin ของ &f{} &aเป็น &f{label} &aแล้ว{how}", t.target), &format!("&aA skin de &f{} &aagora e &f{label}{how}", t.target)));
             }
         }
         Outcome::Missing => {
             st.store.put(&job.key, Cached { missing: true, at: now, ..Default::default() });
             for t in &job.tell {
-                say(server, &t.who, &msg(th, &format!("&cไม่มีบัญชี Minecraft ชื่อ &f{label}"), &format!("&cThere is no Minecraft account named &f{label}")));
+                say(server, &t.who, &msg(th, &format!("&cไม่มีบัญชี Minecraft ชื่อ &f{label}"), &format!("&cNao existe conta do Minecraft com o nome &f{label}")));
             }
             // Someone whose own name is not an account gets a default skin, if the server has any
             for name in job.wearers.clone() {
@@ -371,7 +371,7 @@ fn finish(st: &mut State, server: &Server, job: Job, outcome: Outcome) {
             st.failed += 1;
             c::log_info(&format!("could not fetch the skin {label}: {why}"));
             for t in &job.tell {
-                say(server, &t.who, &msg(th, &format!("&cหา skin &f{label} &cไม่สำเร็จ &7({why}) ลองใหม่อีกครั้งในอีกสักครู่"), &format!("&cThe skin &f{label} &ccould not be fetched &7({why}); try again in a moment")));
+                say(server, &t.who, &msg(th, &format!("&cหา skin &f{label} &cไม่สำเร็จ &7({why}) ลองใหม่อีกครั้งในอีกสักครู่"), &format!("&cNao foi possivel buscar a skin &f{label} &7({why}); tente de novo daqui a pouco")));
             }
         }
     }
@@ -461,11 +461,11 @@ impl EventHandler<PlayerLeaveEvent> for OnLeave {
 
 fn help(th: bool) -> Vec<String> {
     let lines: &[(&str, &str)] = &[
-        ("&bSkins &7ให้ผู้เล่นมี skin บนเซิร์ฟ offline mode และเปลี่ยน skin ได้ด้วยคำสั่ง", "&bSkins &7gives players their skin on an offline-mode server, and lets them change it"),
-        ("&f/skin <ชื่อบัญชี> &7ใช้ skin ของบัญชี Minecraft นั้น เช่น /skin Notch", "&f/skin <account name> &7wear the skin of that Minecraft account, like /skin Notch"),
-        ("&f/skin url <ลิงก์รูป .png> [slim] &7ใช้ skin จากลิงก์รูป (slim = แขนเล็ก)", "&f/skin url <link to a .png> [slim] &7wear a skin from an image link (slim = thin arms)"),
-        ("&f/skin clear &7กลับไปใช้ skin ของชื่อตัวเอง · &f/skin update &7ดึง skin ใหม่ · &f/skin info", "&f/skin clear &7back to the skin of your own name · &f/skin update &7fetch it again · &f/skin info"),
-        ("&7ผู้ดูแล: ต่อท้ายชื่อผู้เล่นเพื่อทำแทนคนอื่น เช่น &f/skin set Notch Alice &7· &f/skin reload &7| &fversion", "&7Staff: add a player name to do it for someone else, like &f/skin set Notch Alice &7· &f/skin reload &7| &fversion"),
+        ("&bSkins &7ให้ผู้เล่นมี skin บนเซิร์ฟ offline mode และเปลี่ยน skin ได้ด้วยคำสั่ง", "&bSkins &7da aos jogadores a skin deles num servidor offline-mode e deixa trocar"),
+        ("&f/skin <ชื่อบัญชี> &7ใช้ skin ของบัญชี Minecraft นั้น เช่น /skin Notch", "&f/skin <nome da conta> &7usa a skin dessa conta do Minecraft, como /skin Notch"),
+        ("&f/skin url <ลิงก์รูป .png> [slim] &7ใช้ skin จากลิงก์รูป (slim = แขนเล็ก)", "&f/skin url <link de um .png> [slim] &7usa uma skin de um link de imagem (slim = bracos finos)"),
+        ("&f/skin clear &7กลับไปใช้ skin ของชื่อตัวเอง · &f/skin update &7ดึง skin ใหม่ · &f/skin info", "&f/skin clear &7volta para a skin do seu proprio nome · &f/skin update &7busca de novo · &f/skin info"),
+        ("&7ผู้ดูแล: ต่อท้ายชื่อผู้เล่นเพื่อทำแทนคนอื่น เช่น &f/skin set Notch Alice &7· &f/skin reload &7| &fversion", "&7Staff: adicione o nome de um jogador para fazer por outra pessoa, como &f/skin set Notch Alice &7· &f/skin reload &7| &fversion"),
     ];
     lines.iter().map(|(t, e)| format!("{P}{}", if th { *t } else { *e })).collect()
 }
@@ -493,14 +493,14 @@ impl CommandHandler for Cmd {
         let reply = |line: String| c::reply(&sender, &line);
         match sub {
             "help" => help(th).into_iter().for_each(reply),
-            "version" => reply(msg(th, &format!("&fSkins {VERSION} &7· ดึงมาแล้ว {} skin ล้มเหลว {} · จำไว้ {} skin, ผู้เล่นที่เลือกเอง {}", st.fetched, st.failed, st.store.cache.len(), st.store.players.len()), &format!("&fSkins {VERSION} &7· {} skins fetched, {} failed · {} kept, {} players chose their own", st.fetched, st.failed, st.store.cache.len(), st.store.players.len()))),
+            "version" => reply(msg(th, &format!("&fSkins {VERSION} &7· ดึงมาแล้ว {} skin ล้มเหลว {} · จำไว้ {} skin, ผู้เล่นที่เลือกเอง {}", st.fetched, st.failed, st.store.cache.len(), st.store.players.len()), &format!("&fSkins {VERSION} &7· {} skins buscadas, {} falharam · {} guardadas, {} jogadores escolheram a sua", st.fetched, st.failed, st.store.cache.len(), st.store.players.len()))),
             "reload" => {
                 if !admin {
-                    reply(msg(th, "&cคำสั่งนี้สำหรับผู้ดูแล", "&cThis is for staff"));
+                    reply(msg(th, "&cคำสั่งนี้สำหรับผู้ดูแล", "&cIsto e so para a staff"));
                     return Ok(0);
                 }
                 st.cfg = load();
-                reply(msg(st.cfg.language != "en", "&aโหลดไฟล์ตั้งค่าใหม่แล้ว", "&aConfiguration reloaded"));
+                reply(msg(st.cfg.language != "en", "&aโหลดไฟล์ตั้งค่าใหม่แล้ว", "&aConfiguracao recarregada"));
             }
             _ => {
                 // The words before an optional player name at the end
@@ -512,17 +512,17 @@ impl CommandHandler for Cmd {
                 let target = match rest.get(own_args) {
                     Some(name) if admin && cfg::valid_name(name) => server.get_player_by_name(name).map_or_else(|| name.clone(), |p| p.get_name()),
                     Some(_) if !admin => {
-                        reply(msg(th, "&cเปลี่ยน skin ให้คนอื่นได้เฉพาะผู้ดูแล", "&cOnly staff may change someone else's skin"));
+                        reply(msg(th, "&cเปลี่ยน skin ให้คนอื่นได้เฉพาะผู้ดูแล", "&cSo a staff pode trocar a skin de outra pessoa"));
                         return Ok(0);
                     }
                     Some(name) => {
-                        reply(msg(th, &format!("&cชื่อผู้เล่น &f{} &cไม่ถูกต้อง", name.chars().take(20).collect::<String>()), &format!("&cBad player name &f{}", name.chars().take(20).collect::<String>())));
+                        reply(msg(th, &format!("&cชื่อผู้เล่น &f{} &cไม่ถูกต้อง", name.chars().take(20).collect::<String>()), &format!("&cNome de jogador invalido &f{}", name.chars().take(20).collect::<String>())));
                         return Ok(0);
                     }
                     None => match &me {
                         Some(p) => p.get_name(),
                         None => {
-                            reply(msg(th, "&eจาก console ต้องบอกชื่อผู้เล่นด้วย เช่น &fskin set Notch Alice", "&eFrom the console name the player too, like &fskin set Notch Alice"));
+                            reply(msg(th, "&eจาก console ต้องบอกชื่อผู้เล่นด้วย เช่น &fskin set Notch Alice", "&eNo console informe tambem o jogador, como &fskin set Notch Alice"));
                             return Ok(0);
                         }
                     },
@@ -531,23 +531,23 @@ impl CommandHandler for Cmd {
                 let tell = Tell { who: me.as_ref().map(Player::get_name), target: target.clone() };
                 if sub == "info" {
                     let line = match st.store.choice(&target) {
-                        Some(Choice::Name { skin }) => msg(th, &format!("&f{target} &7เลือก skin ของบัญชี &f{skin}"), &format!("&f{target} &7chose the skin of the account &f{skin}")),
-                        Some(Choice::Url { url, slim }) => msg(th, &format!("&f{target} &7ใช้ skin จากลิงก์ &f{url}{}", if *slim { " &7(slim)" } else { "" }), &format!("&f{target} &7wears a skin from &f{url}{}", if *slim { " &7(slim)" } else { "" })),
-                        None if st.cfg.restore_own_skin => msg(th, &format!("&f{target} &7ใช้ skin ของชื่อตัวเอง (ถ้าชื่อนี้ไม่มีบัญชีจะได้ skin เริ่มต้นของเซิร์ฟ)"), &format!("&f{target} &7wears the skin of their own name (or a default skin of the server when there is no such account)")),
-                        None => msg(th, &format!("&f{target} &7ไม่ได้เลือก skin"), &format!("&f{target} &7has not chosen a skin")),
+                        Some(Choice::Name { skin }) => msg(th, &format!("&f{target} &7เลือก skin ของบัญชี &f{skin}"), &format!("&f{target} &7escolheu a skin da conta &f{skin}")),
+                        Some(Choice::Url { url, slim }) => msg(th, &format!("&f{target} &7ใช้ skin จากลิงก์ &f{url}{}", if *slim { " &7(slim)" } else { "" }), &format!("&f{target} &7usa uma skin de &f{url}{}", if *slim { " &7(slim)" } else { "" })),
+                        None if st.cfg.restore_own_skin => msg(th, &format!("&f{target} &7ใช้ skin ของชื่อตัวเอง (ถ้าชื่อนี้ไม่มีบัญชีจะได้ skin เริ่มต้นของเซิร์ฟ)"), &format!("&f{target} &7usa a skin do proprio nome (ou uma skin padrao do servidor quando essa conta nao existe)")),
+                        None => msg(th, &format!("&f{target} &7ไม่ได้เลือก skin"), &format!("&f{target} &7nao escolheu uma skin")),
                     };
                     reply(line);
                     return Ok(1);
                 }
                 if !admin {
                     if !st.cfg.players_can_change {
-                        reply(msg(th, "&cเซิร์ฟนี้ไม่ให้ผู้เล่นเปลี่ยน skin เอง", "&cPlayers may not change their skin on this server"));
+                        reply(msg(th, "&cเซิร์ฟนี้ไม่ให้ผู้เล่นเปลี่ยน skin เอง", "&cNeste servidor os jogadores nao podem trocar a propria skin"));
                         return Ok(0);
                     }
                     let now = c::now_secs();
                     if let Some(until) = st.cooldown.get(&key).filter(|u| **u > now) {
                         let left = until - now;
-                        reply(msg(th, &format!("&eรออีก {left} วินาทีก่อนเปลี่ยน skin อีกครั้ง"), &format!("&eWait {left} more seconds before changing your skin again")));
+                        reply(msg(th, &format!("&eรออีก {left} วินาทีก่อนเปลี่ยน skin อีกครั้ง"), &format!("&eEspere mais {left} segundos antes de trocar a skin de novo")));
                         return Ok(0);
                     }
                     if st.cfg.cooldown_seconds > 0 {
@@ -557,22 +557,22 @@ impl CommandHandler for Cmd {
                 match sub {
                     "set" => {
                         let Some(skin) = rest.first().filter(|s| cfg::valid_name(s)) else {
-                            reply(msg(th, "&cชื่อบัญชีใช้ได้เฉพาะ A-Z a-z 0-9 _ ไม่เกิน 16 ตัว &7(จะใช้ลิงก์รูปให้พิมพ์ /skin url <ลิงก์>)", "&cAn account name is A-Z a-z 0-9 _, at most 16 &7(for an image link use /skin url <link>)"));
+                            reply(msg(th, "&cชื่อบัญชีใช้ได้เฉพาะ A-Z a-z 0-9 _ ไม่เกิน 16 ตัว &7(จะใช้ลิงก์รูปให้พิมพ์ /skin url <ลิงก์>)", "&cNome de conta usa A-Z a-z 0-9 _, no maximo 16 &7(para link de imagem use /skin url <link>)"));
                             return Ok(0);
                         };
                         if st.cfg.blocked(skin) && !admin {
-                            reply(msg(th, &format!("&cเซิร์ฟนี้ไม่ให้ใช้ skin &f{skin}"), &format!("&cThe skin &f{skin} &cis not allowed here")));
+                            reply(msg(th, &format!("&cเซิร์ฟนี้ไม่ให้ใช้ skin &f{skin}"), &format!("&cA skin &f{skin} &cnao e permitida aqui")));
                             return Ok(0);
                         }
                         st.store.choose(&target, Some(Choice::Name { skin: skin.to_ascii_lowercase() }));
                     }
                     "url" => {
                         if !st.cfg.allow_url && !admin {
-                            reply(msg(th, "&cเซิร์ฟนี้ไม่ให้ใช้ skin จากลิงก์", "&cSkins from links are turned off on this server"));
+                            reply(msg(th, "&cเซิร์ฟนี้ไม่ให้ใช้ skin จากลิงก์", "&cSkins por link estao desativadas neste servidor"));
                             return Ok(0);
                         }
                         let Some(url) = rest.first().filter(|u| cfg::valid_url(u)) else {
-                            reply(msg(th, "&cลิงก์ไม่ถูกต้อง &7ต้องเป็นลิงก์ตรงไปที่ไฟล์รูป skin เช่น https://…/skin.png", "&cThat is not a usable link &7(it must point straight at a skin image, like https://…/skin.png)"));
+                            reply(msg(th, "&cลิงก์ไม่ถูกต้อง &7ต้องเป็นลิงก์ตรงไปที่ไฟล์รูป skin เช่น https://…/skin.png", "&cEsse link nao serve &7(precisa apontar direto para uma imagem de skin, como https://…/skin.png)"));
                             return Ok(0);
                         };
                         let slim = rest.get(1).is_some_and(|v| v.eq_ignore_ascii_case("slim"));
@@ -598,22 +598,22 @@ impl CommandHandler for Cmd {
                     wear(st, p, skin);
                 }
                 let line = if fetching {
-                    msg(th, "&7กำลังหา skin… จะบอกเมื่อเสร็จ", "&7Fetching the skin… you will be told when it is done")
+                    msg(th, "&7กำลังหา skin… จะบอกเมื่อเสร็จ", "&7Buscando a skin… voce sera avisado quando terminar")
                 } else if sub == "clear" {
-                    msg(th, &format!("&aล้าง skin ที่เลือกของ &f{target} &aแล้ว กลับไปใช้ของชื่อตัวเอง"), &format!("&aThe chosen skin of &f{target} &ais cleared; back to the skin of their own name"))
+                    msg(th, &format!("&aล้าง skin ที่เลือกของ &f{target} &aแล้ว กลับไปใช้ของชื่อตัวเอง"), &format!("&aA skin escolhida de &f{target} &afoi limpa; voltou para a skin do proprio nome"))
                 } else if skin.is_some() {
                     let how = if online.is_none() {
-                        if th { " &7(มีผลเมื่อผู้เล่นเข้าเซิร์ฟ)" } else { " &7(applies when the player joins)" }
+                        if th { " &7(มีผลเมื่อผู้เล่นเข้าเซิร์ฟ)" } else { " &7(vale quando o jogador entrar)" }
                     } else if st.cfg.instant_refresh {
-                        if th { " &7(คนอื่นเห็นแล้ว เจ้าตัวจะเห็น skin ใหม่ของตัวเองเมื่อเข้าเซิร์ฟใหม่)" } else { " &7(others see it now; the player sees their own new skin after rejoining)" }
+                        if th { " &7(คนอื่นเห็นแล้ว เจ้าตัวจะเห็น skin ใหม่ของตัวเองเมื่อเข้าเซิร์ฟใหม่)" } else { " &7(os outros ja veem; o jogador ve a propria skin nova ao entrar de novo)" }
                     } else if th {
                         " &7(เห็นผลเมื่อเข้าเซิร์ฟใหม่)"
                     } else {
-                        " &7(seen after rejoining)"
+                        " &7(aparece ao entrar de novo)"
                     };
-                    msg(th, &format!("&aเปลี่ยน skin ของ &f{target} &aเป็น &f{label} &aแล้ว{how}"), &format!("&aThe skin of &f{target} &ais now &f{label}{how}"))
+                    msg(th, &format!("&aเปลี่ยน skin ของ &f{target} &aเป็น &f{label} &aแล้ว{how}"), &format!("&aA skin de &f{target} &aagora e &f{label}{how}"))
                 } else {
-                    msg(th, &format!("&cไม่มีบัญชี Minecraft ชื่อ &f{label}"), &format!("&cThere is no Minecraft account named &f{label}"))
+                    msg(th, &format!("&cไม่มีบัญชี Minecraft ชื่อ &f{label}"), &format!("&cNao existe conta do Minecraft com o nome &f{label}"))
                 };
                 reply(line);
             }

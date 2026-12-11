@@ -675,7 +675,7 @@ impl Run<'_> {
                     .nodes(t)
                     .iter()
                     .filter_map(|n| match n.kind() {
-                        Kind::Group(g) => Some(format!(" &7- {} &7(weight {})", n.describe(now, th), self.d.weight(g))),
+                        Kind::Group(g) => Some(format!(" &7- {} &7({} {})", n.describe(now, th), if th { "น้ำหนัก" } else { "peso" }, self.d.weight(g))),
                         _ => None,
                     })
                     .collect();
@@ -1276,7 +1276,7 @@ impl Run<'_> {
                     .into_iter()
                     .map(|(w, g, n)| {
                         let display = self.d.display_name(&g).map(|d| format!(" &7({d}&7)")).unwrap_or_default();
-                        format!(" &7- &f{g}{display} &7weight &f{w} &7nodes &f{n}")
+                        format!(" &7- &f{g}{display} &7{} &f{w} &7nodes &f{n}", if self.e.th { "น้ำหนัก" } else { "peso" })
                     })
                     .collect();
                 self.rows(rows);
@@ -1620,22 +1620,22 @@ mod tests {
     #[test]
     fn groups_permissions_and_inheritance() {
         let mut w = World::new();
-        assert!(w.c("creategroup VIP 10").contains("Created the group"));
-        assert!(w.c("creategroup vip").contains("already exists"));
-        assert!(w.c("creategroup Bad!Name").contains("not allowed"));
+        assert!(w.c("creategroup VIP 10").contains("&acriado"));
+        assert!(w.c("creategroup vip").contains("ja existe"));
+        assert!(w.c("creategroup Bad!Name").contains("nao e permitid"));
         assert!(w.c("group vip permission set Basics:Command.Fly").contains("basics:command.fly"));
-        assert!(w.c("group vip permission set basics:command.fly true").contains("already has"));
+        assert!(w.c("group vip permission set basics:command.fly true").contains("ja tem"));
         w.c("group vip permission set basics:command.god false");
         w.c("creategroup mvp 20");
         w.c("group mvp parent add vip");
-        assert!(w.c("group mvp parent add mvp").contains("cannot inherit itself"));
+        assert!(w.c("group mvp parent add mvp").contains("nao pode herdar de si mesmo"));
         w.c("user alice parent add mvp");
         assert_eq!(w.check(ALICE, "basics:command.fly"), Some(true));
         assert_eq!(w.check(ALICE, "basics:command.god"), Some(false));
         assert_eq!(w.check(BOB, "basics:command.fly"), None);
         let info = w.c("user Alice info");
-        assert!(info.contains("Primary group: &fmvp") && info.contains("mvp, vip, default"), "{info}");
-        assert!(w.c("group vip info").contains("weight &f10"));
+        assert!(info.contains("Grupo principal: &fmvp") && info.contains("mvp, vip, default"), "{info}");
+        assert!(w.c("group vip info").contains("peso &f10"));
         assert!(w.c("group vip listmembers").contains("mvp"));
         assert!(w.c("group mvp listmembers").contains("Alice"));
         let list = w.c("listgroups");
@@ -1645,55 +1645,55 @@ mod tests {
         assert!(w.dir.join(format!("users/{ALICE}.json")).exists());
         assert!(!w.dir.join(format!("users/{BOB}.json")).exists(), "a default-only player has no file");
         // unset and negation
-        assert!(w.c("group vip permission unset basics:command.fly").contains("Removed"));
-        assert!(w.c("group vip permission unset basics:command.fly").contains("has no"));
+        assert!(w.c("group vip permission unset basics:command.fly").contains("Removid"));
+        assert!(w.c("group vip permission unset basics:command.fly").contains("nao tem"));
         assert_eq!(w.check(ALICE, "basics:command.fly"), None);
         w.c("user alice permission set a.b");
         w.c("user alice permission set a.b false");
         assert_eq!(w.check(ALICE, "a.b"), Some(false));
         assert!(w.c("user alice permission info").contains("-a.b"));
         assert!(w.c("user alice permission check a.b").contains("&cfalse"));
-        assert!(w.c("check alice basics:command.god").contains("from &fvip"));
-        assert!(w.c("check alice not.set").contains("server default"));
-        assert!(w.c("user nobody info").contains("No player"));
-        assert!(w.c("group nothing info").contains("No group"));
+        assert!(w.c("check alice basics:command.god").contains("de &fvip"));
+        assert!(w.c("check alice not.set").contains("padrao do servidor"));
+        assert!(w.c("user nobody info").contains("nao encontrado"));
+        assert!(w.c("group nothing info").contains("&cnao existe"));
         // clear takes the file away again
-        assert!(w.c("user alice clear").contains("Cleared 2"));
+        assert!(w.c("user alice clear").contains("Limpos 2"));
         assert!(!w.dir.join(format!("users/{ALICE}.json")).exists());
     }
 
     #[test]
     fn temporary_nodes_and_contexts() {
         let mut w = World::new();
-        assert!(w.c("user alice permission settemp x.y true 10m").contains("left"));
-        assert!(w.c("user alice permission settemp x.y maybe 10m").contains("true or false"));
-        assert!(w.c("user alice permission settemp x.y true soon").contains("Bad duration"));
-        assert!(w.c("user alice permission settemp x.y").contains("Usage"));
+        assert!(w.c("user alice permission settemp x.y true 10m").contains("restantes"));
+        assert!(w.c("user alice permission settemp x.y maybe 10m").contains("true ou false"));
+        assert!(w.c("user alice permission settemp x.y true soon").contains("Duracao invalida"));
+        assert!(w.c("user alice permission settemp x.y").contains("Uso"));
         assert_eq!(w.check(ALICE, "x.y"), Some(true));
         assert_eq!(w.d.next_expiry, w.now + 600);
-        assert!(w.c("user alice permission unset x.y").contains("has no"), "unset leaves temporary nodes alone");
-        assert!(w.c("user alice permission unsettemp x.y").contains("Removed"));
+        assert!(w.c("user alice permission unset x.y").contains("nao tem"), "unset leaves temporary nodes alone");
+        assert!(w.c("user alice permission unsettemp x.y").contains("Removid"));
         w.c("user alice permission settemp x.y true 30s");
         w.now += 31;
         assert_eq!(w.check(ALICE, "x.y"), None);
         // contexts
         assert!(w.c("user alice permission set fly true world=nether").contains("world=the_nether"));
-        assert!(w.c("user alice permission set fly world=minecraft:the_nether").contains("already has"), "true is the default value");
-        assert!(w.c("user alice permission set fly true nonsense").contains("Bad context"));
-        assert!(w.c("user alice permission set swim true region=spawn").contains("never applies"));
+        assert!(w.c("user alice permission set fly world=minecraft:the_nether").contains("ja tem"), "true is the default value");
+        assert!(w.c("user alice permission set fly true nonsense").contains("Contexto invalido"));
+        assert!(w.c("user alice permission set swim true region=spawn").contains("nunca vale"));
         assert_eq!(w.check(ALICE, "fly"), None, "the offline context is the overworld");
         assert_eq!(w.d.resolve(ALICE, &Ctx::new("minecraft:the_nether", "survival"), w.now).check("fly", &[]), Some(true));
-        assert!(w.c("user alice permission unset fly").contains("has no"));
-        assert!(w.c("user alice permission unset fly world=nether").contains("Removed"));
-        assert!(w.c("user alice permission set fly true server=lobby").contains("Set"), "server= is accepted and ignored");
+        assert!(w.c("user alice permission unset fly").contains("nao tem"));
+        assert!(w.c("user alice permission unset fly world=nether").contains("Removid"));
+        assert!(w.c("user alice permission set fly true server=lobby").contains("Definid"), "server= is accepted and ignored");
         assert_eq!(w.check(ALICE, "fly"), Some(true));
         // temporary parents
         w.c("creategroup vip");
         w.c("group vip permission set v.x");
-        assert!(w.c("user alice parent addtemp vip 1h").contains("for &f1h"));
+        assert!(w.c("user alice parent addtemp vip 1h").contains("por &f1h"));
         assert_eq!(w.check(ALICE, "v.x"), Some(true));
-        assert!(w.c("user alice parent remove vip").contains("is not in"));
-        assert!(w.c("user alice parent removetemp vip").contains("Removed"));
+        assert!(w.c("user alice parent remove vip").contains("nao esta em"));
+        assert!(w.c("user alice parent removetemp vip").contains("Removid"));
         assert_eq!(w.check(ALICE, "v.x"), None);
     }
 
@@ -1704,11 +1704,11 @@ mod tests {
         w.c("creategroup b 2");
         w.c("user alice parent add a");
         w.c("user alice parent add b");
-        assert!(w.c("user alice parent set a").contains("Set the group"));
+        assert!(w.c("user alice parent set a").contains("definido como"));
         assert_eq!(w.d.users[ALICE].nodes, vec![Node::new("group.a", true)]);
-        assert!(w.c("user alice parent info").contains("default &7(implicit)"));
-        assert!(w.c("user alice parent clear").contains("Cleared 1"));
-        assert!(w.c("user alice parent add ghost").contains("No group"));
+        assert!(w.c("user alice parent info").contains("default &7(implicito)"));
+        assert!(w.c("user alice parent clear").contains("Limpos 1"));
+        assert!(w.c("user alice parent add ghost").contains("&cnao existe"));
         // prefixes
         assert!(w.c(r#"group a meta setprefix 10 "&6[A] ""#).contains("&6[A] "));
         w.c(r#"group a meta addprefix 20 "&c[AA] ""#);
@@ -1720,34 +1720,34 @@ mod tests {
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).prefix, "&6[A] ");
         w.c("group a meta setprefix 30 new");
         assert_eq!(w.d.groups["a"].iter().filter(|n| matches!(n.kind(), Kind::Prefix(..))).count(), 1, "setprefix replaces");
-        assert!(w.c("group a meta setprefix x y").contains("Bad number"));
-        assert!(w.c(&format!("group a meta setprefix 1 {}", "x".repeat(65))).contains("longer"));
+        assert!(w.c("group a meta setprefix x y").contains("Numero invalido"));
+        assert!(w.c(&format!("group a meta setprefix 1 {}", "x".repeat(65))).contains("maior que"));
         // meta pairs
         w.c("user alice meta set Color gold");
         w.c("user alice meta set color red");
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).meta["color"], "red");
-        assert!(w.c("user alice meta set a.b c").contains("not allowed"));
+        assert!(w.c("user alice meta set a.b c").contains("nao e permitid"));
         assert!(w.c("user alice meta info").contains("meta.color.red"));
         assert!(w.c("user alice meta unset color").contains("(1)"));
-        assert!(w.c("user alice meta clear").contains("Cleared 0"));
+        assert!(w.c("user alice meta clear").contains("Limpos 0"));
         // weight and display name
         assert!(w.c("group a setweight 50").contains("50"));
         assert_eq!(w.d.weight("a"), 50);
-        assert!(w.c("group a setweight heavy").contains("Bad number"));
+        assert!(w.c("group a setweight heavy").contains("Numero invalido"));
         assert!(w.c("group a setdisplayname Very Important").contains("Very Important"));
         assert_eq!(w.d.display_name("a"), Some("Very Important"));
         // rename, clone, delete
-        assert!(w.c("group a rename gold").contains("Renamed"));
+        assert!(w.c("group a rename gold").contains("renomead"));
         assert_eq!(w.d.primary(ALICE, &Ctx::offline(), w.now), "gold");
-        assert!(w.c("group default rename x").contains("default group"));
-        assert!(w.c("group gold clone gold2").contains("Cloned"));
-        assert!(w.c("deletegroup default").contains("default group"));
-        assert!(w.c("deletegroup gold").contains("Deleted"));
+        assert!(w.c("group default rename x").contains("grupo padrao"));
+        assert!(w.c("group gold clone gold2").contains("clonad"));
+        assert!(w.c("deletegroup default").contains("grupo padrao"));
+        assert!(w.c("deletegroup gold").contains("apagad"));
         assert!(!w.dir.join("groups/gold.toml").exists() && !w.dir.join("groups/a.toml").exists());
         assert!(w.d.users.is_empty());
         // user clone
         w.c("user alice permission set one.two");
-        assert!(w.c("user alice clone bob").contains("Copied"));
+        assert!(w.c("user alice clone bob").contains("Copiado"));
         assert_eq!(w.check(BOB, "one.two"), Some(true));
     }
 
@@ -1757,33 +1757,33 @@ mod tests {
         for g in ["helper", "mod", "admin"] {
             w.c(&format!("creategroup {g}"));
         }
-        assert!(w.c("createtrack Staff").contains("Created"));
-        assert!(w.c("createtrack staff").contains("already exists"));
+        assert!(w.c("createtrack Staff").contains("criad"));
+        assert!(w.c("createtrack staff").contains("ja existe"));
         w.c("track staff append helper");
         w.c("track staff append admin");
-        assert!(w.c("track staff append admin").contains("already has"));
+        assert!(w.c("track staff append admin").contains("ja tem"));
         assert!(w.c("track staff insert mod 2").contains("helper &7→&f mod &7→&f admin"));
-        assert!(w.c("track staff insert mod 9").contains("already has"));
-        assert!(w.c("track staff append ghost").contains("No group"));
+        assert!(w.c("track staff insert mod 9").contains("ja tem"));
+        assert!(w.c("track staff append ghost").contains("&cnao existe"));
         assert!(w.c("track staff info").contains("helper"));
         assert!(w.c("listtracks").contains("staff"));
-        assert!(w.c("user alice demote staff").contains("is in no group"));
-        assert!(w.c("user alice promote staff").contains("first group"));
+        assert!(w.c("user alice demote staff").contains("nao esta em nenhum grupo"));
+        assert!(w.c("user alice promote staff").contains("primeiro grupo"));
         assert!(w.c("user alice promote staff").contains("helper &7→ &fmod"));
         assert!(w.c("user alice showtracks").contains("staff"));
         assert!(w.c("group mod showtracks").contains("staff"));
         w.c("user alice promote staff");
-        assert!(w.c("user alice promote staff").contains("already at the end"));
+        assert!(w.c("user alice promote staff").contains("ja esta no fim"));
         assert!(w.c("user alice demote staff").contains("admin &7→ &fmod"));
-        assert!(w.c("user alice promote nothing").contains("No track"));
+        assert!(w.c("user alice promote nothing").contains("&cnao existe"));
         assert!(w.c("track staff remove mod").contains("helper &7→&f admin"));
-        assert!(w.c("track staff remove mod").contains("does not have"));
-        assert!(w.c("track staff rename team").contains("Renamed"));
-        assert!(w.c("track team clone team2").contains("Cloned"));
+        assert!(w.c("track staff remove mod").contains("nao tem"));
+        assert!(w.c("track staff rename team").contains("renomead"));
+        assert!(w.c("track team clone team2").contains("clonad"));
         assert!(w.c("track team clear").contains("-"));
-        assert!(w.c("user alice promote team").contains("has no groups"));
-        assert!(w.c("deletetrack team").contains("Deleted"));
-        assert!(w.c("deletetrack team").contains("No track"));
+        assert!(w.c("user alice promote team").contains("nao tem grupos"));
+        assert!(w.c("deletetrack team").contains("apagad"));
+        assert!(w.c("deletetrack team").contains("&cnao existe"));
         let text = std::fs::read_to_string(w.dir.join("tracks.toml")).unwrap();
         assert!(text.contains("team2") && !text.contains("staff"), "{text}");
     }
@@ -1807,59 +1807,59 @@ mod tests {
         w.c("user alice parent add admin");
         // area nodes
         let mut plain = World::new();
-        assert!(plain.bob("listgroups").contains("do not have permission"));
-        assert!(plain.bob("user alice permission set x").contains("do not have permission"));
+        assert!(plain.bob("listgroups").contains("nao tem permissao"));
+        assert!(plain.bob("user alice permission set x").contains("nao tem permissao"));
 
         // may give what he holds, to people who are not above him
-        assert!(w.bob("user bob permission set basics:command.fly").contains("Set"));
-        assert!(w.bob("group helper permission set basics:command.fly false").contains("Set"));
+        assert!(w.bob("user bob permission set basics:command.fly").contains("Definid"));
+        assert!(w.bob("group helper permission set basics:command.fly false").contains("Definid"));
         // not what he lacks
-        assert!(w.bob("user bob permission set basics:command.ban").contains("do not hold it"));
-        assert!(w.bob("user bob permission set *").contains("do not hold it"));
-        assert!(w.bob("user bob permission set basics:command.*").contains("do not hold it"));
-        assert!(w.bob("user bob permission settemp basics:command.ban true 1h").contains("do not hold it"));
+        assert!(w.bob("user bob permission set basics:command.ban").contains("voce mesmo nao tem"));
+        assert!(w.bob("user bob permission set *").contains("voce mesmo nao tem"));
+        assert!(w.bob("user bob permission set basics:command.*").contains("voce mesmo nao tem"));
+        assert!(w.bob("user bob permission settemp basics:command.ban true 1h").contains("voce mesmo nao tem"));
         assert_eq!(w.check(BOB, "basics:command.ban"), None);
         // a denial is always allowed, but lifting one he does not hold is a grant
         w.c("group helper permission set basics:command.ban false");
-        assert!(w.bob("group helper permission unset basics:command.ban").contains("cannot lift"));
-        assert!(w.bob("group helper clear").contains("cannot lift"));
-        assert!(w.bob("deletegroup helper").contains("cannot lift"));
+        assert!(w.bob("group helper permission unset basics:command.ban").contains("nao pode tirar"));
+        assert!(w.bob("group helper clear").contains("nao pode tirar"));
+        assert!(w.bob("deletegroup helper").contains("nao pode tirar"));
         // heavier groups and their members are out of reach
-        assert!(w.bob("group admin permission set basics:command.fly").contains("heavier"));
-        assert!(w.bob("group admin setweight 1").contains("heavier"));
-        assert!(w.bob("deletegroup admin").contains("heavier"));
-        assert!(w.bob("user alice permission set basics:command.fly false").contains("heavier group"));
-        assert!(w.bob("user alice clear").contains("heavier group"));
+        assert!(w.bob("group admin permission set basics:command.fly").contains("peso maior"));
+        assert!(w.bob("group admin setweight 1").contains("peso maior"));
+        assert!(w.bob("deletegroup admin").contains("peso maior"));
+        assert!(w.bob("user alice permission set basics:command.fly false").contains("grupo de peso maior"));
+        assert!(w.bob("user alice clear").contains("grupo de peso maior"));
         // no way up through groups
-        assert!(w.bob("user bob parent add admin").contains("heavier"));
-        assert!(w.bob("user bob parent set admin").contains("heavier"));
+        assert!(w.bob("user bob parent add admin").contains("peso maior"));
+        assert!(w.bob("user bob parent set admin").contains("peso maior"));
         assert_eq!(w.d.primary(BOB, &Ctx::offline(), w.now), "mod", "a refused set leaves the old group");
-        assert!(w.bob("group mod parent add admin").contains("heavier"));
-        assert!(w.bob("group mod setweight 99").contains("above your own"));
-        assert!(w.bob("creategroup boss 99").contains("above your own"));
-        assert!(w.bob("group helper permission set weight.99").contains("above your own"));
+        assert!(w.bob("group mod parent add admin").contains("peso maior"));
+        assert!(w.bob("group mod setweight 99").contains("acima do seu"));
+        assert!(w.bob("creategroup boss 99").contains("acima do seu"));
+        assert!(w.bob("group helper permission set weight.99").contains("acima do seu"));
         // a lighter group that holds something he lacks cannot be handed out either
         w.c("creategroup builder 5");
         w.c("group builder permission set worldtools:use");
-        assert!(w.bob("user bob parent add builder").contains("which you do not"));
-        assert!(w.bob("user bob parent add helper").contains("Added"), "helper holds only what he holds: {}", w.bob("user bob parent add helper"));
+        assert!(w.bob("user bob parent add builder").contains("que voce nao tem"));
+        assert!(w.bob("user bob parent add helper").contains("Adicionad"), "helper holds only what he holds: {}", w.bob("user bob parent add helper"));
         // tracks obey the same rule
         w.c("createtrack staff");
         w.c("track staff append helper");
         w.c("track staff append mod");
         w.c("track staff append admin");
         w.c("user bob parent remove helper");
-        assert!(w.bob("user bob promote staff").contains("heavier"));
-        assert!(w.bob("track staff append admin").contains("heavier"));
+        assert!(w.bob("user bob promote staff").contains("peso maior"));
+        assert!(w.bob("track staff append admin").contains("peso maior"));
         // cloning cannot smuggle nodes
-        assert!(w.bob("user alice clone bob").contains("heavier group"));
+        assert!(w.bob("user alice clone bob").contains("grupo de peso maior"));
         // import is for owners
-        assert!(w.bob("export b1").contains("Exported"));
-        assert!(w.bob("import b1").contains("Only the console"));
+        assert!(w.bob("export b1").contains("Exportado"));
+        assert!(w.bob("import b1").contains("So o console"));
         // an operator of level 4 has no such limits
         let has = |_: &str| true;
         let op = Actor { console: false, bypass: true, uuid: Some(BOB.into()), name: "Bob".into(), has: &has };
-        assert!(w.env_run(&op, "user bob parent add admin").lines[0].contains("Added"));
+        assert!(w.env_run(&op, "user bob parent add admin").lines[0].contains("Adicionad"));
     }
 
     #[test]
@@ -1871,24 +1871,24 @@ mod tests {
         w.c("createtrack donor");
         w.c("track donor append vip");
         let s = w.c("search basics:command.fly");
-        assert!(s.contains("group &fvip") && s.contains("player &fAlice") && s.contains(": 2"), "{s}");
+        assert!(s.contains("grupo &fvip") && s.contains("jogador &fAlice") && s.contains(": 2"), "{s}");
         let t = w.c("tree");
         assert!(t.contains("basics:command.fly") && t.contains("seen:node.one"), "{t}");
         assert!(!w.c("tree seen:").contains("basics:command.fly"));
-        assert!(w.c("export ../../etc/passwd").contains("not allowed"));
+        assert!(w.c("export ../../etc/passwd").contains("nao e permitid"));
         assert!(w.c("export backup").contains("exports/backup.json"));
         assert!(w.dir.join("exports/backup.json").exists());
-        assert!(w.c("import nothing").contains("No file"));
+        assert!(w.c("import nothing").contains("Arquivo nao encontrado"));
 
         let mut clean = World::new();
         std::fs::create_dir_all(clean.dir.join("exports")).unwrap();
         std::fs::copy(w.dir.join("exports/backup.json"), clean.dir.join("exports/backup.json")).unwrap();
-        assert!(clean.c("import backup").contains("Imported: &f2"));
+        assert!(clean.c("import backup").contains("Importado: &f2"));
         assert_eq!(clean.check(ALICE, "basics:command.fly"), Some(false));
         assert_eq!(clean.d.tracks["donor"], vec!["vip"]);
         assert!(clean.dir.join("groups/vip.toml").exists(), "an import is written to the files");
         std::fs::write(clean.dir.join("exports/junk.json"), "not json").unwrap();
-        assert!(clean.c("import junk").contains("Could not read"));
+        assert!(clean.c("import junk").contains("Nao deu para ler"));
 
         assert!(w.c("info").contains("9.9.9"));
         assert!(w.c("help").contains("creategroup"));
@@ -1897,7 +1897,7 @@ mod tests {
         let a = Actor { console: true, bypass: true, uuid: None, name: "console".into(), has: &|_| true };
         let out = w.env_run(&a, "editor");
         assert_eq!(out.web, Some(WebAsk::Open));
-        assert!(out.lines[0].contains("Preparing"));
+        assert!(out.lines[0].contains("Preparando"));
         assert_eq!(w.env_run(&a, "applyedits Ab3dEf7hJk").web, Some(WebAsk::Apply("Ab3dEf7hJk".into())));
         assert_eq!(w.env_run(&a, "applyedits https://perms.mcsv.me/Ab3dEf7hJk").web, Some(WebAsk::Apply("Ab3dEf7hJk".into())));
         for bad in ["applyedits", "applyedits ../x", "applyedits a b", "applyedits abc", "applyedits https://evil/?x=1"] {
@@ -1906,15 +1906,15 @@ mod tests {
             assert!(!out.lines.is_empty(), "{bad}");
         }
         // Staff with delegated rights cannot open or apply it
-        assert!(!w.bob("editor").contains("Preparing"));
-        assert!(!w.bob("applyedits Ab3dEf7hJk").contains("Fetching"));
-        assert!(w.c("frobnicate").contains("Unknown subcommand"));
-        assert!(w.c("user alice frobnicate").contains("Unknown subcommand"));
-        assert!(w.c("user").contains("Usage"));
+        assert!(!w.bob("editor").contains("Preparando"));
+        assert!(!w.bob("applyedits Ab3dEf7hJk").contains("Buscando"));
+        assert!(w.c("frobnicate").contains("Subcomando desconhecido"));
+        assert!(w.c("user alice frobnicate").contains("Subcomando desconhecido"));
+        assert!(w.c("user").contains("Uso"));
         let a = Actor { console: true, bypass: true, uuid: None, name: "console".into(), has: &|_| true };
         assert_eq!(w.env_run(&a, "verbose on Basics").verbose, Some(Verbose::On("basics".into())));
         assert_eq!(w.env_run(&a, "verbose off").verbose, Some(Verbose::Off));
-        assert!(w.c("verbose").contains("Usage"));
+        assert!(w.c("verbose").contains("Uso"));
         assert!(w.env_run(&a, "sync").sync);
         assert!(!w.env_run(&a, "info").changed);
         assert!(w.env_run(&a, "group vip permission set z.z").changed);
@@ -1924,18 +1924,18 @@ mod tests {
         for i in 0..MAX_EXPORTS {
             std::fs::write(w.dir.join(format!("exports/f{i}.json")), "{}").unwrap();
         }
-        assert!(w.c("export another").contains("at most"));
-        assert!(w.c("export backup").contains("Exported"), "an existing name may be written again");
+        assert!(w.c("export another").contains("no maximo"));
+        assert!(w.c("export backup").contains("Exportado"), "an existing name may be written again");
         for i in 0..MAX_GROUPS {
             w.d.create_group(&format!("g{i}"));
         }
-        assert!(w.c("creategroup onemore").contains("at most"));
-        assert!(w.c("group vip clone onemore").contains("at most"));
+        assert!(w.c("creategroup onemore").contains("no maximo"));
+        assert!(w.c("group vip clone onemore").contains("no maximo"));
         for i in 0..MAX_TRACKS {
             w.d.tracks.insert(format!("t{i}"), Vec::new());
         }
-        assert!(w.c("createtrack onemore").contains("at most"));
-        assert!(w.c(&format!("user alice permission set {}", "a".repeat(500))).contains("not allowed"));
+        assert!(w.c("createtrack onemore").contains("no maximo"));
+        assert!(w.c(&format!("user alice permission set {}", "a".repeat(500))).contains("nao e permitid"));
     }
 
     #[test]
@@ -1945,7 +1945,7 @@ mod tests {
         w.c("user alice parent add vip");
         w.c(r#"group vip meta setprefix 10 "&6[VIP] ""#);
         // a temporary prefix with a higher priority shows until its time is up
-        assert!(w.c(r#"user alice meta settempprefix 50 "&c[Event] " 10m"#).contains("for &f10m"));
+        assert!(w.c(r#"user alice meta settempprefix 50 "&c[Event] " 10m"#).contains("por &f10m"));
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).prefix, "&c[Event] ");
         assert_eq!(w.d.next_expiry, w.now + 600);
         // settempprefix leaves one temporary prefix; addtempprefix keeps the others; permanent ones are not touched
@@ -1957,19 +1957,19 @@ mod tests {
         assert!(w.d.users[ALICE].nodes.iter().any(|n| n.key == "prefix.5.&7own "));
         assert!(w.c("user alice meta removeprefix 70").contains("(0)"), "removeprefix leaves temporary ones alone");
         assert!(w.c("user alice meta removetempprefix 70").contains("(1)"));
-        assert!(w.c("user alice meta settempsuffix 5 * 30s").contains("suffix"));
-        assert!(w.c("user alice meta addtempsuffix 6 ** 30s").contains("suffix"));
+        assert!(w.c("user alice meta settempsuffix 5 * 30s").contains("sufixo"));
+        assert!(w.c("user alice meta addtempsuffix 6 ** 30s").contains("sufixo"));
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).suffix, "**");
         w.now += 31;
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).suffix, "", "gone when the time is up, before any purge");
         assert!(w.d.purge(w.now));
         assert!(w.c("user alice meta removetempsuffix 6").contains("(0)"));
-        assert!(w.c("user alice meta settempprefix 1 x").contains("Usage"));
-        assert!(w.c("user alice meta settempprefix 1 x soon").contains("Bad duration"));
-        assert!(w.c("user alice meta frobprefix 1 x").contains("Unknown subcommand"));
+        assert!(w.c("user alice meta settempprefix 1 x").contains("Uso"));
+        assert!(w.c("user alice meta settempprefix 1 x soon").contains("Duracao invalida"));
+        assert!(w.c("user alice meta frobprefix 1 x").contains("Subcomando desconhecido"));
         // temporary meta pairs
         w.c("user alice meta set color red");
-        assert!(w.c("user alice meta settemp color gold 5m").contains("for &f5m"));
+        assert!(w.c("user alice meta settemp color gold 5m").contains("por &f5m"));
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).meta["color"], "gold", "temporary beats permanent on one holder");
         assert!(w.c("user alice meta unset color").contains("(1)"));
         assert_eq!(w.d.resolve(ALICE, &Ctx::offline(), w.now).meta["color"], "gold");
@@ -1987,26 +1987,26 @@ mod tests {
         assert_eq!(end(&w, "x.y"), Some(900), "replace keeps the later end");
         w.c("user alice permission settemp x.y true 1h replace");
         assert_eq!(end(&w, "x.y"), Some(3600));
-        assert!(w.c("user alice permission settemp x.y true 1h deny").contains("already has a temporary"));
-        assert!(w.c("user alice permission settemp new.one true 1h deny world=nether").contains("Set"));
+        assert!(w.c("user alice permission settemp x.y true 1h deny").contains("temporario"));
+        assert!(w.c("user alice permission settemp new.one true 1h deny world=nether").contains("Definid"));
         assert_eq!(w.d.users[ALICE].nodes.iter().find(|n| n.key == "new.one").unwrap().context["world"], "the_nether", "a context may follow the modifier");
         w.c("user alice parent addtemp vip 1h");
-        assert!(w.c("user alice parent addtemp vip 1h accumulate").contains("for &f2h"));
-        assert!(w.c("user alice parent addtemp vip 1h deny").contains("already has a temporary"));
+        assert!(w.c("user alice parent addtemp vip 1h accumulate").contains("por &f2h"));
+        assert!(w.c("user alice parent addtemp vip 1h deny").contains("temporario"));
         w.c("user alice meta settempprefix 9 p 10m");
-        assert!(w.c("user alice meta settempprefix 9 p 10m accumulate").contains("for &f20m"));
+        assert!(w.c("user alice meta settempprefix 9 p 10m accumulate").contains("por &f20m"));
         w.c("user alice meta settemp k v 10m");
-        assert!(w.c("user alice meta settemp k v 10m accumulate").contains("for &f20m"));
+        assert!(w.c("user alice meta settemp k v 10m accumulate").contains("por &f20m"));
         // an expired leftover is not "already there"
         w.c("user alice permission settemp gone.soon true 10s");
         w.now += 11;
-        assert!(w.c("user alice permission settemp gone.soon true 10s deny").contains("Set"));
+        assert!(w.c("user alice permission settemp gone.soon true 10s deny").contains("Definid"));
     }
 
     #[test]
     fn action_log_commands() {
         let mut w = World::new();
-        assert!(w.c("log recent").contains("No log entries"));
+        assert!(w.c("log recent").contains("Nenhuma entrada do log"));
         w.c("creategroup vip 10");
         w.c("group vip permission set basics:command.fly");
         w.c(r#"group vip meta setprefix 10 "&6[VIP] ""#);
@@ -2018,7 +2018,7 @@ mod tests {
         w.c("user ghost parent add vip");
         w.c("group vip permission set bad node");
         let log = w.c("log recent");
-        assert!(log.contains("(6 entries)"), "reads and refused commands are not logged: {log}");
+        assert!(log.contains("(6 entradas)"), "reads and refused commands are not logged: {log}");
         let first = log.lines().nth(1).unwrap();
         assert!(first.contains("#1") && first.contains("console") && first.contains("[T]") && first.contains("staff") && first.contains("append vip"), "{first}");
         assert!(log.contains("[U] &fAlice&7: parent add vip"));
@@ -2027,17 +2027,17 @@ mod tests {
         // as a player, and filters
         w.c("group vip permission set perms:command.*");
         w.c("user bob parent add vip");
-        assert!(w.bob("user bob permission set basics:command.fly").contains("Set"));
+        assert!(w.bob("user bob permission set basics:command.fly").contains("Definid"));
         w.now += 120;
         let by_bob = w.c("log recent Bob");
-        assert!(by_bob.contains("(1 entries)") && by_bob.contains("2m ago") && by_bob.contains("&bBob"), "{by_bob}");
-        assert!(w.c("log recent console").contains("(8 entries)"));
-        assert!(w.c("log search SETPREFIX").contains("(1 entries)"));
-        assert!(w.c("log userhistory bob").contains("(2 entries)"));
-        assert!(w.c("log grouphistory vip").contains("(4 entries)"));
-        assert!(w.c("log trackhistory staff").contains("(2 entries)"));
-        assert!(w.c("log userhistory nobody").contains("No log entries"));
-        assert!(w.c("log").contains("Usage") && w.c("log search").contains("Usage"));
+        assert!(by_bob.contains("(1 entradas)") && by_bob.contains("2m atras") && by_bob.contains("&bBob"), "{by_bob}");
+        assert!(w.c("log recent console").contains("(8 entradas)"));
+        assert!(w.c("log search SETPREFIX").contains("(1 entradas)"));
+        assert!(w.c("log userhistory bob").contains("(2 entradas)"));
+        assert!(w.c("log grouphistory vip").contains("(4 entradas)"));
+        assert!(w.c("log trackhistory staff").contains("(2 entradas)"));
+        assert!(w.c("log userhistory nobody").contains("Nenhuma entrada do log"));
+        assert!(w.c("log").contains("Uso") && w.c("log search").contains("Uso"));
         // pages
         for i in 0..25 {
             w.c(&format!("group vip permission set p.{i}"));
@@ -2056,16 +2056,16 @@ mod tests {
         assert_eq!((e.kind.as_str(), e.target.as_str(), e.action.as_str(), e.actor.as_str()), ("G", "vip", "setweight 11", "console"));
         assert!(w.env_run(&a, "listgroups").logged.is_none());
         // notify: a player's own switch, stored on the player, not an edit
-        assert!(w.c("log notify off").contains("console already sees"));
-        assert!(w.bob("log notify off").contains("no longer"));
+        assert!(w.c("log notify off").contains("console ja ve"));
+        assert!(w.bob("log notify off").contains("nao sera mais"));
         assert!(w.d.users[BOB].nodes.iter().any(|n| n.key == NOTIFY_IGNORE));
-        assert!(w.bob("log notify").contains("will be told"), "no word toggles");
+        assert!(w.bob("log notify").contains("sera avisado"), "no word toggles");
         assert!(!w.d.users[BOB].nodes.iter().any(|n| n.key == NOTIFY_IGNORE));
-        assert!(w.bob("log notify off").contains("no longer") && w.bob("log notify on").contains("will be told"));
-        assert!(w.bob("log notify maybe").contains("Usage"));
+        assert!(w.bob("log notify off").contains("nao sera mais") && w.bob("log notify on").contains("sera avisado"));
+        assert!(w.bob("log notify maybe").contains("Uso"));
         assert!(!w.c("log search notify").contains("log notify"), "the switch is not logged");
         let mut plain = World::new();
-        assert!(plain.bob("log recent").contains("do not have permission"));
+        assert!(plain.bob("log recent").contains("nao tem permissao"));
     }
 
     #[test]
@@ -2077,9 +2077,9 @@ mod tests {
         w.c("group vip permission set basics:command.*");
         w.c("user alice parent add vip");
         let out = w.c("user alice permission checkinherits basics:command.fly");
-        assert!(out.contains("from &fvip") && out.contains("basics:command.*"), "{out}");
+        assert!(out.contains("de &fvip") && out.contains("basics:command.*"), "{out}");
         assert!(w.c("group vip permission checkinherits basics:command.fly").contains("&atrue"));
-        assert!(w.c("user alice parent switchprimarygroup vip").contains("heaviest"));
+        assert!(w.c("user alice parent switchprimarygroup vip").contains("maior peso"));
         // parent settrack / cleartrack, the same for a user and a group
         w.c("createtrack staff");
         w.c("track staff append helper");
@@ -2089,17 +2089,17 @@ mod tests {
             assert!(w.c(&format!("{holder} parent settrack staff mod")).contains("mod"));
             let info = w.c(&format!("{holder} parent info"));
             assert!(info.contains("group.mod") && !info.contains("group.helper"), "{info}");
-            assert!(w.c(&format!("{holder} parent settrack staff vip")).contains("does not have"));
-            assert!(w.c(&format!("{holder} parent settrack nothing mod")).contains("No track"));
-            assert!(w.c(&format!("{holder} parent cleartrack staff")).contains("Cleared 1"));
-            assert!(w.c(&format!("{holder} parent addtemp helper 1h")).contains("for &f1h"));
-            assert!(w.c(&format!("{holder} parent removetemp helper")).contains("Removed"));
-            assert!(w.c(&format!("{holder} parent add helper world=nether")).contains("Added"));
-            assert!(w.c(&format!("{holder} parent remove helper world=nether")).contains("Removed"));
-            assert!(w.c(&format!("{holder} parent set mod")).contains("Set the group"));
-            assert!(w.c(&format!("{holder} parent clear")).contains("Cleared 1"));
+            assert!(w.c(&format!("{holder} parent settrack staff vip")).contains("nao tem"));
+            assert!(w.c(&format!("{holder} parent settrack nothing mod")).contains("&cnao existe"));
+            assert!(w.c(&format!("{holder} parent cleartrack staff")).contains("Limpos 1"));
+            assert!(w.c(&format!("{holder} parent addtemp helper 1h")).contains("por &f1h"));
+            assert!(w.c(&format!("{holder} parent removetemp helper")).contains("Removid"));
+            assert!(w.c(&format!("{holder} parent add helper world=nether")).contains("Adicionad"));
+            assert!(w.c(&format!("{holder} parent remove helper world=nether")).contains("Removid"));
+            assert!(w.c(&format!("{holder} parent set mod")).contains("definido como"));
+            assert!(w.c(&format!("{holder} parent clear")).contains("Limpos 1"));
         }
-        assert!(w.c("group mod parent settrack staff mod").contains("cannot inherit itself"));
+        assert!(w.c("group mod parent settrack staff mod").contains("nao pode herdar de si mesmo"));
         w.c("user alice parent add vip");
 
         // bulk update: count first, change only on confirm
@@ -2107,16 +2107,16 @@ mod tests {
         w.c("group mod permission set old.node false");
         w.c("user alice permission set old.node");
         w.c("user alice permission set old.other");
-        assert!(w.c("bulkupdate all delete permission == nothing.here").contains("No node matches"));
+        assert!(w.c("bulkupdate all delete permission == nothing.here").contains("Nenhum node bate"));
         let preview = w.c(r#"bulkupdate all update permission new.node "permission == old.node""#);
-        assert!(preview.contains("&f3 &enodes on &f3"), "{preview}");
+        assert!(preview.contains("&f3 &enodes em &f3"), "{preview}");
         assert_eq!(w.check(ALICE, "old.node"), Some(true), "a preview changes nothing");
         let id = preview.rsplit("confirm ").next().unwrap().trim().to_owned();
-        assert!(w.c("bulkupdate confirm 0000x").contains("No pending"));
-        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("No pending"), "a wrong id cancels it");
+        assert!(w.c("bulkupdate confirm 0000x").contains("Nenhum bulkupdate pendente"));
+        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("Nenhum bulkupdate pendente"), "a wrong id cancels it");
         let preview = w.c("bulkupdate all update permission new.node permission == old.node");
         let id = preview.rsplit("confirm ").next().unwrap().trim().to_owned();
-        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("Changed &f3"));
+        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("Alterados &f3"));
         assert_eq!(w.check(ALICE, "new.node"), Some(true));
         assert_eq!(w.check(ALICE, "old.node"), None);
         assert_eq!(w.d.groups["mod"].iter().find(|n| n.key == "new.node").map(|n| n.value), Some(false), "values are kept");
@@ -2124,36 +2124,36 @@ mod tests {
         assert!(logged.contains("[S] &f-&7: bulkupdate all update permission new.node permission == old.node (3 nodes, 3 holders)"), "the log says what was done, not the id: {logged}");
         // scopes, LIKE, and the time limit
         let preview = w.c(r#"bulkupdate users delete "permission ~~ old.%""#);
-        assert!(preview.contains("&f1 &enodes on &f1"), "{preview}");
+        assert!(preview.contains("&f1 &enodes em &f1"), "{preview}");
         let id = preview.rsplit("confirm ").next().unwrap().trim().to_owned();
         w.now += 61;
-        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("No pending"), "after a minute it is void");
+        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("Nenhum bulkupdate pendente"), "after a minute it is void");
         let preview = w.c(r#"bulkupdate groups delete "permission ~~ new.%""#);
-        assert!(preview.contains("&f2 &enodes on &f2"), "{preview}");
+        assert!(preview.contains("&f2 &enodes em &f2"), "{preview}");
         let id = preview.rsplit("confirm ").next().unwrap().trim().to_owned();
-        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("Changed &f2"));
+        assert!(w.c(&format!("bulkupdate confirm {id}")).contains("Alterados &f2"));
         assert_eq!(w.check(ALICE, "new.node"), Some(true), "the user's own node was out of scope");
         for bad in ["bulkupdate", "bulkupdate all", "bulkupdate all delete", "bulkupdate all delete server == x", "bulkupdate all delete permission <> x", "bulkupdate all update permission", "bulkupdate all update weight 5 permission == x", "bulkupdate everyone delete permission == x"] {
-            assert!(w.c(bad).contains("Usage"), "{bad}");
+            assert!(w.c(bad).contains("Uso"), "{bad}");
         }
-        assert!(w.c("bulkupdate all update permission {bad key} permission == x").contains("Usage") || w.c(r#"bulkupdate all update permission "bad key" permission == x"#).contains("not allowed"));
+        assert!(w.c("bulkupdate all update permission {bad key} permission == x").contains("Uso") || w.c(r#"bulkupdate all update permission "bad key" permission == x"#).contains("nao e permitid"));
         // not for delegates, whatever nodes they hold
         w.c("group vip permission set perms:command.*");
         w.c("user bob parent add vip");
-        assert!(w.bob("bulkupdate all delete permission == new.node").contains("Only the console"));
+        assert!(w.bob("bulkupdate all delete permission == new.node").contains("So o console"));
     }
 
     #[test]
     fn regex_and_shorthand_nodes() {
         let mut w = World::new();
-        assert!(w.c(r"user alice permission set r=basics:command\.(fly|heal)").contains("Set"));
+        assert!(w.c(r"user alice permission set r=basics:command\.(fly|heal)").contains("Definid"));
         assert_eq!(w.check(ALICE, "basics:command.fly"), Some(true));
         assert_eq!(w.check(ALICE, "basics:command.feed"), None);
-        assert!(w.c("user alice permission set r=(broken").contains("not allowed"));
+        assert!(w.c("user alice permission set r=(broken").contains("nao e permitid"));
         let out = w.c("user alice permission checkinherits basics:command.heal");
-        assert!(out.contains(r"matched &fr=basics:command\.(fly|heal)"), "{out}");
-        assert!(w.c(r"user alice permission unset r=basics:command\.(fly|heal)").contains("Removed"));
-        assert!(w.c("user alice permission set kit.(starter|vip|1-3)").contains("Set"));
+        assert!(out.contains(r"bateu com &fr=basics:command\.(fly|heal)"), "{out}");
+        assert!(w.c(r"user alice permission unset r=basics:command\.(fly|heal)").contains("Removid"));
+        assert!(w.c("user alice permission set kit.(starter|vip|1-3)").contains("Definid"));
         assert_eq!(w.check(ALICE, "kit.vip"), Some(true));
         assert_eq!(w.check(ALICE, "kit.2"), Some(true));
         assert_eq!(w.check(ALICE, "kit.4"), None);
@@ -2163,16 +2163,16 @@ mod tests {
         w.c("group mod permission set basics:command.fly");
         w.c("group mod permission set basics:command.heal");
         w.c("user bob parent add mod");
-        assert!(w.bob("user bob permission set r=basics:.*").contains("Regex nodes"));
-        assert!(w.bob("user bob permission set r=basics:.* false").contains("Regex nodes"));
-        assert!(w.bob("user bob permission set basics:command.(fly|heal)").contains("Set"));
+        assert!(w.bob("user bob permission set r=basics:.*").contains("Nodes regex"));
+        assert!(w.bob("user bob permission set r=basics:.* false").contains("Nodes regex"));
+        assert!(w.bob("user bob permission set basics:command.(fly|heal)").contains("Definid"));
         assert!(w.bob("user bob permission set basics:command.(fly|ban)").contains("basics:command.ban"));
         w.c("group mod permission set kit.(a|b) false");
-        assert!(w.bob("group mod permission unset kit.(a|b)").contains("cannot lift"));
+        assert!(w.bob("group mod permission unset kit.(a|b)").contains("nao pode tirar"));
         // a group that gives by regex cannot be handed out by a delegate
         w.c("creategroup wide 5");
         w.c("group wide permission set r=basics:command\\..*");
-        assert!(w.bob("user bob parent add wide").contains("which you do not"));
+        assert!(w.bob("user bob parent add wide").contains("que voce nao tem"));
     }
 
     #[test]
@@ -2181,11 +2181,11 @@ mod tests {
         let files = vec!["groups/broken.toml: expected `]`".to_owned()];
         let entries: Vec<String> = (0..15).map(|i| format!("groups/vip.toml: entry {i} \"bad key\": bad character in key")).collect();
         let lines = sync_report(false, &d, &files, &entries);
-        assert!(lines[0].contains("Reloaded from disk"));
-        assert!(lines[1].contains("Could not read this file") && lines[1].contains("broken.toml"));
-        assert!(lines[2].contains("not valid, skipped") && lines[2].contains("entry 0"));
+        assert!(lines[0].contains("Recarregado do disco"));
+        assert!(lines[1].contains("Nao deu para ler este arquivo") && lines[1].contains("broken.toml"));
+        assert!(lines[2].contains("nao e valida, pulada") && lines[2].contains("entry 0"));
         assert_eq!(lines.len(), 1 + 1 + 12 + 1);
-        assert!(lines.last().unwrap().contains("3 more"));
+        assert!(lines.last().unwrap().contains("mais 3"));
         assert_eq!(sync_report(true, &d, &[], &[]).len(), 1);
     }
 

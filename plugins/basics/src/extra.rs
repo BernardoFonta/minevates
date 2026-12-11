@@ -725,6 +725,16 @@ pub(crate) fn run(name: &str, st: &mut State, sender: &CommandSender, server: &S
                 Some(_) => usage!("/sell <hand|all>"),
             };
             let (mut total, mut count) = (0.0f64, 0u32);
+            // MINEVATES PATCH: daily limits per item (worth.toml [limits]); the day is Brasília's.
+            let today = (now_secs() as i64 - 3 * 3600).div_euclid(86_400);
+            {
+                let d = st.data(&p);
+                if d.sold_day != today {
+                    d.sold_day = today;
+                    d.sold.clear();
+                }
+            }
+            let mut capped = false;
             for slot in slots {
                 let Some(s) = p.get_inventory_item(slot) else { continue };
                 let (id, n) = (s.get_registry_key(), s.get_count());
@@ -733,12 +743,38 @@ pub(crate) fn run(name: &str, st: &mut State, sender: &CommandSender, server: &S
                     continue;
                 }
                 if let Some(price) = st.worth.price(&id) {
-                    p.set_inventory_item(slot, None);
-                    total += price * f64::from(n);
-                    count += u32::from(n);
+                    let mut take = u32::from(n);
+                    if let Some(max) = st.worth.limit(&id) {
+                        let short = id.strip_prefix("minecraft:").unwrap_or(&id).to_owned();
+                        let used = st.data(&p).sold.get(&short).copied().unwrap_or(0);
+                        take = take.min(max.saturating_sub(used));
+                        if take < u32::from(n) {
+                            capped = true;
+                        }
+                        if take == 0 {
+                            continue;
+                        }
+                        *st.data(&p).sold.entry(short).or_insert(0) += take;
+                    }
+                    if take == u32::from(n) {
+                        p.set_inventory_item(slot, None);
+                    } else {
+                        s.set_count(n - take as u8);
+                        p.set_inventory_item(slot, Some(s));
+                    }
+                    total += price * f64::from(take);
+                    count += take;
                 }
             }
+            if capped {
+                c::tell(&p, "&eVoce atingiu o limite diario de venda de algum item. O resto ficou no inventario; o limite renova a meia-noite.");
+            }
             if count == 0 {
+                if capped {
+                    let k = key(&p.get_id());
+                    st.save(&k);
+                    return vec![];
+                }
                 return say("sell_none", &[]);
             }
             let sym = st.cfg.currency_symbol.clone();

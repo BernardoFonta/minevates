@@ -238,7 +238,7 @@ impl Node {
         }
         if self.is_temp() {
             let left = fmt_duration(self.expiry.saturating_sub(now), th);
-            s.push_str(&if th { format!(" &e[เหลือ {left}]") } else { format!(" &e[{left} left]") });
+            s.push_str(&if th { format!(" &e[เหลือ {left}]") } else { format!(" &e[{left} restantes]") });
         }
         s
     }
