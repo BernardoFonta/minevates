@@ -22,6 +22,7 @@ motd = [
   "&f5. &7Clans: veja como funcionam em &b/clantutorial",
   "&f6. &7Dinheiro, loja e recompensas: &b/economia",
   "&7Voltar ao spawn: &b/spawn   &7Rever este guia: &b/tutorial",
+  "&7Ajuda completa: &bdati.dev.br/minevates",
   "&7Apoio: &fEnd Hosting &7- &bdati.dev.br",
 ]
 announcements = []
@@ -37,13 +38,12 @@ mail-max = 50
 rules = [
   "&b&lRegras do Minevates",
   "&f1. &7Respeite todo mundo: sem ofensa, assedio ou discriminacao.",
-  "&f2. &7Nao destrua nem altere construcoes dos outros.",
-  "&f3. &7Nao pegue itens de baus que nao sao seus.",
-  "&f4. &7Proibido hack, cheat, xray e abuso de bugs.",
-  "&f5. &7Sem spam e sem propaganda no chat.",
-  "&f6. &7PvP so com acordo dos dois lados.",
-  "&f7. &7Nao passe sua senha a ninguem. A staff nunca pede.",
-  "&f8. &7Duvidas e denuncias: &bdati.dev.br",
+  "&f2. &7Nao pegue itens de baus que nao sao seus.",
+  "&f3. &7Proibido hack, cheat, xray e abuso de bugs.",
+  "&f4. &7Sem spam e sem propaganda no chat.",
+  "&f5. &7PvP so com acordo dos dois lados.",
+  "&f6. &7Nao passe sua senha a ninguem. A staff nunca pede.",
+  "&f7. &7Duvidas, ajuda e denuncias: &bdati.dev.br/minevates",
 ]
 tab-header = ""
 tab-footer = ""

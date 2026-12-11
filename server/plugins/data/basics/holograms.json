@@ -1,0 +1,85 @@
+{
+  "holos": {
+    "churras": {
+      "uuid": "6c8d623a6cdb43be93822fc0eaa7bb66",
+      "dim": "minecraft:overworld",
+      "x": -18.5,
+      "y": 74.1,
+      "z": 12.5,
+      "text": "&e&lChurras DATI|&fConfraternizacao da comunidade|&bdati.dev.br"
+    },
+    "comandos": {
+      "uuid": "6446e5fc71f94033a41449d975db6fd5",
+      "dim": "minecraft:overworld",
+      "x": -2.5,
+      "y": 72.6,
+      "z": 13.5,
+      "text": "&b&lComandos do Minevates|&f/tutorial &7- guia inicial|&f/rules &7- regras|&f/kit starter &7- itens iniciais|&f/kit terreno &7- pa e graveto|&f/claim &7- protege sua base"
+    },
+    "comandos2": {
+      "uuid": "b647abd383c846a2aade09030fa6fad8",
+      "dim": "minecraft:overworld",
+      "x": 3.5,
+      "y": 72.6,
+      "z": 13.5,
+      "text": "&b&lMais comandos|&f/sethome &7e &f/home|&f/tpa <nick>|&f/clantutorial|&f/economia|&f/daily|&f/spawn|&7Ajuda: &bdati.dev.br/minevates"
+    },
+    "creditos": {
+      "uuid": "7b06b1b14d8f4669adaf669b6f07c64e",
+      "dim": "minecraft:overworld",
+      "x": 0.5,
+      "y": 75.6,
+      "z": 0.5,
+      "text": "&fMine&9vates|&7Um servidor do &f&lDATI &7- &bdati.dev.br|&7Apoiado por &9&lEnd Hosting"
+    },
+    "equipe": {
+      "uuid": "a99cc304d0f44807823d5e2b868ccd40",
+      "dim": "minecraft:overworld",
+      "x": -25.5,
+      "y": 74.6,
+      "z": 0.5,
+      "text": "&a&lEquipe do Minevates|&fAdmin: &cHUKERS &7(Mateus Roveda)"
+    },
+    "gitshow": {
+      "uuid": "488c2be808d84ef3a811212c879771df",
+      "dim": "minecraft:overworld",
+      "x": 18.5,
+      "y": 72.6,
+      "z": 0.5,
+      "text": "&6&lgit show|&fPremiacao de projetos no GitHub|&7Banca de professores e empresas + Demo Day|&bdati.dev.br/git-show"
+    },
+    "nasa": {
+      "uuid": "310bd78b6e7a472fbcdbce6874811392",
+      "dim": "minecraft:overworld",
+      "x": 18.5,
+      "y": 72.6,
+      "z": 12.5,
+      "text": "&9&lNASA Space Apps Lajeado|&fHackathon da NASA no Tecnovates|&bdati.dev.br/nasaspaceapps"
+    },
+    "techstrike": {
+      "uuid": "90845f8c61824f5dbdc5e787a8d732ad",
+      "dim": "minecraft:overworld",
+      "x": -18.5,
+      "y": 72.6,
+      "z": -8.5,
+      "text": "&c&lTech Strike|&feSports Univates|&bdati.dev.br"
+    },
+    "techtalks": {
+      "uuid": "097857a0d69f4a03b3c1214275908ddf",
+      "dim": "minecraft:overworld",
+      "x": 18.95348004059255,
+      "y": 72.6,
+      "z": -8.043422233639783,
+      "text": "&6&lTech Talks Day|&fTalks curtas de aluno para aluno|&7Todo semestre, no CCTEC|&bdati.dev.br/techtalks"
+    },
+    "terminal": {
+      "uuid": "7d378dccdbe94d7f952d9e077c3056bb",
+      "dim": "minecraft:overworld",
+      "x": -26.5,
+      "y": 82.1,
+      "z": 0.5,
+      "text": "&adati@univates:~$ &fcat equipe.txt"
+    }
+  },
+  "remove": []
+}

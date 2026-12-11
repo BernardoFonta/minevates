@@ -13,3 +13,4 @@ command /clantutorial:
 		send "&f8. &7Dano entre membros: &b/clan ff on &7ou &boff &7(comeca desligado)"
 		send "&eTrocar a tag ou o nome: nao tem comando. Desfaca com &b/clan disband confirm &ee crie de novo."
 		send "&7Dica: clan nao divide terreno. Use &b/trust <nick> &7no seu terreno."
+		send "&7Mais ajuda: &bdati.dev.br/minevates"

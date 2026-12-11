@@ -235,20 +235,6 @@ inherit_env = false
 loopback_only = false
 verify_signatures = true
 
-[plugins.overrides.blocklog]
-enabled = true
-allowed_permissions = ["fs.read.data", "fs.write.data"]
-blocked_permissions = []
-
-[plugins.overrides.blocklog.environment]
-
-[plugins.overrides.rewards]
-enabled = true
-allowed_permissions = ["fs.read.data", "fs.write.data"]
-blocked_permissions = []
-
-[plugins.overrides.rewards.environment]
-
 [plugins.overrides.graves]
 enabled = true
 allowed_permissions = ["fs.read.data", "fs.write.data"]
@@ -263,13 +249,6 @@ blocked_permissions = []
 
 [plugins.overrides.login.environment]
 
-[plugins.overrides.basics]
-enabled = true
-allowed_permissions = ["fs.read.data", "fs.write.data"]
-blocked_permissions = []
-
-[plugins.overrides.basics.environment]
-
 [plugins.overrides.skins]
 enabled = true
 allowed_permissions = ["fs.read.data", "fs.write.data", "http.outbound", "network.dns"]
@@ -277,24 +256,33 @@ blocked_permissions = []
 
 [plugins.overrides.skins.environment]
 
-[plugins.overrides.perms]
-enabled = true
-allowed_permissions = ["fs.read.data", "fs.write.data", "http.outbound", "network.dns"]
-blocked_permissions = []
-
-[plugins.overrides.perms.environment]
-
-[plugins.overrides.scripts]
+[plugins.overrides.basics]
 enabled = true
 allowed_permissions = ["fs.read.data", "fs.write.data"]
 blocked_permissions = []
 
-[plugins.overrides.scripts.environment]
+[plugins.overrides.basics.environment]
 
-[plugins.overrides.oldpvp]
+[plugins.overrides.clans]
 enabled = true
-allowed_permissions = []
+allowed_permissions = ["fs.read.data", "fs.write.data"]
 blocked_permissions = []
+
+[plugins.overrides.clans.environment]
+
+[plugins.overrides.blocklog]
+enabled = true
+allowed_permissions = ["fs.read.data", "fs.write.data"]
+blocked_permissions = []
+
+[plugins.overrides.blocklog.environment]
+
+[plugins.overrides.rewards]
+enabled = true
+allowed_permissions = ["fs.read.data", "fs.write.data"]
+blocked_permissions = []
+
+[plugins.overrides.rewards.environment]
 
 [plugins.overrides.regions]
 enabled = true
@@ -303,19 +291,33 @@ blocked_permissions = []
 
 [plugins.overrides.regions.environment]
 
+[plugins.overrides.scripts]
+enabled = true
+allowed_permissions = ["fs.read.data", "fs.write.data"]
+blocked_permissions = []
+
+[plugins.overrides.scripts.environment]
+
+[plugins.overrides.perms]
+enabled = true
+allowed_permissions = ["fs.read.data", "fs.write.data", "http.outbound", "network.dns"]
+blocked_permissions = []
+
+[plugins.overrides.perms.environment]
+
+[plugins.overrides.oldpvp]
+enabled = true
+allowed_permissions = []
+blocked_permissions = []
+
+[plugins.overrides.oldpvp.environment]
+
 [plugins.overrides.claims]
 enabled = true
 allowed_permissions = ["fs.read.data", "fs.write.data"]
 blocked_permissions = []
 
 [plugins.overrides.claims.environment]
-
-[plugins.overrides.clans]
-enabled = true
-allowed_permissions = ["fs.read.data", "fs.write.data"]
-blocked_permissions = []
-
-[plugins.overrides.clans.environment]
 
 [advancement]
 enabled = true

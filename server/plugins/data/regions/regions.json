@@ -16,12 +16,12 @@
       "priority": 10,
       "flags": {
         "build": "deny",
-        "pvp": "deny",
         "explosions": "deny",
         "fire-spread": "deny",
-        "mob-spawning": "deny",
         "greeting": "&bSpawn do Minevates &7- area protegida",
-        "mob-damage": "deny"
+        "mob-damage": "deny",
+        "mob-spawning": "deny",
+        "pvp": "deny"
       },
       "members": {},
       "owners": {}
