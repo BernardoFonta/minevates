@@ -1,7 +1,7 @@
 From 7a008703b50511b7f1f1a766e8a3fcec75568347 Mon Sep 17 00:00:00 2001
 From: Mateus Roveda <mateus@roveeb.com>
 Date: Fri, 11 Dec 2026 23:37:20 -0300
-Subject: [PATCH 2/3] minevates: recreate a missing chest or furnace block
+Subject: [PATCH 02/10] minevates: recreate a missing chest or furnace block
  entity on open
 
 ---

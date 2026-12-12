@@ -38,8 +38,10 @@ pub fn text(lang: &str, key: &str) -> &'static str {
         "spawn_none" => "&cยังไม่ได้ตั้งจุดเกิด (/setspawn)", "&cO spawn nao esta definido (/setspawn)";
         "back_none" => "&cไม่มีตำแหน่งก่อนหน้า", "&cNenhum local anterior";
         "tpa_sent" => "&aส่งคำขอไปหา &f{name}&a แล้ว", "&aPedido enviado para &f{name}";
-        "tpa_to_you" => "&f{name}&e ขอเทเลพอร์ตมาหาคุณ &a/tpaccept&e หรือ &c/tpdeny", "&f{name}&e quer teleportar ate voce: &a/tpaccept&e ou &c/tpdeny";
-        "tpahere_to_you" => "&f{name}&e ขอให้คุณเทเลพอร์ตไปหา &a/tpaccept&e หรือ &c/tpdeny", "&f{name}&e pede que voce teleporte ate ele(a): &a/tpaccept&e ou &c/tpdeny";
+        "tpa_to_you" => "&f{name}&e ขอเทเลพอร์ตมาหาคุณ ", "&f{name}&e quer teleportar ate voce ";
+        "tpa_yes" => "&a[ตอบรับ]", "&a[Aceitar]";
+        "tpa_no" => "&c[ปฏิเสธ]", "&c[Recusar]";
+        "tpahere_to_you" => "&f{name}&e ขอให้คุณเทเลพอร์ตไปหา ", "&f{name}&e pede que voce teleporte ate ele(a) ";
         "tpa_none" => "&cไม่มีคำขอเทเลพอร์ต", "&cNenhum pedido de teleporte";
         "tpa_accepted" => "&a{name} ตอบรับคำขอ", "&a{name} aceitou o pedido";
         "tpa_denied" => "&c{name} ปฏิเสธคำขอ", "&c{name} recusou o pedido";

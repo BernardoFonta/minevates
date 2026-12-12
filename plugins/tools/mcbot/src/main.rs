@@ -444,10 +444,13 @@ fn main() {
             let mut rconn = Conn { stream: reader, threshold };
             let mut loaded = false;
             loop {
-                let Ok((id, body)) = rconn.recv() else {
-                    println!("CLOSED");
+                let (id, body) = match rconn.recv() {
+                    Ok(v) => v,
+                    Err(e) => {
+                    println!("CLOSED {e:?}");
                     let _ = done_tx.send(());
                     return;
+                    }
                 };
                 let mut r = Rd(&body);
                 // MCBOT_FIND=a,b: say which packets carry these strings (an item's model, a font)

@@ -13,5 +13,7 @@ Para gerar de novo, num Mac com `zig` (brew) e `cargo-zigbuild`:
     cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31 -p pumpkin
 
 O binário sai em `target/x86_64-unknown-linux-gnu/release/pumpkin` (cerca de
-25 minutos). O instalado em 12/12/2026 tem sha256
-`67e7f2cb03f793b30a66b92a1130305eed5c4123f907478a960755547cb56a12`.
+25 minutos). O instalado às 10h12 de 12/12/2026 (patches 0001 a 0010) tem
+sha256 `e841b837a00f65ba45f5e17454b2037812a5010e2b4c1596c49645544230b05f`. O
+anterior (0001 a 0003), `67e7f2cb03f793b30a66b92a1130305eed5c4123f907478a960755547cb56a12`,
+ficou no painel como `pumpkin.bak-12-12`.

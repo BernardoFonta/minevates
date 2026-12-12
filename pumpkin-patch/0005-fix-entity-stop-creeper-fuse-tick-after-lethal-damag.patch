@@ -1,0 +1,31 @@
+From d253d122ce7149c7ca66d89e205baf646783b95c Mon Sep 17 00:00:00 2001
+From: Jonathan Stoff <94483749+JonathanLStoff@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 02:25:29 -0500
+Subject: [PATCH 05/10] fix(entity): stop creeper fuse tick after lethal damage
+ (#4887)
+
+---
+ crates/pumpkin-core/src/entity/mob/creeper.rs | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/entity/mob/creeper.rs b/crates/pumpkin-core/src/entity/mob/creeper.rs
+index a7bceb0d..18fefe30 100644
+--- a/crates/pumpkin-core/src/entity/mob/creeper.rs
++++ b/crates/pumpkin-core/src/entity/mob/creeper.rs
+@@ -204,10 +204,11 @@ impl Mob for CreeperEntity {
+     }
+ 
+     fn mob_tick(&self, _caller: &dyn EntityBase) {
+-        let entity = &self.mob_entity.living_entity.entity;
+-        if !entity.is_alive() {
++        let living = &self.mob_entity.living_entity;
++        if !living.is_alive() {
+             return;
+         }
++        let entity = &living.entity;
+ 
+         self.last_fuse_time.store(
+             self.current_fuse_time.load(Ordering::Relaxed),
+-- 
+2.55.0
+

@@ -1,0 +1,150 @@
+From 91815d4ddc9568a18a6edb47cefa6ae0a0255475 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jakob=20N=C3=BClle?=
+ <119762498+BocraftTV@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 16:12:50 +0100
+Subject: [PATCH 07/10] fix(world): skip to morning when players sleep through
+ a daytime thunderstorm (#4888)
+
+---
+ .../sleep_skips_daytime_thunderstorm.json     | 15 ++++++++++
+ .../src/server/builtin_test_functions/mod.rs  |  1 +
+ .../world_interaction.rs                      | 30 ++++++++++++++++++-
+ crates/pumpkin-core/src/world/mod.rs          |  6 ++--
+ .../src/generated/test_instance.rs            |  4 +++
+ 5 files changed, 52 insertions(+), 4 deletions(-)
+ create mode 100644 assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/sleep_skips_daytime_thunderstorm.json
+
+diff --git a/assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/sleep_skips_daytime_thunderstorm.json b/assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/sleep_skips_daytime_thunderstorm.json
+new file mode 100644
+index 00000000..b8bf3963
+--- /dev/null
++++ b/assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/sleep_skips_daytime_thunderstorm.json
+@@ -0,0 +1,15 @@
++{
++  "type": "minecraft:function",
++  "environment": {
++    "type": "minecraft:all_of",
++    "definitions": [
++      { "type": "minecraft:game_rules", "rules": { "minecraft:players_sleeping_percentage": 0 } },
++      { "type": "minecraft:clock_time", "clock": "minecraft:overworld", "time": 6000 },
++      { "type": "minecraft:weather", "weather": "thunder" }
++    ]
++  },
++  "structure": "minecraft:empty",
++  "function": "pumpkin:sleep_skips_daytime_thunderstorm",
++  "max_ticks": 200,
++  "setup_ticks": 0
++}
+diff --git a/crates/pumpkin-core/src/server/builtin_test_functions/mod.rs b/crates/pumpkin-core/src/server/builtin_test_functions/mod.rs
+index 020d0cd0..da454665 100644
+--- a/crates/pumpkin-core/src/server/builtin_test_functions/mod.rs
++++ b/crates/pumpkin-core/src/server/builtin_test_functions/mod.rs
+@@ -111,6 +111,7 @@ pub fn ensure_builtin_test_functions_registered() {
+         register_test_function("pumpkin:simulated_player_is_ephemeral", simulated_player::test_simulated_player_is_ephemeral);
+         register_test_function("pumpkin:world_block_use_and_break", world_interaction::test_world_block_use_and_break);
+         register_test_function("pumpkin:shulker_box_open_blocked", world_interaction::test_shulker_box_open_blocked);
++        register_test_function("pumpkin:sleep_skips_daytime_thunderstorm", world_interaction::test_sleep_skips_daytime_thunderstorm);
+         register_test_function("pumpkin:leashed_bucket_pickup_respects_unleash", leashed_bucket::test_leashed_bucket_pickup_respects_unleash);
+         register_test_function("pumpkin:leashed_bucket_pickup_cancelled_unleash", leashed_bucket::test_leashed_bucket_pickup_cancelled_unleash);
+         register_test_function("pumpkin:redstone_torch_inverter", redstone_gates::test_redstone_torch_inverter);
+diff --git a/crates/pumpkin-core/src/server/builtin_test_functions/world_interaction.rs b/crates/pumpkin-core/src/server/builtin_test_functions/world_interaction.rs
+index c2875ae0..2d6acf6b 100644
+--- a/crates/pumpkin-core/src/server/builtin_test_functions/world_interaction.rs
++++ b/crates/pumpkin-core/src/server/builtin_test_functions/world_interaction.rs
+@@ -1,7 +1,7 @@
+ use pumpkin_data::{
+     Block, block_properties::OakTrapdoorLikeProperties, item::Item, item_stack::ItemStack,
+ };
+-use pumpkin_gametest::{GameTestContext, GameTestResult};
++use pumpkin_gametest::{GameTestContext, GameTestError, GameTestResult};
+ use pumpkin_util::{
+     GameMode, Hand, PermissionLvl,
+     math::{position::BlockPos, vector3::Vector3},
+@@ -110,3 +110,31 @@ pub(super) async fn test_shulker_box_open_blocked(test: GameTestContext) -> Game
+     test.succeed();
+     Ok(())
+ }
++
++pub(super) async fn test_sleep_skips_daytime_thunderstorm(
++    test: GameTestContext,
++) -> GameTestResult<()> {
++    test.set_dimensions(3, 3, 3).await?;
++    test.build_floor(3, 3, &Block::STONE).await?;
++
++    let world = server_world(&test)?;
++    let simulated_player = test
++        .spawn_simulated_player("Sleeper", Vector3::new(1.5, 1.0, 1.5), GameMode::Survival)
++        .await?;
++    world
++        .get_player_by_id(simulated_player.entity_id())
++        .ok_or_else(|| GameTestError::World("Simulated player is missing".to_string()))?
++        .sleep(test.absolute_pos(&BlockPos::new(1, 1, 1)));
++
++    test.succeed_when(move |test| {
++        let world = world.clone();
++        async move {
++            let day = world
++                .level_time
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .query_day();
++            test.assert_true(day >= 1, "Sleeping did not skip to the next day")
++        }
++    })
++}
+diff --git a/crates/pumpkin-core/src/world/mod.rs b/crates/pumpkin-core/src/world/mod.rs
+index 6f98457e..61f69075 100644
+--- a/crates/pumpkin-core/src/world/mod.rs
++++ b/crates/pumpkin-core/src/world/mod.rs
+@@ -2563,7 +2563,7 @@ impl World {
+     }
+ 
+     pub fn tick_environment(self: &Arc<Self>) {
+-        let (is_night, time_of_day) = {
++        let time_of_day = {
+             let mut level_time = self
+                 .level_time
+                 .lock()
+@@ -2607,7 +2607,7 @@ impl World {
+                     self.level.level_channel.notify();
+                 }
+             }
+-            (level_time.is_night(), level_time.time_of_day)
++            level_time.time_of_day
+         };
+ 
+         let should_reset_weather = {
+@@ -2621,7 +2621,7 @@ impl World {
+                 && (weather.raining || weather.thundering)
+         };
+ 
+-        if self.should_skip_night() && is_night {
++        if self.should_skip_night() {
+             let level_time = {
+                 let mut guard = self
+                     .level_time
+diff --git a/crates/pumpkin-data/src/generated/test_instance.rs b/crates/pumpkin-data/src/generated/test_instance.rs
+index 8956afd6..92b0327a 100644
+--- a/crates/pumpkin-data/src/generated/test_instance.rs
++++ b/crates/pumpkin-data/src/generated/test_instance.rs
+@@ -567,6 +567,9 @@ pub fn get_test_instance_json(path: &str) -> Option<&'static str> {
+         "pumpkin:simulated_player_lifecycle" => Some(include_str!(
+             "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/simulated_player_lifecycle.json"
+         )),
++        "pumpkin:sleep_skips_daytime_thunderstorm" => Some(include_str!(
++            "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/sleep_skips_daytime_thunderstorm.json"
++        )),
+         "pumpkin:smoker_cooks_raw_beef" => Some(include_str!(
+             "../../../../assets/tests/datapacks/pumpkin-unit-test/data/pumpkin/test_instance/smoker_cooks_raw_beef.json"
+         )),
+@@ -917,6 +920,7 @@ pub const fn all_test_instance_names() -> &'static [&'static str] {
+         "pumpkin:simulated_player_actions",
+         "pumpkin:simulated_player_is_ephemeral",
+         "pumpkin:simulated_player_lifecycle",
++        "pumpkin:sleep_skips_daytime_thunderstorm",
+         "pumpkin:smoker_cooks_raw_beef",
+         "pumpkin:snow_golem_horizontal_pattern_spawns",
+         "pumpkin:snow_golem_pattern_spawns",
+-- 
+2.55.0
+

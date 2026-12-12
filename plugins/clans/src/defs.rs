@@ -22,6 +22,10 @@ pub struct Config {
     pub guerra_max_lutadores: usize,
     /// MINEVATES PATCH: the arena (docs/arena.md); see `arena.rs`.
     pub arena: crate::arena::ArenaCfg,
+    /// MINEVATES PATCH: hours a leader waits between two changes of the clan's PvP.
+    pub pvp_espera_horas: u32,
+    /// MINEVATES PATCH: pilas from the clan's bank to leave PvP on (to free or off); back on is free.
+    pub pvp_custo: f64,
 }
 
 impl Default for Config {
@@ -36,6 +40,8 @@ impl Default for Config {
             guerra_min_clas: 2,
             guerra_max_lutadores: 6,
             arena: crate::arena::ArenaCfg::default(),
+            pvp_espera_horas: 72,
+            pvp_custo: 500.0,
         }
     }
 }
@@ -49,6 +55,7 @@ impl Config {
         self.guerra_taxa = if self.guerra_taxa.is_finite() { self.guerra_taxa.max(0.0) } else { 200.0 };
         self.guerra_min_clas = self.guerra_min_clas.clamp(2, 50);
         self.guerra_max_lutadores = self.guerra_max_lutadores.clamp(1, 50);
+        self.pvp_custo = if self.pvp_custo.is_finite() { self.pvp_custo.max(0.0) } else { 500.0 };
         if !self.chat_format.contains("{message}") {
             self.chat_format = Config::default().chat_format;
         }
@@ -112,6 +119,53 @@ pub struct Clan {
     /// MINEVATES PATCH: the clan's bank (pilas), for the war fee and its prizes.
     #[serde(default)]
     pub caixa: f64,
+    /// MINEVATES PATCH: the leader may lock the members' PvP on or off (`/clan pvp`); on by default.
+    #[serde(default)]
+    pub pvp: PvpModo,
+    /// MINEVATES PATCH: when the leader last changed it (seconds; 0 = never).
+    #[serde(default)]
+    pub pvp_mudou: u64,
+}
+
+/// MINEVATES PATCH: why `/clan pvp` did not change it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PvpErro {
+    Cargo,
+    Igual,
+    /// Seconds still to wait.
+    Espera(u64),
+    /// What the bank has.
+    SemCaixa(f64),
+}
+
+/// MINEVATES PATCH: whose PvP decides for a clan's members.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PvpModo {
+    /// Each member picks with `/pvp`.
+    Livre,
+    #[default]
+    Ligado,
+    Desligado,
+}
+
+impl PvpModo {
+    pub fn de(s: &str) -> Option<PvpModo> {
+        match s.to_ascii_lowercase().as_str() {
+            "livre" | "free" => Some(PvpModo::Livre),
+            "ligado" | "on" => Some(PvpModo::Ligado),
+            "desligado" | "off" => Some(PvpModo::Desligado),
+            _ => None,
+        }
+    }
+
+    pub fn nome(self) -> &'static str {
+        match self {
+            PvpModo::Livre => "livre (cada um escolhe com /pvp)",
+            PvpModo::Ligado => "ligado para todos",
+            PvpModo::Desligado => "desligado para todos",
+        }
+    }
 }
 
 /// MINEVATES PATCH: colours a leader may pick for the tag (Portuguese name, English name, code).
@@ -142,7 +196,19 @@ pub fn color_code(input: &str) -> Option<&'static str> {
 
 /// MINEVATES PATCH: the scoreboard team that shows a player's clan tag (and `[Admin]`) in the tab
 /// list and above the head: its name and its prefix as JSON text. `None`: no team.
-pub fn team_for(clan: Option<(&str, Option<&str>)>, admin: bool) -> Option<(String, String)> {
+/// MINEVATES PATCH: a player's team: name, prefix and suffix (JSON text). Everyone gets one: the
+/// suffix after the name (nametag and tab list) says who may fight, a red sword for PvP on and a
+/// green peace sign for off.
+pub fn team_for(clan: Option<(&str, Option<&str>)>, admin: bool, pvp: bool) -> (String, String, String) {
+    let (team, prefix) = prefixo(clan, admin).unwrap_or_else(|| ("sem".to_owned(), r#"{"text":""}"#.to_owned()));
+    if pvp {
+        (format!("{team}_p"), prefix, r#"{"text":" ⚔","color":"red"}"#.to_owned())
+    } else {
+        (team, prefix, r#"{"text":" ☮","color":"green"}"#.to_owned())
+    }
+}
+
+fn prefixo(clan: Option<(&str, Option<&str>)>, admin: bool) -> Option<(String, String)> {
     let color = |code: Option<&str>| match COLORS.iter().find(|(_, _, c)| Some(*c) == code).map_or("aqua", |(_, en, _)| *en) {
         "purple" => "dark_purple",
         "pink" => "light_purple",
@@ -185,6 +251,8 @@ pub fn clean_name(name: &str) -> Option<String> {
 #[serde(default)]
 pub struct Book {
     pub clans: Vec<Clan>,
+    /// MINEVATES PATCH: players who turned their PvP on with `/pvp` (everyone else: off).
+    pub pvp: std::collections::BTreeSet<String>,
     /// MINEVATES PATCH: this week's clan war.
     pub guerra: Guerra,
 }
@@ -435,7 +503,7 @@ impl Book {
         if self.of(leader).is_some() {
             return Err(Problem::InAClan);
         }
-        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None, caixa: 0.0 });
+        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None, caixa: 0.0, pvp: PvpModo::Ligado, pvp_mudou: 0 });
         Ok(())
     }
 
@@ -500,6 +568,41 @@ impl Book {
         Ok(self.clans.remove(at))
     }
 
+    /// MINEVATES PATCH: PvP of a player: the clan's lock, else their own `/pvp` (off by default).
+    pub fn pvp_de(&self, key: &str) -> bool {
+        match self.of(key).map(|c| c.pvp) {
+            Some(PvpModo::Ligado) => true,
+            Some(PvpModo::Desligado) => false,
+            _ => self.pvp.contains(key),
+        }
+    }
+
+    /// MINEVATES PATCH: the leader changes the clan's PvP. Back to "on" any time, free; leaving "on"
+    /// waits `pvp_espera_horas` since the last change and costs `pvp_custo` from the bank. Gives
+    /// what was paid.
+    pub fn mudar_pvp(&mut self, key: &str, modo: PvpModo, cfg: &Config, now: u64) -> Result<f64, PvpErro> {
+        let clan = self.of_mut(key).ok_or(PvpErro::Cargo)?;
+        if clan.rank_of(key) != Some(Rank::Leader) {
+            return Err(PvpErro::Cargo);
+        }
+        if clan.pvp == modo {
+            return Err(PvpErro::Igual);
+        }
+        let ligar = modo == PvpModo::Ligado;
+        let livre_em = clan.pvp_mudou + u64::from(cfg.pvp_espera_horas) * 3600;
+        if !ligar && clan.pvp_mudou > 0 && now < livre_em {
+            return Err(PvpErro::Espera(livre_em - now));
+        }
+        let custo = if ligar { 0.0 } else { cfg.pvp_custo };
+        if clan.caixa + 1e-9 < custo {
+            return Err(PvpErro::SemCaixa(clan.caixa));
+        }
+        clan.caixa -= custo;
+        clan.pvp = modo;
+        clan.pvp_mudou = now;
+        Ok(custo)
+    }
+
     /// Two players in the same clan that does not allow friendly fire.
     pub fn friends(&self, a: &str, b: &str) -> bool {
         self.of(a).is_some_and(|c| !c.friendly_fire && c.member(b).is_some())
@@ -519,14 +622,67 @@ mod tests {
 
     #[test]
     fn teams() {
-        assert_eq!(team_for(None, false), None);
-        assert_eq!(team_for(None, true).unwrap().0, "admin");
-        let (name, prefix) = team_for(Some(("AB1", Some("&5"))), false).unwrap();
+        let (name, _, suffix) = team_for(None, false, false);
+        assert_eq!(name, "sem");
+        assert!(suffix.contains('☮'));
+        assert_eq!(team_for(None, true, false).0, "admin");
+        let (name, prefix, _) = team_for(Some(("AB1", Some("&5"))), false, false);
         assert_eq!(name, "cla_ab1");
         assert_eq!(prefix, r#"[{"text":"[AB1] ","color":"dark_purple"}]"#);
-        let (name, prefix) = team_for(Some(("AB1", None)), true).unwrap();
+        let (name, prefix, _) = team_for(Some(("AB1", None)), true, false);
         assert_eq!(name, "adm_ab1");
         assert!(prefix.starts_with(r#"[{"text":"[Admin] ""#) && prefix.contains(r#""color":"aqua""#));
+        // PvP on: its own team, with the sword after the name
+        let (name, _, suffix) = team_for(Some(("AB1", None)), false, true);
+        assert_eq!(name, "cla_ab1_p");
+        assert!(suffix.contains('⚔'));
+        assert_eq!(team_for(None, false, true).0, "sem_p");
+    }
+
+    #[test]
+    fn pvp_do_jogador_e_trava_do_clan() {
+        let mut b = Book::default();
+        assert!(!b.pvp_de("a"), "comeca desligado");
+        b.pvp.insert("a".into());
+        assert!(b.pvp_de("a"));
+        b.create("RED", "Red", "a", "A", 0).unwrap();
+        b.join("RED", "b", "B", 10).unwrap();
+        assert!(b.pvp_de("a") && b.pvp_de("b"), "clan novo: ligado para todos");
+        b.clans[0].pvp = PvpModo::Livre;
+        assert!(b.pvp_de("a") && !b.pvp_de("b"), "livre: cada um o seu");
+        b.clans[0].pvp = PvpModo::Ligado;
+        assert!(b.pvp_de("a") && b.pvp_de("b"));
+        b.clans[0].pvp = PvpModo::Desligado;
+        assert!(!b.pvp_de("a") && !b.pvp_de("b"));
+        // Fora do clan, volta a valer o /pvp dele
+        b.leave("b").unwrap();
+        assert!(!b.pvp_de("b"));
+        assert_eq!(PvpModo::de("ON"), Some(PvpModo::Ligado));
+        // Arquivo antigo, sem os campos novos
+        let velho: Clan = serde_json::from_str(r#"{"tag":"X","name":"X","members":[],"home":null,"friendly_fire":false,"made":0}"#).unwrap();
+        assert_eq!(velho.pvp, PvpModo::Ligado, "clan antigo fica ligado");
+    }
+
+    #[test]
+    fn lider_muda_pvp_com_espera_e_custo() {
+        let cfg = Config::default();
+        let mut b = Book::default();
+        b.create("RED", "Red", "a", "A", 0).unwrap();
+        b.join("RED", "b", "B", 10).unwrap();
+        let dia = 86_400;
+        assert_eq!(b.mudar_pvp("b", PvpModo::Desligado, &cfg, dia), Err(PvpErro::Cargo));
+        assert_eq!(b.mudar_pvp("a", PvpModo::Ligado, &cfg, dia), Err(PvpErro::Igual));
+        assert_eq!(b.mudar_pvp("a", PvpModo::Desligado, &cfg, dia), Err(PvpErro::SemCaixa(0.0)));
+        b.clans[0].caixa = 600.0;
+        assert_eq!(b.mudar_pvp("a", PvpModo::Desligado, &cfg, dia), Ok(500.0));
+        assert_eq!(b.clans[0].caixa, 100.0);
+        // Voltar para ligado: na hora e de graca
+        assert_eq!(b.mudar_pvp("a", PvpModo::Ligado, &cfg, dia + 3600), Ok(0.0));
+        assert_eq!(b.clans[0].caixa, 100.0);
+        // Desligar de novo: so 72h depois da ultima mudanca
+        b.clans[0].caixa = 500.0;
+        assert_eq!(b.mudar_pvp("a", PvpModo::Livre, &cfg, dia + 7200), Err(PvpErro::Espera(71 * 3600)));
+        assert_eq!(b.mudar_pvp("a", PvpModo::Livre, &cfg, dia + 3600 + 3 * dia), Ok(500.0));
     }
 
     #[test]

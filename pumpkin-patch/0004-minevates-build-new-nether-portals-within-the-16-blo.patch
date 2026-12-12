@@ -1,0 +1,31 @@
+From 3be265b896a9736c66576180f0d890b35d04bda2 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 01:33:15 -0300
+Subject: [PATCH 04/10] minevates: build new nether portals within the 16 block
+ search radius
+
+---
+ crates/pumpkin-core/src/world/portal/nether.rs | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/world/portal/nether.rs b/crates/pumpkin-core/src/world/portal/nether.rs
+index 25c0bedc..a5aa75a5 100644
+--- a/crates/pumpkin-core/src/world/portal/nether.rs
++++ b/crates/pumpkin-core/src/world/portal/nether.rs
+@@ -636,8 +636,11 @@ impl NetherPortal {
+         let mut ideal_pos: Option<(BlockPos, HorizontalAxis, f64)> = None;
+         let mut acceptable_pos: Option<(BlockPos, HorizontalAxis, f64)> = None;
+ 
+-        for offset_x in -32..=32 {
+-            for offset_z in -32..=32 {
++        // MINEVATES PATCH: vanilla `PortalForcer.createPortal` looks for a spot within 16 blocks,
++        // the same radius the next trip searches. With 32, a portal built 17-32 blocks away was
++        // never found again, so every trip built one more (the portals stuck together).
++        for offset_x in -16..=16 {
++            for offset_z in -16..=16 {
+                 let check_x = target_pos.0.x + offset_x;
+                 let check_z = target_pos.0.z + offset_z;
+ 
+-- 
+2.55.0
+

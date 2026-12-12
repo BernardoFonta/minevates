@@ -12,12 +12,15 @@ use pumpkin_plugin_api::boss_bar::{BossBar, BossBarColor, BossBarDivision};
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
 use pumpkin_plugin_api::common::{GameMode, Hand};
-use pumpkin_plugin_api::events::{BlockBreakEvent, BlockPlaceEvent, EventHandler, EventPriority, FromIntoEvent, PlayerChatEvent};
+use pumpkin_plugin_api::events::{BlockBreakEvent, BlockPlaceEvent, EventHandler, EventPriority, FromIntoEvent, PlayerChatEvent, PlayerInteractEvent};
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA, HTTP_OUTBOUND, NETWORK_DNS};
 use pumpkin_plugin_api::player::Player;
 use pumpkin_plugin_api::scheduler::SchedulerExt;
 use pumpkin_plugin_api::wit::pumpkin::plugin::enchantments::Enchantment;
+use pumpkin_plugin_api::wit::pumpkin::plugin::event::InteractAction;
+use pumpkin_plugin_api::wit::pumpkin::plugin::server::CommandSender as ServerSender;
+use pumpkin_plugin_api::CustomStatistic;
 use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
 
 use crate::*;
@@ -27,6 +30,9 @@ const NS: &str = "eventos";
 const ADMIN: &str = "eventos:admin";
 const P: &str = "&8[&6Eventos&8]&r ";
 const FILA_MAX: usize = 20;
+const OVERWORLD: &str = "minecraft:overworld";
+/// `get_top_block_y` responde isto quando o chunk nao esta carregado.
+const SEM_CHUNK: i32 = -64;
 
 struct State {
     cfg: Config,
@@ -57,6 +63,10 @@ fn try_lock() -> Option<std::sync::MutexGuard<'static, Option<State>>> {
 enum Efeito {
     Todos(String),
     Para(String, String),
+    /// Comando do console (colocar e tirar o bau).
+    Console(String),
+    /// Item de premio: nome, item, quantidade.
+    Dar(String, String, u32),
 }
 
 fn aplicar(server: &Server, efeitos: Vec<Efeito>) {
@@ -75,6 +85,13 @@ fn aplicar(server: &Server, efeitos: Vec<Efeito>) {
                     c::tell(&p, &format!("{P}{texto}"));
                 }
             }
+            Efeito::Console(cmd) => server.execute_command(&cmd, ServerSender::Console),
+            Efeito::Dar(nome, item, n) => match server.get_player_by_name(&nome) {
+                Some(p) => {
+                    c::game::give_game(&p, &item, n);
+                }
+                None => c::log_info(&format!("eventos: {nome} saiu antes de receber {n} {item}")),
+            },
         }
     }
 }
@@ -190,6 +207,30 @@ fn comecar(st: &mut State, tipo: Tipo, agendado: bool, segundos: u64, teste: Opt
             t
         }
         Tipo::DropDuplo => format!("&6&lDrop em dobro! &7Por {tempo}, minerios dao +1 (sem toque de seda)."),
+        Tipo::Pescaria => format!("&6&lPescaria relampago! &7Quem pescar mais peixes em {tempo} ganha."),
+        Tipo::PrimeiroAChegar => {
+            let (x, z) = ponto_sorteado(&mut st.rng, st.cfg.centro, st.cfg.raio);
+            a.ponto = Some((x, z, None));
+            format!("&6&lPrimeiro a chegar! &7Corra ate &fX {x}, Z {z} &7no Overworld. Quem pisar la primeiro ganha.")
+        }
+        Tipo::Encomenda => {
+            let pd = st.rng.um_de(&st.cfg.encomendas).cloned().unwrap_or(Pedido { item: "cake".into(), quantidade: 1, nome: "bolo".into() });
+            let t = format!("&6&lEncomenda! &7Traga &f{} {} &7e use &e/evento entregar &7com eles na mao. O primeiro ganha.", pd.quantidade, pd.nome);
+            a.pedido = Some(pd);
+            t
+        }
+        Tipo::BauPerdido => {
+            let (x, z) = ponto_livre(st);
+            a.ponto = Some((x, z, None));
+            let pista = pista(0, (x, z, None), st.cfg.centro);
+            format!("&6&lBau perdido! &7Um bau foi escondido no Overworld, {pista}. As pistas melhoram com o tempo; quem abrir primeiro ganha.")
+        }
+        Tipo::EstrelaCadente => {
+            let (x, z) = ponto_livre(st);
+            a.ponto = Some((x, z, None));
+            let pista = pista(0, (x, z, None), st.cfg.centro);
+            format!("&6&lEstrela cadente! &7Um meteorito caiu no Overworld, {pista}. Siga o brilho no ceu; quem minerar mais minerios dele ganha.")
+        }
     };
     match &a.teste {
         Some(admin) => ef.push(Efeito::Para(admin.clone(), format!("&d[teste] &r{texto}"))),
@@ -204,6 +245,107 @@ fn comecar(st: &mut State, tipo: Tipo, agendado: bool, segundos: u64, teste: Opt
     st.bar_players.clear();
     st.estado.atual = Some(a);
     st.salvar = true;
+}
+
+/// Ponto do bau fora de terreno com dono (o Claims responde; sem resposta, vale o ponto).
+fn ponto_livre(st: &mut State) -> (i32, i32) {
+    let mut p = ponto_sorteado(&mut st.rng, st.cfg.centro, st.cfg.raio);
+    for _ in 0..30 {
+        let dono = c::ipc("claims", &serde_json::json!({ "kind": "may", "player": "", "name": "", "world": OVERWORLD, "x": p.0, "z": p.1, "need": "build" }));
+        if dono.is_none_or(|v| v.get("allowed").and_then(serde_json::Value::as_bool) != Some(false)) {
+            break;
+        }
+        p = ponto_sorteado(&mut st.rng, st.cfg.centro, st.cfg.raio);
+    }
+    p
+}
+
+/// O que cada evento faz a cada segundo: pescaria conta peixes, primeiro a chegar olha quem
+/// chegou, o bau aparece quando o chunk carrega e as pistas melhoram.
+fn andar(st: &mut State, server: &Server, agora: u64, ef: &mut Vec<Efeito>) {
+    let Some(a) = st.estado.atual.as_mut() else { return };
+    let jogadores: Vec<Player> = online(server).into_iter().filter(|p| a.teste.as_ref().is_none_or(|t| *t == p.get_name())).collect();
+    match a.tipo {
+        Tipo::Pescaria => {
+            for p in &jogadores {
+                let nome = p.get_name();
+                let agora_n = p.get_custom_statistic(CustomStatistic::FishCaught);
+                // O primeiro valor visto e a base; um valor menor (estatistica zerada) vira a nova base
+                if let Some(antes) = a.pesca.insert(nome.clone(), agora_n)
+                    && agora_n > antes
+                {
+                    a.placar.somar(&nome, (agora_n - antes) as u32);
+                    if p.has_permission(ADMIN) {
+                        a.admins.insert(nome);
+                    }
+                    st.salvar = true;
+                }
+            }
+        }
+        Tipo::PrimeiroAChegar => {
+            let Some((x, z, _)) = a.ponto else { return };
+            let quem = jogadores.iter().find(|p| {
+                let (px, _, pz) = p.get_position();
+                matches!(p.get_gamemode(), GameMode::Survival | GameMode::Adventure) && p.get_world().get_dimension() == OVERWORLD && chegou((x, z), px, pz)
+            });
+            if let Some(p) = quem {
+                if p.has_permission(ADMIN) {
+                    a.admins.insert(p.get_name());
+                }
+                a.vencedor = Some(p.get_name());
+                st.salvar = true;
+            }
+        }
+        Tipo::BauPerdido | Tipo::EstrelaCadente => {
+            let Some((x, z, y)) = a.ponto else { return };
+            if y.is_none()
+                && let Some(w) = c::game::world_named(server, OVERWORLD)
+            {
+                let topo = w.get_top_block_y(x, z);
+                // Chunk ainda nao carregado: o bau (ou meteorito) aparece quando alguem chegar perto
+                if topo > SEM_CHUNK {
+                    let chao = if w.get_block(pumpkin_plugin_api::common::BlockPos { x, y: topo, z }).name.ends_with("air") { topo - 1 } else { topo };
+                    let y = chao + 1;
+                    a.ponto = Some((x, z, Some(y)));
+                    st.salvar = true;
+                    let em = format!("execute in {OVERWORLD} run");
+                    if a.tipo == Tipo::BauPerdido {
+                        ef.push(Efeito::Console(format!("{em} setblock {x} {y} {z} minecraft:chest")));
+                    } else {
+                        ef.push(Efeito::Console(format!("{em} fill {} {y} {} {} {} {} minecraft:blackstone", x - 1, z - 1, x + 1, y + 2, z + 1)));
+                        for ((dx, dy, dz), m) in meteorito(&mut st.rng) {
+                            ef.push(Efeito::Console(format!("{em} setblock {} {} {} minecraft:{m}", x + dx, y + dy, z + dz)));
+                        }
+                        ef.push(Efeito::Console(format!("{em} playsound minecraft:entity.generic.explode ambient @a {x} {y} {z} 8")));
+                    }
+                }
+            }
+            // Estrela cadente (a cada 4 s): coluna de brilho sobre o ponto e, no ceu de cada jogador
+            // longe, um rastro na direcao dele (particula so chega a 512 blocos). Um comando por
+            // jogador: cada um vira uma linha no console.
+            if a.tipo == Tipo::EstrelaCadente && agora % 4 == 0 {
+                let yy = y.unwrap_or(80);
+                ef.push(Efeito::Console(format!("execute in {OVERWORLD} run particle minecraft:end_rod {x} {} {z} 0.3 12 0.3 0.01 80 force", yy + 14)));
+                for p in jogadores.iter().filter(|p| p.get_world().get_dimension() == OVERWORLD) {
+                    let (px, py, pz) = p.get_position();
+                    if let Some(((cx, cy, cz), (sx, sy, sz))) = rastro(px, py, pz, (x, z)) {
+                        ef.push(Efeito::Console(format!("execute in {OVERWORLD} run particle minecraft:end_rod {cx:.1} {cy:.1} {cz:.1} {sx:.1} {sy:.1} {sz:.1} 0.02 60 force {}", p.get_name())));
+                    }
+                }
+            }
+            let fase = fase_pista(a.inicio, a.fim, agora);
+            if fase > a.fase {
+                a.fase = fase;
+                st.salvar = true;
+                let texto = format!("&6{}: &7nova pista, &f{}", a.tipo.nome(), pista(fase, a.ponto.unwrap_or((x, z, y)), st.cfg.centro));
+                match &a.teste {
+                    Some(t) => ef.push(Efeito::Para(t.clone(), format!("&d[teste] &r{texto}"))),
+                    None => ef.push(Efeito::Todos(texto)),
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 fn nova_barra(tipo: Tipo) -> BossBar {
@@ -226,27 +368,43 @@ fn terminar(st: &mut State, server: &Server, premiar: bool, ef: &mut Vec<Efeito>
         Some(admin) => ef.push(Efeito::Para(admin.clone(), format!("&d[teste] &r{texto}"))),
         None => ef.push(Efeito::Todos(texto)),
     };
+    // O bau sai do mundo no fim, achado ou nao
+    if let (Tipo::BauPerdido, Some((x, z, Some(y)))) = (a.tipo, a.ponto) {
+        ef.push(Efeito::Console(format!("execute in {OVERWORLD} run setblock {x} {y} {z} minecraft:air")));
+    }
+    // O que sobrou do meteorito tambem sai
+    if let (Tipo::EstrelaCadente, Some((x, z, Some(y)))) = (a.tipo, a.ponto) {
+        ef.push(Efeito::Console(format!("execute in {OVERWORLD} run fill {} {y} {} {} {} {} minecraft:air", x - 1, z - 1, x + 1, y + 2, z + 1)));
+    }
     if !premiar {
         avisar(ef, format!("&c{} cancelado.", a.tipo.nome()));
         return;
     }
     let vencedores: Vec<(String, u32)> = match a.tipo {
-        Tipo::CorridaChat => a.vencedor.iter().map(|n| (n.clone(), 0)).collect(),
-        Tipo::FebreMinerio => a.placar.top(3),
+        t if t.de_um() => a.vencedor.iter().map(|n| (n.clone(), 0)).collect(),
         Tipo::DropDuplo => vec![],
+        _ => a.placar.top(3),
     };
     let mut linhas = vec![];
     if vencedores.is_empty() {
         linhas.push(match (a.tipo, &a.desafio) {
             (Tipo::CorridaChat, Some(d)) => format!("&7Ninguem acertou. Resposta: &f{}", d.respostas.first().map_or("", String::as_str)),
             (Tipo::DropDuplo, _) => format!("&7{} acabou.", a.tipo.nome()),
+            (Tipo::PrimeiroAChegar, _) => "&7Ninguem chegou a tempo.".into(),
+            (Tipo::Encomenda, _) => "&7Ninguem entregou a encomenda.".into(),
+            (Tipo::BauPerdido, _) => format!("&7Ninguem achou o bau. Ele estava em &f{}&7.", a.ponto.map(|p| pista(2, p, st.cfg.centro)).unwrap_or_default()),
+            (Tipo::EstrelaCadente, _) => format!("&7Ninguem minerou o meteorito. Ele caiu em &f{}&7.", a.ponto.map(|p| pista(2, p, st.cfg.centro)).unwrap_or_default()),
             _ => format!("&7{} acabou sem ninguem pontuar.", a.tipo.nome()),
         });
     }
     let premios = st.cfg.evento(a.tipo).premios;
     let hoje = dia_local(agora, st.cfg.fuso_horas);
     for (i, (nome, pontos)) in vencedores.iter().enumerate() {
-        let lugar = if a.tipo == Tipo::CorridaChat { "&a&lAcertou:".to_owned() } else { format!("&e{}o", i + 1) };
+        let lugar = match a.tipo {
+            Tipo::CorridaChat => "&a&lAcertou:".to_owned(),
+            t if t.de_um() => "&a&lVencedor:".to_owned(),
+            _ => format!("&e{}o", i + 1),
+        };
         let mut linha = if *pontos > 0 { format!("{lugar} &f{nome} &7({pontos})") } else { format!("{lugar} &f{nome}") };
         let valor = premios.get(i).copied().unwrap_or(0.0);
         if valor > 0.0 && a.teste.is_none() {
@@ -260,6 +418,12 @@ fn terminar(st: &mut State, server: &Server, premiar: bool, ef: &mut Vec<Efeito>
                 linha.push_str(&format!(" &a+{valor} pilas"));
                 st.estado.pagar.push(Pagamento { nome: nome.clone(), valor, tentativas: 0 });
                 st.salvar = true;
+                if a.tipo == Tipo::BauPerdido
+                    && let Some(item) = st.rng.um_de(&st.cfg.bau_itens).cloned()
+                {
+                    linha.push_str(&format!(" &a+{} {}", item.quantidade, item.nome));
+                    ef.push(Efeito::Dar(nome.clone(), item.item, item.quantidade));
+                }
             }
         }
         linhas.push(linha);
@@ -289,6 +453,14 @@ fn barra(st: &mut State, server: &Server, agora: u64) {
         // O desafio fica na barra: quem entrou depois do anuncio tambem ve
         (Tipo::CorridaChat, _) => a.desafio.as_ref().map(|d| format!(" &8| &f{}", d.texto)).unwrap_or_default(),
         (Tipo::DropDuplo, _) => " &8| &7cada minerio da +1".into(),
+        (Tipo::Pescaria, _) => a.placar.top(1).first().map(|(n, v)| format!(" &8| &7lider: &f{n} &e({v})")).unwrap_or_default(),
+        (Tipo::PrimeiroAChegar, _) => a.ponto.map(|(x, z, _)| format!(" &8| &fX {x}, Z {z}")).unwrap_or_default(),
+        (Tipo::Encomenda, _) => a.pedido.as_ref().map(|p| format!(" &8| &f{} {} &7- /evento entregar", p.quantidade, p.nome)).unwrap_or_default(),
+        (Tipo::BauPerdido, _) => a.ponto.map(|p| format!(" &8| &f{}", pista(a.fase, p, st.cfg.centro))).unwrap_or_default(),
+        (Tipo::EstrelaCadente, _) => {
+            let lider = a.placar.top(1).first().map(|(n, v)| format!(" &8| &7lider: &f{n} &e({v})")).unwrap_or_default();
+            a.ponto.map(|p| format!(" &8| &f{}{lider}", pista(a.fase, p, st.cfg.centro))).unwrap_or_default()
+        }
         _ => String::new(),
     };
     bar.set_title(c::color(&format!("&6{}{extra} &7- &f{:02}:{:02}", a.tipo.nome(), resta / 60, resta % 60)));
@@ -340,7 +512,7 @@ fn agenda(st: &mut State, agora: u64, ef: &mut Vec<Efeito>) {
     }
 }
 
-fn relampago(st: &mut State, agora: u64, jogadores: u32, ef: &mut Vec<Efeito>) {
+fn relampago(st: &mut State, agora: u64, jogadores: u32, noite: bool, ef: &mut Vec<Efeito>) {
     if !st.cfg.relampago_ligado || agora < st.estado.proximo {
         return;
     }
@@ -351,7 +523,8 @@ fn relampago(st: &mut State, agora: u64, jogadores: u32, ef: &mut Vec<Efeito>) {
     }
     let pesos: Vec<(String, u32)> = Tipo::TODOS.iter().map(|t| (t.id().to_owned(), st.cfg.evento(*t))).filter(|(_, c)| c.sorteio).map(|(id, c)| (id, c.peso)).collect();
     let cfg = st.cfg.clone();
-    let pode = |id: &str| Tipo::de(id).is_some_and(|t| jogadores >= cfg.evento(t).min_jogadores);
+    // Estrela cadente so a noite (no Overworld)
+    let pode = |id: &str| Tipo::de(id).is_some_and(|t| jogadores >= cfg.evento(t).min_jogadores && (t != Tipo::EstrelaCadente || noite));
     let carta = st.estado.baralho.tirar(&pesos, pode, &mut st.rng);
     st.salvar = true;
     match carta.as_deref().and_then(Tipo::de) {
@@ -375,6 +548,7 @@ fn on_tick(server: Server) {
             if agora >= a.fim || a.vencedor.is_some() {
                 terminar(st, &server, true, &mut ef);
             } else {
+                andar(st, &server, agora, &mut ef);
                 barra(st, &server, agora);
             }
         }
@@ -382,7 +556,8 @@ fn on_tick(server: Server) {
         agenda(st, agora, &mut ef);
         if st.estado.atual.is_none() {
             let n = online(&server).len() as u32;
-            relampago(st, agora, n, &mut ef);
+            let e_noite = c::game::world_named(&server, OVERWORLD).is_some_and(|w| noite(w.get_time_of_day()));
+            relampago(st, agora, n, e_noite, &mut ef);
         }
         if st.salvar {
             st.salvar = false;
@@ -464,11 +639,52 @@ impl EventHandler<BlockPlaceEvent> for OnPlace {
     }
 }
 
+/// O bau perdido foi achado neste bloco? Marca o vencedor (o bau nao abre nem quebra: o
+/// premio vai direto para quem achou).
+fn achou_bau(p: &Player, x: i32, y: i32, z: i32) -> bool {
+    if p.get_world().get_dimension() != OVERWORLD || !matches!(p.get_gamemode(), GameMode::Survival | GameMode::Adventure) {
+        return false;
+    }
+    let nome = p.get_name();
+    let admin = p.has_permission(ADMIN);
+    let Some(mut g) = try_lock() else { return false };
+    let Some(st) = g.as_mut() else { return false };
+    let Some(a) = st.estado.atual.as_mut() else { return false };
+    if a.tipo != Tipo::BauPerdido || a.vencedor.is_some() || a.ponto != Some((x, z, Some(y))) || a.teste.as_ref().is_some_and(|t| *t != nome) {
+        return false;
+    }
+    if admin {
+        a.admins.insert(nome.clone());
+    }
+    a.vencedor = Some(nome);
+    st.salvar = true;
+    true
+}
+
+struct OnInteract;
+impl EventHandler<PlayerInteractEvent> for OnInteract {
+    fn handle(&self, _server: Server, mut e: Data<PlayerInteractEvent>) -> Data<PlayerInteractEvent> {
+        if e.cancelled || !matches!(e.action, InteractAction::RightClickBlock) || c::awaiting_login(&e.player) {
+            return e;
+        }
+        if let Some(b) = e.clicked_pos.as_ref()
+            && achou_bau(&e.player, b.x, b.y, b.z)
+        {
+            e.cancelled = true;
+        }
+        e
+    }
+}
+
 struct OnBreak;
 impl EventHandler<BlockBreakEvent> for OnBreak {
-    fn handle(&self, _server: Server, e: Data<BlockBreakEvent>) -> Data<BlockBreakEvent> {
+    fn handle(&self, _server: Server, mut e: Data<BlockBreakEvent>) -> Data<BlockBreakEvent> {
         let Some(p) = &e.player else { return e };
         if e.cancelled {
+            return e;
+        }
+        if achou_bau(p, e.block_pos.x, e.block_pos.y, e.block_pos.z) {
+            e.cancelled = true;
             return e;
         }
         let Some(m) = minerio(&e.block) else { return e };
@@ -506,6 +722,14 @@ impl EventHandler<BlockBreakEvent> for OnBreak {
                     barra_txt = Some(format!("&6{} &7{}{lider}", a.placar.de(&nome), nome_minerio(&m)));
                 }
                 Tipo::DropDuplo => dar = drop_extra(&e.block),
+                Tipo::EstrelaCadente
+                    if p.get_world().get_dimension() == OVERWORLD
+                        && a.ponto.and_then(|(x, z, y)| y.map(|y| (x, y, z))).is_some_and(|c| no_meteorito(c, e.block_pos.x, e.block_pos.y, e.block_pos.z)) =>
+                {
+                    a.placar.somar(&nome, 1);
+                    st.salvar = true;
+                    barra_txt = Some(format!("&6{} &7minerios do meteorito", a.placar.de(&nome)));
+                }
                 _ => {}
             }
         }
@@ -533,6 +757,20 @@ fn info(st: &State, quem: Option<&str>) -> Vec<String> {
                         v.push(format!("&e{}o &f{n} &7({p})", i + 1));
                     }
                 }
+                Tipo::Pescaria => {
+                    for (i, (n, p)) in a.placar.top(3).iter().enumerate() {
+                        v.push(format!("&e{}o &f{n} &7({p})", i + 1));
+                    }
+                }
+                Tipo::PrimeiroAChegar => v.push(a.ponto.map(|(x, z, _)| format!("&7Ponto: &fX {x}, Z {z} &7(Overworld)")).unwrap_or_default()),
+                Tipo::Encomenda => v.push(a.pedido.as_ref().map(|p| format!("&7Pedido: &f{} {} &7- segure e use &e/evento entregar", p.quantidade, p.nome)).unwrap_or_default()),
+                Tipo::BauPerdido => v.push(a.ponto.map(|p| format!("&7Pista: &f{}", pista(a.fase, p, st.cfg.centro))).unwrap_or_default()),
+                Tipo::EstrelaCadente => {
+                    v.push(a.ponto.map(|p| format!("&7Pista: &f{}", pista(a.fase, p, st.cfg.centro))).unwrap_or_default());
+                    for (i, (n, p)) in a.placar.top(3).iter().enumerate() {
+                        v.push(format!("&e{}o &f{n} &7({p})", i + 1));
+                    }
+                }
                 Tipo::DropDuplo => {}
             }
         }
@@ -548,6 +786,39 @@ fn info(st: &State, quem: Option<&str>) -> Vec<String> {
         }
     }
     v
+}
+
+/// Encomenda: tira o pedido da mao de quem entregou e marca o vencedor.
+fn entregar(st: &mut State, sender: &CommandSender) -> Vec<String> {
+    let Some(p) = c::sender_player(sender) else { return vec!["&cUse dentro do jogo.".into()] };
+    let nome = p.get_name();
+    let Some(a) = st.estado.atual.as_mut().filter(|a| a.tipo == Tipo::Encomenda && a.vencedor.is_none() && a.teste.as_ref().is_none_or(|t| *t == nome)) else {
+        return vec!["&7Nenhuma encomenda aberta agora.".into()];
+    };
+    let Some(pd) = a.pedido.clone() else { return vec![] };
+    if !matches!(p.get_gamemode(), GameMode::Survival | GameMode::Adventure) {
+        return vec!["&cSo vale no modo sobrevivencia.".into()];
+    }
+    let inv = p.get_inventory();
+    let mao = inv.get_item_in_hand(Hand::Right);
+    let certo = mao.filter(|s| names::bare(&c::game::kind_of(s)) == names::bare(&pd.item) && c::game::is_plain(s));
+    let Some(stack) = certo else { return vec![format!("&cSegure &f{} {} &cna mao.", pd.quantidade, pd.nome)] };
+    let n = u32::from(stack.get_count());
+    if n < pd.quantidade {
+        return vec![format!("&cFaltam {} (voce tem {n}).", pd.quantidade - n)];
+    }
+    if n > pd.quantidade {
+        stack.set_count((n - pd.quantidade) as u8);
+        inv.set_item_in_hand(Hand::Right, Some(stack));
+    } else {
+        inv.set_item_in_hand(Hand::Right, None);
+    }
+    if p.has_permission(ADMIN) {
+        a.admins.insert(nome.clone());
+    }
+    a.vencedor = Some(nome);
+    st.salvar = true;
+    vec!["&aEncomenda entregue!".into()]
 }
 
 fn ajuda_admin() -> Vec<String> {
@@ -574,6 +845,7 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, w: &[String], ef
     };
     match sub.as_deref() {
         None | Some("info" | "agenda") => info(st, jogador.as_deref()),
+        Some("entregar") => entregar(st, sender),
         Some(_) if !admin => info(st, jogador.as_deref()),
         Some(s @ ("iniciar" | "testar")) => {
             if let Some(a) = &st.estado.atual {
@@ -649,7 +921,7 @@ impl CommandHandler for Cmd {
 const AGENDA_EXEMPLO: &str = "# Eventos agendados do Minevates. Avisos saem antes (avisos-min no config.toml).
 # dia: domingo, segunda, terca, quarta, quinta, sexta, sabado ou todo-dia
 # hora: HH:MM no fuso do config.toml (padrao: Brasilia)
-# tipo: corrida-chat, febre-minerio, drop-duplo
+# tipo: corrida-chat, febre-minerio, drop-duplo, pescaria, primeiro-a-chegar, encomenda, bau-perdido, estrela-cadente
 # duracao-min: 0 = a duracao do tipo no config.toml
 # Depois de mudar: /evento recarregar
 #
@@ -741,6 +1013,7 @@ impl Plugin for Eventos {
         context.register_event_handler(OnChat, EventPriority::Lowest, false)?;
         context.register_event_handler(OnBreak, EventPriority::Lowest, false)?;
         context.register_event_handler(OnPlace, EventPriority::Lowest, false)?;
+        context.register_event_handler(OnInteract, EventPriority::Lowest, false)?;
         context.schedule_repeating_task(20, 20, on_tick);
         c::mark_running(VERSION);
         Ok(())

@@ -789,7 +789,16 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
             let here = name == "tpahere";
             st.tpa.retain(|r| !(r.from == from && r.to == to));
             st.tpa.push(Tpa { from, to, here, at: Instant::now() });
-            c::tell(&t, &fmt(l, if here { "tpahere_to_you" } else { "tpa_to_you" }, &[("name", p.get_name())]));
+            // Clickable buttons; /tpaccept <name> picks this request even when there are several
+            let who = p.get_name();
+            let button = |key: &str, cmd: &str| c::color(crate::lang::text(l, key)).click_run_command(&format!("/{cmd} {who}")).hover_show_text(c::color(&format!("&7/{cmd} {who}")));
+            t.send_system_message(
+                c::color(&fmt(l, if here { "tpahere_to_you" } else { "tpa_to_you" }, &[("name", who.clone())]))
+                    .add_child(button("tpa_yes", "tpaccept"))
+                    .add_child(c::color(" "))
+                    .add_child(button("tpa_no", "tpdeny")),
+                false,
+            );
             say("tpa_sent", &[("name", t.get_name())])
         }
         "tpaccept" | "tpdeny" => {

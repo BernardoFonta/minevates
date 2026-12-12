@@ -161,6 +161,35 @@ pub fn nearest_openable(graves: &[Grave], cfg: &Config, player: &str, admin: boo
         .map(|g| g.id)
 }
 
+/// MINEVATES PATCH: what a grave holds after someone took items through its window. `janela`
+/// is each window slot as (item text, count); `slots` the inventory slot of the item each window
+/// slot showed when it opened, so what the owner gets back later still goes where it was.
+pub fn depois_da_janela(slots: &[u8], janela: &[Option<(String, u8)>]) -> Vec<Kept> {
+    janela
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| s.as_ref().map(|(item, count)| Kept { slot: slots.get(i).copied().unwrap_or(0), item: item.clone(), count: *count }))
+        .collect()
+}
+
+#[cfg(test)]
+mod minevates_janela_tests {
+    use super::*;
+
+    #[test]
+    fn janela_tira_so_o_que_foi_pego() {
+        let slots = [HEAD, 3, 7, 9];
+        // Pegou o capacete e metade da terra
+        let janela = vec![None, Some(("dirt".to_owned(), 32)), Some(("bread".to_owned(), 5)), None];
+        let depois = depois_da_janela(&slots, &janela);
+        assert_eq!(depois, vec![Kept { slot: 3, item: "dirt".into(), count: 32 }, Kept { slot: 7, item: "bread".into(), count: 5 }]);
+        // Depois pega o pao: a terra continua no slot dela, mesmo com o tumulo menor
+        let depois = depois_da_janela(&slots, &[None, Some(("dirt".to_owned(), 32)), None, None]);
+        assert_eq!(depois, vec![Kept { slot: 3, item: "dirt".into(), count: 32 }]);
+        assert!(depois_da_janela(&slots, &[None, None, None]).is_empty());
+    }
+}
+
 #[cfg(test)]
 mod minevates_area_tests {
     use super::Area;

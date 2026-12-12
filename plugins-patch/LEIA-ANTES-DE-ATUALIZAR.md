@@ -25,8 +25,14 @@ commit): conteúdo de baús e fornalhas perdido ao descarregar o chunk (PR
 sumindo ao morrer (PR #3395), portais do Nether duplicados (chunks seguros
 durante a busca), ghast imune à bola rebatida, dragão que não tomava dano,
 horário que voltava ao início ao reiniciar (#4406) e livro comum na mesa de
-encantamento (#4703). O binário anterior ficou no painel como
-`pumpkin.bak-26.70`: para voltar, pare o servidor e troque os nomes.
+encantamento (#4703). Desde as 10h12 de 12/12/2026 também: portal novo do
+Nether dentro do raio de busca de 16 blocos (antes saía até 32 e não era achado
+na volta), creeper morto que ainda explodia (#4887), fogo que respeita
+`fire_spread_radius_around_player` (#4886), dormir na tempestade de dia
+(#4888), trocas dos aldeões (#4836), animação de displays (#4889) e origem do
+dano (#4822). Backups no painel: `pumpkin.bak-12-12` (a primeira versão nossa)
+e `pumpkin.bak-26.70` (o oficial). Para voltar, pare o servidor e troque os
+nomes.
 
 Não use "Reinstall" no painel: ele baixa o Nightly oficial por cima, e o
 Nightly atual não roda os nossos plugins (a API v0.1 de plugins foi removida
@@ -102,8 +108,24 @@ no PR #4877). Por isso o servidor continua aceitando só o Minecraft 26.3.
   mesmo clique. Derrubou o servidor em 10/12/2026. Antes de voltar ao `graves`
   oficial, veja se o Pumpkin novo corrigiu isso.
 
+- `clans`: PvP por escolha. `/pvp` liga ou desliga o PvP do jogador (começa
+  desligado); fora dos terrenos e da arena, um golpe só pega se os dois estiverem
+  com PvP ligado, flechas e tridentes incluídos (o plugin guarda quem atirou).
+  Clan começa com PvP ligado para todos: `/clan pvp ligado|livre|desligado`,
+  só o líder; ligar é na hora e de graça, sair do ligado só `pvp-espera-horas`
+  (72) depois da última mudança e custa `pvp-custo` (500) do caixa. Ninguém muda
+  em combate. Depois do nome (tab e acima da cabeça) aparece ⚔ vermelho (ligado)
+  ou ☮ verde (desligado): todo jogador entra num time do placar (`sem`, `sem_p`,
+  `cla_<tag>`, `cla_<tag>_p`, `adm…`). Poção arremessada e lobo ainda passam.
+- `graves`: quem não é o dono abre o túmulo como um baú (45 espaços) e pega só o
+  que quiser; o resto fica. Só se tira da janela, não se põe. Um jogador por vez
+  em cada túmulo (senão um item sairia duas vezes); a janela fecha a mais de 6
+  blocos ou quando o túmulo some. O dono continua recebendo tudo direto, cada
+  item no espaço em que estava.
 - `eventos`: nosso. Eventos relâmpago sorteados (corrida do chat, febre do
-  minério, drop em dobro), eventos agendados em `plugins/data/eventos/agenda.toml`
+  minério, drop em dobro; desde 12/12/2026 também pescaria, primeiro a chegar,
+  encomenda, baú perdido e estrela cadente, fora do sorteio até `sorteio = true`
+  no `config.toml`), eventos agendados em `plugins/data/eventos/agenda.toml`
   com avisos no jogo e no Discord, prêmios em pilas pelo `basics`. Desenho e
   limites em `docs/eventos.md` do repositório. Comando `/evento` (admin:
   `testar`, `iniciar`, `parar`, `sortear`, `status`, `discord`, `recarregar`).
@@ -124,11 +146,11 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `claims-0.10.1-minevates.wasm`
   sha256 `d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445`
 - `clans-0.10.1-minevates.wasm`
-  sha256 `8bb166ae325ea02ad8848805fc7676ba6779e6c8178ff897755f11ebfd5d531e`
+  sha256 `4bacd776d9ded25a01defd27ca05492c6694aacb0991c93e01eb1f1520b95e36`
 - `eventos-minevates.wasm`
-  sha256 `6327cff55983e5e123747ab108dc4b87fcc10a7c9de2b97ca0a0abf34cfd7098`
+  sha256 `8220562eab83df5b370be152de6ad57c3d98dc7b4c4e76cce1ad67274e707bd6`
 - `graves-0.10.1-minevates.wasm`
-  sha256 `550b0c07414fe65bb3cc4dc869c67116ec676e1e799b196574363113bc2e6f26`
+  sha256 `1687af84ad9c8c395f298f950b8a5a43beec0f82b4555584754b36364d3f9e8d`
 - `login-0.10.1-minevates.wasm`
   sha256 `b7f24373d9af45228ca431e8cf7890ce90913745a044272db6d213675e4370f7`
 - `oldpvp-minevates.wasm`
@@ -142,8 +164,10 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `skins-0.10.1-minevates.wasm`
   sha256 `987ef39c9cce52cb014c00970de271435d86cdd25337982624293094eb5f3bee`
 
-Os originais estão na pasta `plugins/` do servidor como
-`<plugin>.wasm.oficial-0.10.1.bak`, um para cada um dos dez alterados. Um backup
+Na pasta `plugins/` do servidor fica um backup de cada plugin: o anterior à
+última mudança (`<plugin>.wasm.bak-antes-…`) ou, nos que só foram traduzidos, o
+original (`<plugin>.wasm.oficial-0.10.1.bak`). Os originais de `basics`, `clans`
+e `graves` foram apagados em 12/12/2026: estão no commit `758fd35`. Um backup
 só é ignorado pelo Pumpkin se o nome não terminar em `.wasm`.
 
 ## Ao atualizar a coleção

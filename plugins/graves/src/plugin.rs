@@ -12,7 +12,10 @@ use std::sync::Mutex;
 use mcsv_common as c;
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
-use pumpkin_plugin_api::events::{EntityDamageEvent, EventHandler, EventPriority, FromIntoEvent, PlayerDeathEvent, PlayerInteractEntityEvent};
+use pumpkin_plugin_api::events::{EntityDamageEvent, EventHandler, EventPriority, FromIntoEvent, InventoryCloseEvent, PlayerDeathEvent, PlayerInteractEntityEvent};
+use pumpkin_plugin_api::gui::Gui;
+use pumpkin_plugin_api::inventory::Inventory;
+use pumpkin_plugin_api::screens_wit::Screen;
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
 use pumpkin_plugin_api::player::Player;
@@ -43,7 +46,24 @@ struct State {
     /// MINEVATES PATCH: (player, grave, tick clicked). Opened a few ticks later, see `OPEN_DELAY`.
     opens: Vec<(String, u64, u64)>,
     tick: u64,
+    /// MINEVATES PATCH: a grave open in a window, by the player looking (key). One window per grave.
+    janelas: HashMap<String, Janela>,
 }
+
+/// MINEVATES PATCH: someone else's grave shown as a chest: items are taken one by one, the rest
+/// stays. `visto` is what the window held at the last look, to write the grave only on a change.
+struct Janela {
+    grave: u64,
+    inv: Inventory,
+    visto: Vec<Option<(String, u8)>>,
+    /// The inventory slot of the item each window slot showed at the opening.
+    slots: Vec<u8>,
+}
+
+/// MINEVATES PATCH: 45 slots: the 36 of the inventory, armor and the off hand fit.
+const JANELA: u32 = 45;
+/// MINEVATES PATCH: farther than this from the grave, its window closes.
+const JANELA_LONGE: f64 = 6.0;
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
@@ -219,6 +239,16 @@ fn open(st: &mut State, p: &Player, id: u64) {
         c::action_bar(p, &msg(th, &format!("&cหลุมศพของ {}{}", g.owner_name, if st.cfg.public_minutes > 0 { format!(" &7(เปิดได้ทุกคนในอีก {})", defs::span(th, wait)) } else { String::new() }), &format!("&cEste e o tumulo de {}{}", g.owner_name, if st.cfg.public_minutes > 0 { format!(" &7(qualquer um pode abrir em {})", defs::span(th, wait)) } else { String::new() })));
         return;
     }
+    // MINEVATES PATCH: one window at a time on a grave, or an item could be taken twice
+    if st.janelas.iter().any(|(k, j)| j.grave == id && *k != c::game::key(p)) {
+        c::action_bar(p, &msg(th, "&cมีคนกำลังเปิดหลุมศพนี้อยู่", "&cAlguem esta mexendo neste tumulo agora, espere"));
+        return;
+    }
+    // MINEVATES PATCH: someone else's grave opens as a chest; only the owner gets it all back in place
+    if g.owner != c::game::key(p) {
+        abrir_janela(st, p, &g);
+        return;
+    }
     let free = |slot: u8| read_slot(p, slot).is_none();
     let plan = defs::placement(&g.items, &free);
     let mut moved = Vec::new();
@@ -241,6 +271,87 @@ fn open(st: &mut State, p: &Player, id: u64) {
     save(st);
 }
 
+// ---- MINEVATES PATCH: someone else's grave in a chest window ---------------------------
+
+fn abrir_janela(st: &mut State, p: &Player, g: &Grave) {
+    let k = c::game::key(p);
+    fechar(st, &k);
+    let gui = Gui::new(Screen::Generic9x5, c::color(&format!("&8Tumulo de {}", g.owner_name)));
+    gui.set_allow_grab_items(true);
+    gui.set_allow_put_items(false);
+    let inv = gui.get_inventory();
+    let mut visto = Vec::with_capacity(JANELA as usize);
+    for i in 0..JANELA {
+        let item = g.items.get(i as usize).and_then(|k| c::make_stack(&c::items::decode(&k.item), k.count));
+        visto.push(g.items.get(i as usize).filter(|_| item.is_some()).map(|k| (k.item.clone(), k.count)));
+        inv.set_item(i, item);
+    }
+    // A grave with more than fits (it never has): the rest stays out of the window and in the grave
+    let slots = g.items.iter().take(JANELA as usize).map(|k| k.slot).collect();
+    st.janelas.insert(k, Janela { grave: g.id, inv, visto, slots });
+    p.open_gui(gui);
+}
+
+/// What the window holds now, slot by slot.
+fn ler(inv: &Inventory) -> Vec<Option<(String, u8)>> {
+    (0..JANELA).map(|i| inv.get_item(i).filter(|s| !c::game::is_empty_stack(s)).and_then(|s| c::item_text(&s, MAX_ITEM).map(|t| (t, s.get_count())))).collect()
+}
+
+/// Bring the grave in line with its window. False when the grave is gone or empty now.
+fn sincronizar(st: &mut State, k: &str) -> bool {
+    let Some(j) = st.janelas.get_mut(k) else { return false };
+    let agora = ler(&j.inv);
+    let Some(at) = st.yard.graves.iter().position(|g| g.id == j.grave) else { return false };
+    if agora == j.visto {
+        return true;
+    }
+    let g = &mut st.yard.graves[at];
+    // ponytail: a grave holds at most 41 items (36 + armor + off hand), all in the 45-slot window;
+    // more would need pages
+    g.items = defs::depois_da_janela(&j.slots, &agora);
+    j.visto = agora;
+    let vazio = g.items.is_empty();
+    let id = g.id;
+    if vazio {
+        st.yard.graves.remove(at);
+        hide(st, id);
+    }
+    save(st);
+    !vazio
+}
+
+/// End a window: last changes reach the grave and nothing is left in it to take.
+fn fechar(st: &mut State, k: &str) {
+    sincronizar(st, k);
+    if let Some(j) = st.janelas.remove(k) {
+        j.inv.clear();
+    }
+}
+
+/// Every few ticks: windows follow their graves; one whose player left, walked away or whose
+/// grave is gone or empty is closed.
+fn olhar_janelas(st: &mut State, server: &Server) {
+    let ks: Vec<String> = st.janelas.keys().cloned().collect();
+    for k in ks {
+        let vivo = sincronizar(st, &k);
+        let p = c::game::online(server, &k);
+        let perto = p.as_ref().is_some_and(|p| {
+            let grave = st.janelas.get(&k).and_then(|j| st.yard.graves.iter().find(|g| g.id == j.grave));
+            grave.is_some_and(|g| p.get_world().get_dimension() == g.world && c::game::dist2(p.get_position(), (g.x, g.y, g.z)) <= JANELA_LONGE * JANELA_LONGE)
+        });
+        if vivo && perto {
+            continue;
+        }
+        fechar(st, &k);
+        if let Some(p) = p
+            && let Some(java) = p.as_java()
+        {
+            use pumpkin_plugin_api::java_packets::{CCloseContainer, ClientboundPacket};
+            java.send_packet(&ClientboundPacket::CCloseContainer(CCloseContainer { sync_id: 0 }));
+        }
+    }
+}
+
 fn on_tick(server: Server) {
     let Some(mut guard) = try_lock() else { return };
     let Some(st) = guard.as_mut() else { return };
@@ -259,10 +370,14 @@ fn on_tick(server: Server) {
             open(st, &p, id);
         }
     }
+    if st.tick % 5 == 0 && !st.janelas.is_empty() {
+        olhar_janelas(st, &server);
+    }
     if st.tick >= 40 && st.tick % 20 == 0 {
         let now = c::now_secs();
         let gone: Vec<u64> = st.yard.graves.iter().filter(|g| g.expired(&st.cfg, now)).map(|g| g.id).collect();
         if !gone.is_empty() {
+            // A window on a grave that runs out closes first (olhar_janelas sees it gone)
             for id in &gone {
                 hide(st, *id);
                 if let Some(g) = st.yard.graves.iter().find(|g| g.id == *id) {
@@ -319,6 +434,20 @@ impl EventHandler<PlayerInteractEntityEvent> for OnClick {
             e.cancelled = true;
             if !matches!(e.action, EntityInteractionAction::Attack) && !st.opens.iter().any(|(_, g, _)| *g == id) {
                 st.opens.push((c::game::key(&e.player), id, st.tick));
+            }
+        }
+        e
+    }
+}
+
+/// MINEVATES PATCH: the window closed: the grave keeps what was not taken.
+struct OnClose;
+impl EventHandler<InventoryCloseEvent> for OnClose {
+    fn handle(&self, _server: Server, e: Data<InventoryCloseEvent>) -> Data<InventoryCloseEvent> {
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+            let k = c::game::key(&e.player);
+            if st.janelas.contains_key(&k) {
+                fechar(st, &k);
             }
         }
         e
@@ -445,12 +574,13 @@ impl Plugin for Graves {
         let cfg = c::load_config::<Config>("config.toml").cleaned();
         let yard: Yard = c::load_json(FILE).unwrap_or_default();
         c::log_info(&format!("{} grave(s)", yard.graves.len()));
-        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, yard, shown: HashMap::new(), boxes: HashMap::new(), opens: Vec::new(), tick: 0 });
+        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, yard, shown: HashMap::new(), boxes: HashMap::new(), opens: Vec::new(), tick: 0, janelas: HashMap::new() });
         let cmd = Command::new(&[NS.to_owned(), "grave".to_owned()], "Graves").execute(Cmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
         context.register_command(cmd, &format!("{NS}:use"));
         context.register_event_handler(OnDeath, EventPriority::Lowest, true)?;
         context.register_event_handler(OnClick, EventPriority::Normal, true)?;
         context.register_event_handler(OnHurt, EventPriority::Normal, true)?;
+        context.register_event_handler(OnClose, EventPriority::Normal, true)?;
         context.schedule_repeating_task(1, 1, on_tick);
         c::mark_running(VERSION);
         Ok(())
@@ -461,6 +591,10 @@ impl Plugin for Graves {
         if let Ok(mut guard) = STATE.lock()
             && let Some(st) = guard.as_mut()
         {
+            let ks: Vec<String> = st.janelas.keys().cloned().collect();
+            for k in ks {
+                fechar(st, &k);
+            }
             let ids: Vec<u64> = st.shown.keys().copied().collect();
             for id in ids {
                 hide(st, id);

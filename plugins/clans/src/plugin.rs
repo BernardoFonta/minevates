@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use mcsv_common as c;
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
-use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, EventPriority, FromIntoEvent, PlayerCommandSendEvent, PlayerDeathEvent, PlayerJoinEvent};
+use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, EventPriority, FromIntoEvent, PlayerCommandSendEvent, PlayerDeathEvent, PlayerJoinEvent, ProjectileLaunchEvent};
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
 use pumpkin_plugin_api::player::Player;
@@ -17,7 +17,7 @@ use pumpkin_plugin_api::wit::pumpkin::plugin::server::CommandSender as ServerSen
 use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
 
 use crate::arena::{Fase, Luta};
-use crate::defs::{self, Book, Config, Erro, Home, NS, Problem, Rank};
+use crate::defs::{self, Book, Config, Erro, Home, NS, Problem, PvpModo, Rank};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const P: &str = "&8[&bClans&8]&r ";
@@ -46,7 +46,13 @@ struct State {
     /// MINEVATES PATCH: the war fight running now, and the last Friday it ran.
     luta: Option<Luta>,
     luta_feita: u64,
+    /// MINEVATES PATCH: who shot each arrow or trident (Pumpkin names the projectile as the
+    /// damager), with the tick, so /pvp and friendly fire hold for bows too.
+    tiros: HashMap<i32, (i32, u64)>,
 }
+
+/// MINEVATES PATCH: an arrow still flying after this long is forgotten (its hit counts as the arrow's).
+const TIRO_TICKS: u64 = 20 * 30;
 
 /// MINEVATES PATCH: 15 s, the same as `combat-tag-seconds` in Basics.
 const COMBAT_TICKS: u64 = 15 * 20;
@@ -311,6 +317,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             let mut members = clan.members.clone();
             members.sort_by(|a, b| b.rank.cmp(&a.rank).then(a.name.cmp(&b.name)));
             out.extend(members.iter().map(|m| format!("&8- &f{} &7{}{}", m.name, m.rank.label(th), if c::game::online(server, &m.key).is_some() { " &a●" } else { "" })));
+            out.push(format!("&7PvP: &f{}", clan.pvp.nome()));
             out
         }
         Some("list") => {
@@ -361,6 +368,60 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             save(st);
             vec![msg(th, if on { "&7สมาชิกตีกันได้แล้ว" } else { "&7สมาชิกตีกันไม่ได้แล้ว" }, if on { "&7Agora os membros podem se atacar" } else { "&7Agora os membros nao podem se atacar" })]
         }
+        // MINEVATES PATCH: /clan pvp [livre|ligado|desligado]: the leader locks the members' PvP.
+        // On by default; once per `pvp-espera-horas`, and leaving "on" costs `pvp-custo`.
+        Some("pvp") => {
+            let Some(clan) = st.book.of(&me) else { return vec![problem(th, &Problem::NotInAClan)] };
+            let Some(modo) = w.get(1).and_then(|m| PvpModo::de(m)) else {
+                return vec![
+                    format!("{P}&7PvP do clan: &f{}", clan.pvp.nome()),
+                    format!("&7O lider muda com &f/clan pvp ligado|livre|desligado &7(voltar para ligado e livre; sair do ligado so {}h depois da ultima mudanca e custa {} do caixa)", st.cfg.pvp_espera_horas, pilas(st.cfg.pvp_custo)),
+                ];
+            };
+            // Ninguem do clan muda de lado no meio de uma luta
+            if let Some(m) = clan.members.iter().find(|m| combat_left(st, &m.key) > 0) {
+                return vec![format!("{P}&c{} esta em combate: espere a luta acabar", m.name)];
+            }
+            let tag = clan.tag.clone();
+            match st.book.mudar_pvp(&me, modo, &st.cfg, c::now_secs()) {
+                Ok(custo) => {
+                    save(st);
+                    let pago = if custo > 0.0 { format!(" &8(-{} do caixa)", pilas(custo)) } else { String::new() };
+                    tell_clan(server, &st.book, &tag, &format!("{P}&7O lider mudou o PvP do clan: &f{}{pago}", modo.nome()));
+                    Vec::new()
+                }
+                Err(defs::PvpErro::Cargo) => vec![problem(th, &Problem::NotAllowed)],
+                Err(defs::PvpErro::Igual) => vec![format!("{P}&7O PvP do clan ja esta {}", modo.nome())],
+                Err(defs::PvpErro::Espera(s)) => vec![format!("{P}&cO clan so pode sair do PvP ligado daqui a {}h{:02}min (ligar e na hora)", s / 3600, s % 3600 / 60)],
+                Err(defs::PvpErro::SemCaixa(tem)) => vec![format!("{P}&cSair do PvP ligado custa {} e o caixa tem {}. Deposite com /clan caixa depositar <valor>", pilas(st.cfg.pvp_custo), pilas(tem))],
+            }
+        }
+        // MINEVATES PATCH: /pvp [on|off]: a player's own PvP (off until they turn it on).
+        Some("meupvp") => {
+            let agora = st.book.pvp_de(&me);
+            let Some(quer) = (match w.get(1).map(|s| s.to_ascii_lowercase()).as_deref() {
+                None => Some(!agora),
+                Some("on" | "ligar" | "ligado") => Some(true),
+                Some("off" | "desligar" | "desligado") => Some(false),
+                Some(_) => None,
+            }) else {
+                return vec![format!("{P}&7Use &f/pvp &7(troca), &f/pvp on &7ou &f/pvp off")];
+            };
+            if let Some(clan) = st.book.of(&me).filter(|cl| cl.pvp != PvpModo::Livre) {
+                return vec![format!("{P}&cO lider travou o PvP do clan [{}]: {}", clan.tag, clan.pvp.nome())];
+            }
+            let fight = combat_left(st, &me);
+            if fight > 0 && quer != agora {
+                return vec![format!("{P}&cVoce esta em combate! Espere {fight}s para mudar o PvP.")];
+            }
+            if quer {
+                st.book.pvp.insert(me);
+            } else {
+                st.book.pvp.remove(&me);
+            }
+            save(st);
+            vec![if quer { format!("{P}&cPvP ligado &4⚔ &7Quem tambem estiver com PvP ligado pode te atacar (fora dos terrenos).") } else { format!("{P}&aPvP desligado &2☮ &7Ninguem te ataca e voce nao ataca ninguem.") }]
+        }
         // MINEVATES PATCH: /clan color <cor>, leader only; without a colour it lists them.
         Some("color" | "cor") => {
             let Some(clan) = st.book.of_mut(&me) else { return vec![problem(th, &Problem::NotInAClan)] };
@@ -392,7 +453,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
         _ => {
             let mut out = vec![
                 msg(th, "&f/clan create <แท็ก> <ชื่อ> &7| &finvite <ผู้เล่น> &7| &fjoin <แท็ก> &7| &fleave &7| &finfo [แท็ก] &7| &flist", "&f/clan create <tag> <nome> &7| &finvite <jogador> &7| &fjoin <tag> &7| &fleave &7| &finfo [tag] &7| &flist"),
-                msg(th, "&f/clan kick|promote|demote|leader <ผู้เล่น> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &f/cc <ข้อความ>", "&f/clan kick|promote|demote|leader <jogador> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &fcolor <cor> &7| &f/cc <mensagem>"),
+                msg(th, "&f/clan kick|promote|demote|leader <ผู้เล่น> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &f/cc <ข้อความ>", "&f/clan kick|promote|demote|leader <jogador> &7| &fdisband confirm &7| &fsethome &7| &fhome &7| &fff on|off &7| &fpvp ligado|livre|desligado &7| &fcolor <cor> &7| &f/cc <mensagem> &7| &f/pvp"),
             ];
             if admin {
                 out.push(msg(th, "&f/clan delete <แท็ก> &7| &freload &7| &fversion", "&f/clan delete <tag> &7| &freload &7| &fversion"));
@@ -444,32 +505,23 @@ fn team_commands(st: &mut State, players: &[Player]) -> Vec<String> {
     for p in players {
         let k = c::game::key(p);
         let clan = st.book.of(&k).map(|cl| (cl.tag.as_str(), cl.color.as_deref()));
-        let want = defs::team_for(clan, p.has_permission("basics:command.eco"));
+        let (team, prefix, suffix) = defs::team_for(clan, p.has_permission("basics:command.eco"), st.book.pvp_de(&k));
         let name = p.get_name();
-        if let Some((team, prefix)) = &want
-            && st.teams.get(team) != Some(prefix)
-        {
-            if !st.teams.contains_key(team) {
+        let look = format!("{prefix}{suffix}");
+        if st.teams.get(&team) != Some(&look) {
+            if !st.teams.contains_key(&team) {
                 out.push(format!("team add {team}"));
                 if team.starts_with("adm") {
                     out.push(format!("team modify {team} color red"));
                 }
             }
             out.push(format!("team modify {team} prefix {prefix}"));
-            st.teams.insert(team.clone(), prefix.clone());
+            out.push(format!("team modify {team} suffix {suffix}"));
+            st.teams.insert(team.clone(), look);
         }
-        let want = want.map(|(team, _)| team);
-        if st.team_of.get(&k) != want.as_ref() {
-            match want {
-                Some(team) => {
-                    out.push(format!("team join {team} {name}"));
-                    st.team_of.insert(k, team);
-                }
-                None => {
-                    out.push(format!("team leave {name}"));
-                    st.team_of.remove(&k);
-                }
-            }
+        if st.team_of.get(&k) != Some(&team) {
+            out.push(format!("team join {team} {name}"));
+            st.team_of.insert(k, team);
         }
     }
     out
@@ -494,7 +546,8 @@ impl EventHandler<PlayerJoinEvent> for OnJoin {
 
 type Data<E> = <E as FromIntoEvent>::Data;
 
-/// Members of one clan do not hurt each other (unless the clan allows it).
+/// Members of one clan do not hurt each other (unless the clan allows it). MINEVATES PATCH:
+/// outside the arena a hit between players needs both with PvP on (`/pvp`, `/clan pvp`).
 struct OnHit;
 impl EventHandler<EntityDamageByEntityEvent> for OnHit {
     fn handle(&self, server: Server, mut e: Data<EntityDamageByEntityEvent>) -> Data<EntityDamageByEntityEvent> {
@@ -504,16 +557,42 @@ impl EventHandler<EntityDamageByEntityEvent> for OnHit {
         let Some(mut guard) = try_lock() else { return e };
         let Some(st) = guard.as_mut() else { return e };
         let players = server.get_all_players();
-        let find = |id: i32| players.iter().find(|p| p.as_entity().get_id() as i32 == id).map(c::game::key);
-        if let (Some(a), Some(b)) = (find(e.damager_id), find(e.entity_id)) {
-            if !st.book.clans.is_empty() && st.book.friends(&a, &b) {
-                e.cancelled = true;
-            } else if a != b {
-                // MINEVATES PATCH: a real PvP hit tags both players
-                let now = st.tick;
-                st.combat.insert(a, now);
-                st.combat.insert(b, now);
-            }
+        let find = |id: i32| players.iter().find(|p| p.as_entity().get_id() as i32 == id);
+        // An arrow or trident: whoever shot it
+        let damager = st.tiros.get(&e.damager_id).map_or(e.damager_id, |(dono, _)| *dono);
+        let (Some(pa), Some(pb)) = (find(damager), find(e.entity_id)) else { return e };
+        let (a, b) = (c::game::key(pa), c::game::key(pb));
+        if a == b {
+            return e;
+        }
+        if !st.book.clans.is_empty() && st.book.friends(&a, &b) {
+            e.cancelled = true;
+            return e;
+        }
+        let mundo = |p: &Player| p.get_world().get_dimension();
+        let na_arena = st.cfg.arena.dentro(&mundo(pa), pa.get_position()) && st.cfg.arena.dentro(&mundo(pb), pb.get_position());
+        if !na_arena && !(st.book.pvp_de(&a) && st.book.pvp_de(&b)) {
+            e.cancelled = true;
+            let aviso = if st.book.pvp_de(&a) { format!("&c{} esta com PvP desligado &7☮", pb.get_name()) } else { "&cSeu PvP esta desligado &7(/pvp para ligar)".to_owned() };
+            c::action_bar(pa, &aviso);
+            return e;
+        }
+        // MINEVATES PATCH: a real PvP hit tags both players
+        let now = st.tick;
+        st.combat.insert(a, now);
+        st.combat.insert(b, now);
+        e
+    }
+}
+
+/// MINEVATES PATCH: remember who shot each projectile (see `State::tiros`).
+struct OnLaunch;
+impl EventHandler<ProjectileLaunchEvent> for OnLaunch {
+    fn handle(&self, _server: Server, e: Data<ProjectileLaunchEvent>) -> Data<ProjectileLaunchEvent> {
+        if let (Some(dono), Some(st)) = (e.shooter_id, try_lock().as_mut().and_then(|g| g.as_mut())) {
+            let agora = st.tick;
+            st.tiros.retain(|_, (_, t)| agora.saturating_sub(*t) < TIRO_TICKS);
+            st.tiros.insert(e.entity_id, (dono, agora));
         }
         e
     }
@@ -945,6 +1024,15 @@ impl CommandHandler for ChatCmd {
     }
 }
 
+struct PvpCmd;
+impl CommandHandler for PvpCmd {
+    fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
+        let mut w = vec!["meupvp".to_owned()];
+        w.extend(c::words(&args, "args"));
+        Ok(answer(&sender, &server, &w))
+    }
+}
+
 struct Clans;
 
 impl Plugin for Clans {
@@ -970,14 +1058,17 @@ impl Plugin for Clans {
         let cfg = c::load_config::<Config>("config.toml").cleaned();
         let book: Book = c::load_json(FILE).unwrap_or_default();
         c::log_info(&format!("{} clan(s)", book.clans.len()));
-        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new(), luta: None, luta_feita: 0 });
+        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new(), luta: None, luta_feita: 0, tiros: HashMap::new() });
         let cmd = Command::new(&["clan".to_owned(), NS.to_owned()], "Clans").execute(Cmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
         context.register_command(cmd, &format!("{NS}:use"));
         let chat = Command::new(&["cc".to_owned()], "Clan chat").then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(ChatCmd));
         context.register_command(chat, &format!("{NS}:use"));
         let guerra = Command::new(&["guerra".to_owned()], "Guerra de clans").execute(GuerraCmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(GuerraCmd));
         context.register_command(guerra, &format!("{NS}:use"));
+        let pvp = Command::new(&["pvp".to_owned()], "Liga ou desliga o seu PvP").execute(PvpCmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(PvpCmd));
+        context.register_command(pvp, &format!("{NS}:use"));
         context.register_event_handler(OnHit, EventPriority::Normal, true)?;
+        context.register_event_handler(OnLaunch, EventPriority::Normal, false)?;
         context.register_event_handler(OnJoin, EventPriority::Normal, true)?;
         context.register_event_handler(OnArenaDeath, EventPriority::Normal, true)?;
         context.register_event_handler(OnArenaCommand, EventPriority::High, true)?;

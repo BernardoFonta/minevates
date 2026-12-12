@@ -232,3 +232,57 @@ fn estado_com_evento_volta_igual() {
     let velho: Estado = serde_json::from_str(r#"{"dia":3,"vitorias":{"ana":1}}"#).unwrap();
     assert!(velho.atual.is_none() && velho.colocados.is_empty());
 }
+
+#[test]
+fn pontos_e_pistas() {
+    assert_eq!(direcao(0, -10), "norte");
+    assert_eq!(direcao(10, 0), "leste");
+    assert_eq!(direcao(10, 10), "sudeste");
+    assert_eq!(direcao(-10, -10), "noroeste");
+    let mut rng = Rng::new(7);
+    for _ in 0..200 {
+        let (x, z) = ponto_sorteado(&mut rng, [100, -50], [150, 600]);
+        let d = f64::from(x - 100).hypot(f64::from(z + 50));
+        assert!((149.0..=601.0).contains(&d), "{d}");
+    }
+    assert_eq!(fase_pista(0, 900, 0), 0);
+    assert_eq!(fase_pista(0, 900, 300), 1);
+    assert_eq!(fase_pista(0, 900, 899), 2);
+    assert_eq!(fase_pista(0, 900, 5000), 2);
+    assert_eq!(pista(0, (310, 20, None), [0, 0]), "a leste do spawn, uns 300 blocos");
+    assert_eq!(pista(1, (312, -88, None), [0, 0]), "perto de X 300, Z -100");
+    assert_eq!(pista(2, (312, -88, Some(70)), [0, 0]), "X 312, Y 70, Z -88");
+    assert!(chegou((10, -5), 12.4, -4.0));
+    assert!(!chegou((10, -5), 14.6, -5.0));
+}
+
+#[test]
+fn eventos_novos_fora_do_sorteio_ate_testar() {
+    let cfg: Config = toml::from_str("[eventos.febre-minerio]\nsorteio = true\n").unwrap();
+    assert!(!cfg.evento(Tipo::BauPerdido).sorteio);
+    assert!(cfg.evento(Tipo::CorridaChat).sorteio);
+    assert!(Tipo::TODOS.iter().all(|t| Tipo::de(t.id()) == Some(*t)));
+}
+
+#[test]
+fn estrela_cadente() {
+    assert!(noite(18_000) && noite(24_000 * 5 + 13_000));
+    assert!(!noite(6_000) && !noite(23_000) && !noite(24_000 + 1_000));
+    let mut rng = Rng::new(7);
+    let m = meteorito(&mut rng);
+    assert_eq!(m[0], ((0, 1, 0), "diamond_ore"));
+    assert_eq!(m.len(), 9);
+    let pos: BTreeSet<_> = m.iter().map(|(p, _)| *p).collect();
+    assert_eq!(pos.len(), 9, "sem minerio repetido no mesmo bloco");
+    assert!(m.iter().all(|((dx, dy, dz), _)| no_meteorito((10, 64, -5), 10 + dx, 64 + dy, -5 + dz)));
+    assert!(!no_meteorito((10, 64, -5), 12, 64, -5) && !no_meteorito((10, 64, -5), 10, 63, -5) && !no_meteorito((10, 64, -5), 10, 67, -5));
+    assert!(!Config::default().evento(Tipo::EstrelaCadente).sorteio);
+}
+
+#[test]
+fn rastro_aponta_para_a_estrela() {
+    assert!(rastro(0.0, 64.0, 0.0, (10, 10)).is_none());
+    let ((cx, cy, cz), (sx, _, sz)) = rastro(0.0, 64.0, 0.0, (1000, 0)).unwrap();
+    assert!(cx > 30.0 && cy > 64.0 && cz.abs() < 1.0, "a frente, no ceu, na direcao +X");
+    assert!(sx > sz, "esticado na direcao da estrela");
+}

@@ -148,7 +148,7 @@ hora = "19:00"
 ## Fases
 
 1. Base: agenda, sorteador, avisos (jogo + Discord), HUD, prêmios, comandos, e três eventos simples para validar: corrida do chat, febre do minério, drop em dobro.
-2. Mais relâmpagos: pescaria, baú perdido, encomenda, primeiro a chegar, estrela cadente.
+2. Mais relâmpagos: pescaria, baú perdido, encomenda, primeiro a chegar, estrela cadente. Feita em 12/12/2026: os cinco instalados fora do sorteio (`sorteio = false`) até serem testados no servidor com `/evento testar`. Primeiro a chegar, encomenda, baú perdido e estrela cadente testados com bot; a pescaria não (bot não pesca). A estrela cadente desenha, a cada 4 s, um rastro no céu de cada jogador apontando para ela (partícula só chega a 512 blocos); a variante da pescaria "primeiro a pescar o peixe sorteado" ficou para depois.
 3. Caça ao tesouro com charada (curadoria dos pontos e das charadas).
 4. Arena e spleef: construção, depois automação.
 5. Extras: concurso de construção, guerra de clãs, chefe, capivara fugitiva.

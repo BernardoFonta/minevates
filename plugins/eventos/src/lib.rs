@@ -16,16 +16,26 @@ pub enum Tipo {
     CorridaChat,
     FebreMinerio,
     DropDuplo,
+    Pescaria,
+    PrimeiroAChegar,
+    Encomenda,
+    BauPerdido,
+    EstrelaCadente,
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 3] = [Tipo::CorridaChat, Tipo::FebreMinerio, Tipo::DropDuplo];
+    pub const TODOS: [Tipo; 8] = [Tipo::CorridaChat, Tipo::FebreMinerio, Tipo::DropDuplo, Tipo::Pescaria, Tipo::PrimeiroAChegar, Tipo::Encomenda, Tipo::BauPerdido, Tipo::EstrelaCadente];
 
     pub fn id(self) -> &'static str {
         match self {
             Tipo::CorridaChat => "corrida-chat",
             Tipo::FebreMinerio => "febre-minerio",
             Tipo::DropDuplo => "drop-duplo",
+            Tipo::Pescaria => "pescaria",
+            Tipo::PrimeiroAChegar => "primeiro-a-chegar",
+            Tipo::Encomenda => "encomenda",
+            Tipo::BauPerdido => "bau-perdido",
+            Tipo::EstrelaCadente => "estrela-cadente",
         }
     }
 
@@ -34,6 +44,33 @@ impl Tipo {
             Tipo::CorridaChat => "Corrida do chat",
             Tipo::FebreMinerio => "Febre do minerio",
             Tipo::DropDuplo => "Drop em dobro",
+            Tipo::Pescaria => "Pescaria relampago",
+            Tipo::PrimeiroAChegar => "Primeiro a chegar",
+            Tipo::Encomenda => "Encomenda",
+            Tipo::BauPerdido => "Bau perdido",
+            Tipo::EstrelaCadente => "Estrela cadente",
+        }
+    }
+
+    /// Um vencedor so (o primeiro), em vez de placar.
+    pub fn de_um(self) -> bool {
+        matches!(self, Tipo::CorridaChat | Tipo::PrimeiroAChegar | Tipo::Encomenda | Tipo::BauPerdido)
+    }
+
+    /// Configuracao de fabrica. Os eventos novos saem do sorteio ate serem testados no servidor
+    /// (`/evento testar`); depois, `sorteio = true` no config.toml.
+    pub fn padrao(self) -> EventoCfg {
+        let d = EventoCfg::default();
+        match self {
+            Tipo::CorridaChat => EventoCfg { peso: 2, duracao_min: 3, premios: vec![30.0], ..d },
+            Tipo::FebreMinerio => d,
+            Tipo::DropDuplo => EventoCfg { premios: vec![], ..d },
+            Tipo::Pescaria => EventoCfg { sorteio: false, duracao_min: 5, ..d },
+            Tipo::PrimeiroAChegar => EventoCfg { sorteio: false, duracao_min: 10, premios: vec![50.0], ..d },
+            Tipo::Encomenda => EventoCfg { sorteio: false, duracao_min: 10, premios: vec![40.0], ..d },
+            Tipo::BauPerdido => EventoCfg { sorteio: false, duracao_min: 15, premios: vec![60.0], ..d },
+            // Os minerios do meteorito ja sao o premio; as pilas vao para quem minerou mais
+            Tipo::EstrelaCadente => EventoCfg { sorteio: false, duracao_min: 10, premios: vec![30.0, 20.0, 10.0], ..d },
         }
     }
 
@@ -71,6 +108,21 @@ pub struct Pergunta {
     pub respostas: Vec<String>,
 }
 
+/// Um item e quantos: o pedido da encomenda e o que vem no bau perdido.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub struct Pedido {
+    /// Sem `minecraft:` (`cake`, `oak_log`).
+    pub item: String,
+    pub quantidade: u32,
+    /// Como aparece no chat.
+    pub nome: String,
+}
+
+fn pedidos(v: &[(&str, u32, &str)]) -> Vec<Pedido> {
+    v.iter().map(|(i, q, n)| Pedido { item: (*i).into(), quantidade: *q, nome: (*n).into() }).collect()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Config {
@@ -98,14 +150,17 @@ pub struct Config {
     pub perguntas: Vec<Pergunta>,
     /// Febre do minerio: um destes e sorteado (sem `deepslate_`, que conta junto).
     pub minerios: Vec<String>,
+    /// Primeiro a chegar e bau perdido: o ponto sai a esta distancia [min, max] do centro (X, Z).
+    pub centro: [i32; 2],
+    pub raio: [u32; 2],
+    pub encomendas: Vec<Pedido>,
+    /// Quem acha o bau perdido leva um destes (sorteado), alem das pilas.
+    pub bau_itens: Vec<Pedido>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        let mut eventos = BTreeMap::new();
-        eventos.insert(Tipo::CorridaChat.id().into(), EventoCfg { peso: 2, duracao_min: 3, premios: vec![30.0], ..EventoCfg::default() });
-        eventos.insert(Tipo::FebreMinerio.id().into(), EventoCfg { duracao_min: 10, ..EventoCfg::default() });
-        eventos.insert(Tipo::DropDuplo.id().into(), EventoCfg { duracao_min: 10, premios: vec![], ..EventoCfg::default() });
+        let eventos = Tipo::TODOS.iter().map(|t| (t.id().to_owned(), t.padrao())).collect();
         let palavras = ["capivara", "diamante", "picareta", "creeper", "fornalha", "esmeralda", "bigorna", "redstone", "obsidiana", "lanterna", "compilador", "servidor", "algoritmo", "teclado", "variavel"];
         let perguntas = [
             ("Qual o nome da moeda do Minevates?", &["pila", "pilas"][..]),
@@ -130,6 +185,27 @@ impl Default for Config {
             palavras: palavras.into_iter().map(String::from).collect(),
             perguntas: perguntas.into_iter().map(|(p, r)| Pergunta { pergunta: p.into(), respostas: r.iter().map(|s| s.to_string()).collect() }).collect(),
             minerios: ["coal_ore", "iron_ore", "copper_ore", "gold_ore", "redstone_ore", "lapis_ore"].into_iter().map(String::from).collect(),
+            centro: [0, 0],
+            raio: [150, 600],
+            encomendas: pedidos(&[
+                ("pumpkin", 16, "aboboras"),
+                ("cake", 1, "bolo"),
+                ("bread", 32, "paes"),
+                ("oak_log", 64, "troncos de carvalho"),
+                ("torch", 64, "tochas"),
+                ("cooked_beef", 16, "bifes"),
+                ("bookshelf", 4, "estantes"),
+                ("glass", 32, "vidros"),
+                ("hay_block", 8, "fardos de feno"),
+                ("white_wool", 16, "las brancas"),
+            ]),
+            bau_itens: pedidos(&[
+                ("diamond", 3, "diamantes"),
+                ("golden_apple", 2, "macas douradas"),
+                ("emerald", 8, "esmeraldas"),
+                ("iron_ingot", 16, "barras de ferro"),
+                ("experience_bottle", 16, "frascos de experiencia"),
+            ]),
         }
     }
 }
@@ -137,7 +213,7 @@ impl Default for Config {
 impl Config {
     /// Configuracao do evento, com os padroes para um tipo que falta no arquivo.
     pub fn evento(&self, t: Tipo) -> EventoCfg {
-        self.eventos.get(t.id()).cloned().unwrap_or_default()
+        self.eventos.get(t.id()).cloned().unwrap_or_else(|| t.padrao())
     }
 
     /// Webhook so do proprio Discord: um endereco qualquer receberia o que o servidor manda.
@@ -438,6 +514,86 @@ pub fn nome_minerio(m: &str) -> &str {
     }
 }
 
+// ---- pontos no mapa ------------------------------------------------------------------------
+
+/// Um ponto (X, Z) entre `raio[0]` e `raio[1]` blocos do centro.
+pub fn ponto_sorteado(rng: &mut Rng, centro: [i32; 2], raio: [u32; 2]) -> (i32, i32) {
+    let r = rng.entre(u64::from(raio[0]), u64::from(raio[1].max(raio[0]))) as f64;
+    let a = (rng.sortear() % 3600) as f64 / 3600.0 * std::f64::consts::TAU;
+    (centro[0] + (r * a.cos()).round() as i32, centro[1] + (r * a.sin()).round() as i32)
+}
+
+/// Direcao de um deslocamento no jogo (norte = Z negativo).
+pub fn direcao(dx: i32, dz: i32) -> &'static str {
+    let a = f64::from(dx).atan2(-f64::from(dz)).to_degrees().rem_euclid(360.0);
+    ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"][((a + 22.5) / 45.0) as usize % 8]
+}
+
+/// Pista do bau perdido, mais exata a cada terco do evento (0, 1, 2).
+pub fn pista(fase: u8, ponto: (i32, i32, Option<i32>), centro: [i32; 2]) -> String {
+    let (x, z, y) = ponto;
+    let (dx, dz) = (x - centro[0], z - centro[1]);
+    match fase {
+        0 => {
+            let dist = (f64::from(dx).hypot(f64::from(dz)) / 100.0).round() as i32 * 100;
+            format!("a {} do spawn, uns {dist} blocos", direcao(dx, dz))
+        }
+        1 => format!("perto de X {}, Z {}", (x as f64 / 50.0).round() as i32 * 50, (z as f64 / 50.0).round() as i32 * 50),
+        _ => match y {
+            Some(y) => format!("X {x}, Y {y}, Z {z}"),
+            None => format!("X {x}, Z {z}"),
+        },
+    }
+}
+
+/// Fase da pista pelo tempo que ja passou.
+pub fn fase_pista(inicio: u64, fim: u64, agora: u64) -> u8 {
+    let total = fim.saturating_sub(inicio).max(1);
+    (agora.saturating_sub(inicio) * 3 / total).min(2) as u8
+}
+
+/// Noite no Overworld (do por do sol ao amanhecer, em ticks do dia).
+pub fn noite(tempo: u64) -> bool {
+    (13_000..23_000).contains(&(tempo % 24_000))
+}
+
+/// Meteorito da estrela cadente: cubo 3x3x3 de pedra negra com o chao em `y`. Diamante no meio
+/// e outros minerios sorteados na casca. Devolve (deslocamento, bloco) de cada minerio.
+pub fn meteorito(rng: &mut Rng) -> Vec<((i32, i32, i32), &'static str)> {
+    const CASCA: [&str; 6] = ["iron_ore", "gold_ore", "redstone_ore", "lapis_ore", "emerald_ore", "coal_ore"];
+    let mut casca: Vec<(i32, i32, i32)> = (-1..=1).flat_map(|dx| (0..=2).flat_map(move |dy| (-1..=1).map(move |dz| (dx, dy, dz)))).filter(|&p| p != (0, 1, 0)).collect();
+    let mut v = vec![((0, 1, 0), "diamond_ore")];
+    for _ in 0..8 {
+        let i = rng.entre(0, casca.len() as u64 - 1) as usize;
+        let m = rng.um_de(&CASCA).copied().unwrap_or("coal_ore");
+        v.push((casca.swap_remove(i), m));
+    }
+    v
+}
+
+/// Rastro da estrela cadente no ceu de um jogador: centro e espalhamento de uma nuvem de brilho
+/// esticada na direcao do ponto, uns 40 blocos a frente e 18 acima. `None` quando ja esta perto
+/// (ai o brilho do proprio meteorito se ve).
+pub fn rastro(px: f64, py: f64, pz: f64, alvo: (i32, i32)) -> Option<((f64, f64, f64), (f64, f64, f64))> {
+    let (dx, dz) = (f64::from(alvo.0) + 0.5 - px, f64::from(alvo.1) + 0.5 - pz);
+    let d = dx.hypot(dz);
+    if d < 48.0 {
+        return None;
+    }
+    let (ux, uz) = (dx / d, dz / d);
+    Some(((px + ux * 40.0, py + 18.0, pz + uz * 40.0), ((ux * 10.0).abs() + 0.3, 2.0, (uz * 10.0).abs() + 0.3)))
+}
+
+/// O bloco faz parte do meteorito com o chao em (x, y, z)?
+pub fn no_meteorito(centro: (i32, i32, i32), x: i32, y: i32, z: i32) -> bool {
+    (x - centro.0).abs() <= 1 && (z - centro.2).abs() <= 1 && (centro.1..=centro.1 + 2).contains(&y)
+}
+
+/// Chegou ao ponto (ate 3 blocos, so na horizontal)?
+pub fn chegou(ponto: (i32, i32), x: f64, z: f64) -> bool {
+    (x - (f64::from(ponto.0) + 0.5)).hypot(z - (f64::from(ponto.1) + 0.5)) <= 3.0
+}
+
 // ---- placar --------------------------------------------------------------------------------
 
 /// Pontos de cada um; no empate fica na frente quem chegou primeiro naquela pontuacao.
@@ -486,11 +642,22 @@ pub struct Atual {
     /// Quem participou com permissao de admin (vale mesmo se sair antes do fim).
     #[serde(default)]
     pub admins: BTreeSet<String>,
+    /// Primeiro a chegar, bau perdido e estrela cadente: X, Z e, do bau ou meteorito ja colocado, Y.
+    #[serde(default)]
+    pub ponto: Option<(i32, i32, Option<i32>)>,
+    #[serde(default)]
+    pub pedido: Option<Pedido>,
+    /// Pescaria: o ultimo valor visto da estatistica de peixes de cada um.
+    #[serde(default)]
+    pub pesca: BTreeMap<String, i32>,
+    /// Bau perdido e estrela cadente: a ultima fase de pista anunciada.
+    #[serde(default)]
+    pub fase: u8,
 }
 
 impl Atual {
     pub fn novo(tipo: Tipo, inicio: u64, segundos: u64, agendado: bool, teste: Option<String>) -> Self {
-        Atual { tipo, inicio, fim: inicio + segundos, agendado, teste, placar: Placar::default(), desafio: None, vencedor: None, minerio: None, admins: BTreeSet::new() }
+        Atual { tipo, inicio, fim: inicio + segundos, agendado, teste, placar: Placar::default(), desafio: None, vencedor: None, minerio: None, admins: BTreeSet::new(), ponto: None, pedido: None, pesca: BTreeMap::new(), fase: 0 }
     }
 }
 

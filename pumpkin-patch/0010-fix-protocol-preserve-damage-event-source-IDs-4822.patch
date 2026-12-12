@@ -1,0 +1,27 @@
+From 0192ba5527a8b7075424d2759dfc24c0553553c9 Mon Sep 17 00:00:00 2001
+From: Jono Kemball <Noojuno@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 04:33:36 +1300
+Subject: [PATCH 10/10] fix(protocol): preserve damage event source IDs (#4822)
+
+Co-authored-by: Jono Kemball <2178008+Noojuno@users.noreply.github.com>
+---
+ crates/pumpkin-core/src/world/mod.rs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/crates/pumpkin-core/src/world/mod.rs b/crates/pumpkin-core/src/world/mod.rs
+index 61f69075..38bd8886 100644
+--- a/crates/pumpkin-core/src/world/mod.rs
++++ b/crates/pumpkin-core/src/world/mod.rs
+@@ -1130,8 +1130,8 @@ impl World {
+         let je_packet = CDamageEvent::new(
+             entity.entity_id.into(),
+             damage_type_id.into(),
+-            source_entity_id.map(Into::into),
+             cause_entity_id.map(Into::into),
++            source_entity_id.map(Into::into),
+             position,
+         );
+         self.send_to_tracking_players_and_self(entity, &je_packet);
+-- 
+2.55.0
+
