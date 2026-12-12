@@ -264,3 +264,35 @@ for x in range(-3, 4):
 for (x, z) in [(-21, -21), (21, -21), (-21, 21), (21, 21), (-21, 0), (21, 0)]:
     setb(x, 219, z, "minecraft:cobweb")
 json.dump(cmds[perigo_start:], open("arena-perigo.json", "w"))
+
+# ---- parkour na muralha e mais obstaculos no fosso
+pk_start = len(cmds)
+PK = "minecraft:chiseled_quartz_block"
+# 4 diagonais dos cantos ate a plataforma (as lanternas penduradas em (+-9,+-9) ficam a 222)
+for sx in (-1, 1):
+    for sz in (-1, 1):
+        fill(sx * 17, 219, sz * 17, sx * 16, 219, sz * 16, "minecraft:air")  # abre a cerca no canto
+        for (d, y) in [(15, 219), (13, 220), (11, 220), (9, 219), (7, 220), (5, 219)]:
+            setb(sx * d, y, sz * d, PK)
+# espiral da plataforma ate o mirante perto do teto
+for (x, y, z) in [(2, 219, 0), (0, 220, 2), (-2, 221, 0), (0, 222, -2)]:
+    setb(x, y, z, "minecraft:polished_blackstone_bricks")
+fill(-1, 223, -1, 1, 223, 1, "minecraft:quartz_bricks")
+setb(0, 224, 0, "minecraft:lantern")
+# fosso: colunas de basalto (cobertura)
+for (x, z) in [(-17, -8), (-5, -14), (5, -10), (16, -8), (-15, 9), (-4, 12), (6, 14), (17, 8), (-19, -17), (-6, -19)]:
+    fill(x, 201, z, x, 203, z, "minecraft:basalt")
+# fosso: muretas
+fill(-15, 201, -15, -13, 202, -15, "minecraft:nether_bricks"); fill(12, 201, 15, 14, 202, 15, "minecraft:nether_bricks")
+fill(-10, 201, 13, -10, 202, 15, "minecraft:nether_bricks"); fill(10, 201, -16, 10, 202, -14, "minecraft:nether_bricks")
+# fosso: cercas fazendo corredores
+fill(-20, 201, -10, -16, 202, -10, "minecraft:nether_brick_fence"); fill(16, 201, 10, 20, 202, 10, "minecraft:nether_brick_fence")
+# fosso: focos de fogo eterno
+for (x, z) in [(-18, -3), (18, 3), (-3, 18), (3, -18)]:
+    setb(x, 200, z, "minecraft:netherrack"); setb(x, 201, z, "minecraft:fire")
+# fosso: estalactites e teias
+for (x, z) in [(-14, -4), (-8, -17), (4, -14), (14, -3), (-12, 3), (-6, 17), (8, 9), (16, 15)]:
+    setb(x, 206, z, "minecraft:pointed_dripstone[vertical_direction=down,thickness=tip]")
+for (x, z) in [(-9, -13), (9, 13), (13, -8), (-13, 8)]:
+    setb(x, 201, z, "minecraft:cobweb")
+json.dump(cmds[pk_start:], open("arena-pk.json", "w"))
