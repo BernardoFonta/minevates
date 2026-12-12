@@ -127,7 +127,7 @@ fn died(st: &mut State, p: &Player) {
     for k in &grave.items {
         write_slot(p, k.slot, None);
     }
-    c::tell(p, &msg(th, &format!("&fของของคุณอยู่ในหลุมศพที่ &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z), &format!("&fSeus itens estao em um tumulo em &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z)));
+    c::tell(p, &msg(th, &format!("&fของของคุณอยู่ในหลุมศพที่ &e{:.0} {:.0} {:.0}", grave.x, grave.y, grave.z), &format!("&fSeus itens estao em um tumulo em &e{:.0} {:.0} {:.0}&f. Clique com o botao direito no cranio ou, perto dele, use &e/grave abrir", grave.x, grave.y, grave.z)));
     if let Some(left) = grave.left(&st.cfg, grave.made) {
         c::tell(p, &msg(th, &format!("&7หลุมศพอยู่ได้อีก {}", defs::span(th, left)), &format!("&7O tumulo dura mais {}", defs::span(th, left))));
     }
@@ -336,6 +336,19 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             out.extend(st.yard.graves.iter().take(40).map(line));
             out
         }
+        // MINEVATES PATCH: open the closest grave without clicking it (on a chest, Bedrock)
+        Some("abrir" | "open") => {
+            let Some(p) = me else { return vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cSo dentro do jogo")] };
+            let k = c::game::key(&p);
+            let found = defs::nearest_openable(&st.yard.graves, &st.cfg, &k, admin, &p.get_world().get_dimension(), p.get_position(), now, 4.0);
+            match found {
+                Some(id) => {
+                    open(st, &p, id);
+                    Vec::new()
+                }
+                None => vec![msg(th, "&cไม่มีหลุมศพที่เปิดได้ในระยะ 4 บล็อก", "&cNenhum tumulo que voce possa abrir a ate 4 blocos")],
+            }
+        }
         Some("tp") if admin => {
             let Some(p) = me else { return vec![msg(th, "&cใช้ได้ในเกมเท่านั้น", "&cSo dentro do jogo")] };
             let Some(g) = w.get(1).and_then(|n| n.trim_start_matches('#').parse::<u64>().ok()).and_then(|id| st.yard.graves.iter().find(|g| g.id == id)) else { return vec![msg(th, "&cไม่มีหลุมศพนี้", "&cEsse tumulo nao existe")] };
@@ -358,7 +371,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
         }
         Some("version") => vec![format!("Graves {VERSION}")],
         _ => {
-            let mut out = vec![msg(th, "&f/graves &7หลุมศพของคุณ", "&f/graves &7seus tumulos")];
+            let mut out = vec![msg(th, "&f/graves &7หลุมศพของคุณ", "&f/graves &7seus tumulos &8| &f/graves abrir &7abre o tumulo mais perto")];
             if admin {
                 out.push(msg(th, "&f/graves list all &7| &ftp <เลข> &7| &fremove <เลข> &7| &freload &7| &fversion", "&f/graves list all &7| &ftp <n> &7| &fremove <n> &7| &freload &7| &fversion"));
             }

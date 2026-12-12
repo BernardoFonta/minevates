@@ -127,6 +127,18 @@ pub fn span(th: bool, secs: u64) -> String {
     }
 }
 
+/// MINEVATES PATCH: `/grave abrir`. The closest grave this player may open within `max` blocks,
+/// for when the click does not reach it (on top of a chest, Bedrock clients).
+#[allow(clippy::too_many_arguments)]
+pub fn nearest_openable(graves: &[Grave], cfg: &Config, player: &str, admin: bool, world: &str, pos: (f64, f64, f64), now: u64, max: f64) -> Option<u64> {
+    let d2 = |g: &Grave| (g.x - pos.0).powi(2) + (g.y - pos.1).powi(2) + (g.z - pos.2).powi(2);
+    graves
+        .iter()
+        .filter(|g| g.world == world && d2(g) <= max * max && g.may_open(cfg, player, admin, now))
+        .min_by(|a, b| d2(a).total_cmp(&d2(b)))
+        .map(|g| g.id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +156,21 @@ mod tests {
         assert_eq!(out, vec![(0, 0), (1, HEAD), (3, 6), (2, 2)]);
         // No room at all: nothing moves
         assert!(placement(&items, &|_| false).is_empty());
+    }
+
+    #[test]
+    fn abrir_pega_o_tumulo_mais_perto_que_pode_abrir() {
+        let cfg = Config { public_minutes: 30, ..Config::default() };
+        let g = |id: u64, owner: &str, x: f64, made: u64| Grave { id, owner: owner.into(), owner_name: owner.into(), world: "w".into(), x, y: 0.0, z: 0.0, made, items: vec![] };
+        let graves = vec![g(1, "ana", 3.0, 1000), g(2, "bob", 1.0, 1000), g(3, "ana", 1.5, 1000)];
+        // Bob's is closer, but not hers yet
+        assert_eq!(nearest_openable(&graves, &cfg, "ana", false, "w", (0.0, 0.0, 0.0), 1100, 4.0), Some(3));
+        // Too far, other world
+        assert_eq!(nearest_openable(&graves, &cfg, "ana", false, "w", (10.0, 0.0, 0.0), 1100, 4.0), None);
+        assert_eq!(nearest_openable(&graves, &cfg, "ana", false, "x", (0.0, 0.0, 0.0), 1100, 4.0), None);
+        // After the public time, or as admin, the closest one
+        assert_eq!(nearest_openable(&graves, &cfg, "ana", false, "w", (0.0, 0.0, 0.0), 1000 + 31 * 60, 4.0), Some(2));
+        assert_eq!(nearest_openable(&graves, &cfg, "zed", true, "w", (0.0, 0.0, 0.0), 1100, 4.0), Some(2));
     }
 
     #[test]
