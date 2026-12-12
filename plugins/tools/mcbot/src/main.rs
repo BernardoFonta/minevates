@@ -469,7 +469,19 @@ fn main() {
                     let kind = r.varint().unwrap_or(-1);
                     seen.lock().unwrap().insert(kind, eid);
                     kinds.insert(eid, kind);
-                    println!("ENTITY {eid} type={kind}");
+                    // then x y z, velocity (LpVec3: 0, or 6 bytes plus a varint when bit 4 is set),
+                    // three rotation bytes, data (owner id of a projectile, facing of a frame...)
+                    let _pos = r.take(24);
+                    let lp = r.take(1).map_or(0, |b| b[0]);
+                    if lp != 0 {
+                        let _ = r.take(5);
+                        if lp & 4 != 0 {
+                            let _ = r.varint();
+                        }
+                    }
+                    let _rot = r.take(3);
+                    let data = r.varint().unwrap_or(-1);
+                    println!("ENTITY {eid} type={kind} data={data}");
                 } else if meta
                     && [cb::play::MOVE_ENTITY_POS.0, cb::play::MOVE_ENTITY_POS_ROT.0, cb::play::MOVE_ENTITY_ROT.0, cb::play::ROTATE_HEAD.0, cb::play::ENTITY_POSITION_SYNC.0, cb::play::TELEPORT_ENTITY.0].contains(&id)
                 {

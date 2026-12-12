@@ -1,0 +1,63 @@
+From 3066c6b9ee04861de325147966e4b5df14fef4e2 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 11:53:43 -0300
+Subject: [PATCH 12/12] minevates: keep portal POIs across a killed server
+
+The autosave wrote chunks but not the POIs, so a portal lit since the last
+save-all was forgotten after a kill, and the next trip built a second portal
+beside it. Save the POIs on every autosave, and index the chunks within 16
+blocks of the target from their blocks before searching.
+---
+ crates/pumpkin-core/src/world/mod.rs           |  9 +++++++++
+ crates/pumpkin-core/src/world/portal/nether.rs | 15 +++++++++++++++
+ 2 files changed, 24 insertions(+)
+
+diff --git a/crates/pumpkin-core/src/world/mod.rs b/crates/pumpkin-core/src/world/mod.rs
+index 38bd8886..9a7b95ce 100644
+--- a/crates/pumpkin-core/src/world/mod.rs
++++ b/crates/pumpkin-core/src/world/mod.rs
+@@ -2605,6 +2605,15 @@ impl World {
+                 if autosave > 0 && level_time.world_age % autosave == 0 {
+                     self.level.should_save.store(true, Relaxed);
+                     self.level.level_channel.notify();
++                    // MINEVATES PATCH: the autosave wrote chunks but not the portal POIs, so a
++                    // portal lit since the last save-all was forgotten if the server was killed;
++                    // the next trip searched the POIs only, missed it and built a second one.
++                    // ponytail: writes dirty POI regions on the tick thread, small files
++                    if let Ok(mut poi) = self.portal_poi.try_lock()
++                        && let Err(e) = poi.save_all()
++                    {
++                        error!("Failed to save POI: {e}");
++                    }
+                 }
+             }
+             level_time.time_of_day
+diff --git a/crates/pumpkin-core/src/world/portal/nether.rs b/crates/pumpkin-core/src/world/portal/nether.rs
+index a5aa75a5..d54642c0 100644
+--- a/crates/pumpkin-core/src/world/portal/nether.rs
++++ b/crates/pumpkin-core/src/world/portal/nether.rs
+@@ -510,6 +510,21 @@ impl NetherPortal {
+             SEARCH_RADIUS_OVERWORLD
+         };
+ 
++        // MINEVATES PATCH: the POIs are the only index the search reads, and a portal lit after the
++        // last save-all was lost from it when the server was killed: its chunk was not loaded yet,
++        // so the search missed it and built a second portal beside it. Index the chunks within
++        // 16 blocks of the target from their blocks first (vanilla's `ensureLoadedAndValid` does
++        // this for the whole radius). ponytail: 16, not the overworld's 128 (289 chunks per trip).
++        for cx in (target_pos.0.x - SEARCH_RADIUS_NETHER) >> 4..=(target_pos.0.x + SEARCH_RADIUS_NETHER) >> 4 {
++            for cz in (target_pos.0.z - SEARCH_RADIUS_NETHER) >> 4..=(target_pos.0.z + SEARCH_RADIUS_NETHER) >> 4 {
++                let chunk = world.level.get_or_fetch_chunk(Vector2::new(cx, cz), Arc::clone).await;
++                crate::world::poi_scan::scan_chunk(
++                    &mut world.portal_poi.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
++                    &chunk,
++                );
++            }
++        }
++
+         let portal_positions = {
+             let mut poi_storage = world
+                 .portal_poi
+-- 
+2.55.0
+

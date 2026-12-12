@@ -1,0 +1,31 @@
+From 9b0a0a13f81846a3ff4ff5cbec75b0e9491f5d0f Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 11:42:48 -0300
+Subject: [PATCH 11/12] fix(entity): send the fishing bobber owner id in its
+ spawn packet
+
+The Java client discards a fishing hook whose spawn data does not name a player,
+so the bobber was invisible to everyone.
+---
+ crates/pumpkin-core/src/entity/projectile/fishing_bobber.rs | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/crates/pumpkin-core/src/entity/projectile/fishing_bobber.rs b/crates/pumpkin-core/src/entity/projectile/fishing_bobber.rs
+index f46bf466..0a6ea1bc 100644
+--- a/crates/pumpkin-core/src/entity/projectile/fishing_bobber.rs
++++ b/crates/pumpkin-core/src/entity/projectile/fishing_bobber.rs
+@@ -45,6 +45,11 @@ impl FishingBobberEntity {
+         let mut owner_pos = owner.living_entity.entity.pos.load();
+         owner_pos.y += owner.living_entity.entity.get_eye_height() - 0.1;
+         entity.set_pos(owner_pos);
++        // The client drops a bobber whose spawn data is not its owner's id (vanilla
++        // FishingHook.getAddEntityPacket sends it, like the trident here)
++        entity
++            .data
++            .store(owner.living_entity.entity.entity_id, Ordering::Relaxed);
+ 
+         let wait_ticks = (rand::rng().random_range(100..=600) - time_reduction).max(0);
+ 
+-- 
+2.55.0
+
