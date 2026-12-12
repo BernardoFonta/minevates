@@ -1,2 +1,4 @@
 # Eventos do Minevates. As outras opcoes aparecem aqui quando o plugin carrega.
 relampago-ligado = false
+# Todo relampago (automatico ou /evento iniciar) avisa o Discord.
+discord-relampago = true
