@@ -44,6 +44,9 @@ pub struct PlayerData {
     pub sold_day: i64,
     /// MINEVATES PATCH: items sold with /sell today, by short id (`gold_ingot`).
     pub sold: BTreeMap<String, u32>,
+    /// MINEVATES PATCH: day (Brasília) of `rtp_used`, and the /rtp done that day.
+    pub rtp_day: i64,
+    pub rtp_used: u32,
     pub name: String,
     pub homes: BTreeMap<String, Loc>,
     pub back: Option<Loc>,
@@ -133,6 +136,14 @@ pub struct Config {
     pub respawn_at_spawn: bool,
     /// Remember the death location for /back.
     pub back_on_death: bool,
+    /// MINEVATES PATCH: /back only goes to the last death (teleports do not count).
+    pub back_only_death: bool,
+    /// MINEVATES PATCH: price of a /back (0 = free).
+    pub back_cost: f64,
+    /// MINEVATES PATCH: free /rtp a player gets per day (Brasília); 0 = no daily count.
+    pub rtp_free_per_day: u32,
+    /// MINEVATES PATCH: price of each /rtp past the free ones.
+    pub rtp_cost: f64,
     /// Private message format: {from} {to} {message}
     pub msg_format: String,
     /// Public chat format: {prefix} {name} {suffix} {message}. Empty = leave chat to the server
@@ -208,6 +219,10 @@ impl Default for Config {
             spawn_on_join: false,
             respawn_at_spawn: false,
             back_on_death: true,
+            back_only_death: false,
+            back_cost: 0.0,
+            rtp_free_per_day: 0,
+            rtp_cost: 0.0,
             msg_format: "&7[&f{from} &7-> &f{to}&7] &f{message}".into(),
             chat_format: "{prefix}{name}{suffix}&7: &f{message}".into(),
             motd: Vec::new(),
@@ -534,6 +549,11 @@ pub fn set_price(shop: &mut Shop, worth: &mut Worth, id: &str, field: &str, valu
         _ => return Err("use comprar, vender ou limite"),
     }
     Ok(())
+}
+
+/// MINEVATES PATCH: price of the next /rtp, given how many were done today.
+pub fn rtp_price(used_today: u32, free: u32, cost: f64) -> f64 {
+    if free > 0 && used_today >= free && cost.is_finite() && cost > 0.0 { cost } else { 0.0 }
 }
 
 /// The most one balance may hold; keeps sums exact in an f64.
@@ -1566,6 +1586,18 @@ mod minevates_price_tests {
         set_price(&mut shop, &mut worth, d, "limite", 0.0, None).unwrap();
         assert_eq!(price_info(&shop, &worth, d), (0.0, 0.0, 0.0, 0));
         assert!(shop.clean().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod minevates_rtp_tests {
+    #[test]
+    fn rtp_paga_depois_das_gratis() {
+        assert_eq!(super::rtp_price(0, 3, 50.0), 0.0);
+        assert_eq!(super::rtp_price(2, 3, 50.0), 0.0);
+        assert_eq!(super::rtp_price(3, 3, 50.0), 50.0);
+        assert_eq!(super::rtp_price(9, 0, 50.0), 0.0, "0 free = no daily count");
+        assert_eq!(super::rtp_price(9, 3, 0.0), 0.0);
     }
 }
 

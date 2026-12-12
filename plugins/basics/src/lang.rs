@@ -236,6 +236,9 @@ pub fn text(lang: &str, key: &str) -> &'static str {
         "limit_lore" => "&7Limite de venda hoje: &e{used}/{max} &8(renova a meia-noite)", "&7Limite de venda hoje: &e{used}/{max} &8(renova a meia-noite)";
         "limit_left" => "&7Limite de venda: voce vendeu &e{used} de {max} &7hoje (renova a meia-noite)", "&7Limite de venda: voce vendeu &e{used} de {max} &7hoje (renova a meia-noite)";
         "limit_day" => "&7Limite de venda: &e{max} por jogador por dia", "&7Limite de venda: &e{max} por jogador por dia";
+        "back_cost" => "&cO /back custa {money}, voce nao tem o suficiente", "&cO /back custa {money}, voce nao tem o suficiente";
+        "rtp_cost" => "&cVoce ja usou os {free} /rtp gratis de hoje. O proximo custa {money}, voce nao tem o suficiente", "&cVoce ja usou os {free} /rtp gratis de hoje. O proximo custa {money}, voce nao tem o suficiente";
+        "rtp_paid" => "&ePagou {money} pelo /rtp &7(os {free} gratis de hoje ja foram)", "&ePagou {money} pelo /rtp &7(os {free} gratis de hoje ja foram)";
         "price_info" => "&e{item}: &floja vende &a{buy}&f, compra &a{sell}&f, /sell paga &a{worth}&f, limite/dia &a{limit}", "&e{item}: &floja vende &a{buy}&f, compra &a{sell}&f, /sell paga &a{worth}&f, limite/dia &a{limit}";
         "price_set" => "&aPreco salvo, ja vale na loja e no /sell", "&aPreco salvo, ja vale na loja e no /sell";
         "price_bad" => "&cNao mudou: {arg}", "&cNao mudou: {arg}";

@@ -342,8 +342,32 @@ fn start_rtp(st: &mut State, server: &Server, p: &Player) -> Vec<String> {
         }
     }
     let Some(world) = world_of(server, OVERWORLD) else { return vec![fmt(&l, "no_world", &[])] };
+    // MINEVATES PATCH: some free /rtp a day, then a price (paid up front).
+    // ponytail: no refund when the /rtp gives up finding ground; rare, add it if players complain.
+    let today = (now_secs() as i64 - 3 * 3600).div_euclid(86_400);
+    let used = {
+        let d = st.data(p);
+        if d.rtp_day != today {
+            d.rtp_day = today;
+            d.rtp_used = 0;
+        }
+        d.rtp_used
+    };
+    let price = if player_perm(p, "bypass.cooldown") { 0.0 } else { store::rtp_price(used, st.cfg.rtp_free_per_day, st.cfg.rtp_cost) };
+    let sym = st.cfg.currency_symbol.clone();
+    if price > 0.0 {
+        let balance = st.data(p).balance;
+        if balance + 1e-9 < price {
+            return vec![fmt(&l, "rtp_cost", &[("money", store::money(price, &sym)), ("free", st.cfg.rtp_free_per_day.to_string())])];
+        }
+        st.data(p).balance = store::credit(balance, -price);
+        c::tell(p, &fmt(&l, "rtp_paid", &[("money", store::money(price, &sym)), ("free", st.cfg.rtp_free_per_day.to_string())]));
+    }
+    st.data(p).rtp_used = used + 1;
     let (x, z) = rtp_point(st);
-    st.data(p).back = Some(origin.clone());
+    if !st.cfg.back_only_death {
+        st.data(p).back = Some(origin.clone());
+    }
     st.dirty.insert(k.clone());
     // High above the target: the chunk loads around the player, then `tick_rtp` puts them on the ground
     p.set_invulnerable(true);

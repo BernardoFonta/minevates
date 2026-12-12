@@ -395,7 +395,9 @@ pub(crate) fn teleport_now(st: &mut State, server: &Server, p: &Player, to: &Loc
         return true;
     }
     st.tp_guard.insert(k.clone(), Instant::now());
-    st.data(p).back = Some(here);
+    if !st.cfg.back_only_death {
+        st.data(p).back = Some(here);
+    }
     st.dirty.insert(k.clone());
     p.teleport_world(world, (to.x, to.y, to.z), Some(to.yaw), Some(to.pitch));
     st.last_tp.insert(k, Instant::now());
@@ -729,7 +731,17 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
             let p = need_player!();
             match st.data(&p).back.clone() {
                 Some(loc) => {
-                    teleport(st, server, &p, Target::Loc(loc));
+                    // MINEVATES PATCH: /back may have a price, paid when the teleport happens
+                    let cost = st.cfg.back_cost.max(0.0);
+                    if cost > 0.0 && !player_perm(&p, "bypass.cooldown") {
+                        if st.data(&p).balance + 1e-9 < cost {
+                            let sym = st.cfg.currency_symbol.clone();
+                            return say("back_cost", &[("money", store::money(cost, &sym))]);
+                        }
+                        teleport_for(st, server, &p, Target::Loc(loc), None, cost);
+                    } else {
+                        teleport(st, server, &p, Target::Loc(loc));
+                    }
                     Vec::new()
                 }
                 None => say("back_none", &[]),
@@ -1277,7 +1289,7 @@ impl EventHandler<PlayerTeleportEvent> for OnTeleport {
                 (a - x).powi(2) + (b - y).powi(2) + (cz - z).powi(2) > 4.0
             };
             st.tp_guard.insert(key(&e.player.get_id()), Instant::now());
-            if moved {
+            if moved && !st.cfg.back_only_death {
                 let k = key(&e.player.get_id());
                 let dim = e.player.get_world().get_dimension();
                 st.data(&e.player).back = Some(Loc { dim, x, y, z, yaw: e.player.get_yaw(), pitch: e.player.get_pitch() });

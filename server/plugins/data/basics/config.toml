@@ -11,6 +11,11 @@ first-join-spawn = true
 spawn-on-join = false
 respawn-at-spawn = false
 back-on-death = true
+# Minevates: /back so volta ao lugar da ultima morte, pago; /rtp tem 3 gratis por dia e depois custa.
+back-only-death = true
+back-cost = 30.0
+rtp-free-per-day = 3
+rtp-cost = 50.0
 msg-format = "&7[&f{from} &7-> &f{to}&7] &f{message}"
 chat-format = "{clan}{prefix}{name}{suffix}&7: &f{message}"
 motd = [
