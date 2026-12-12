@@ -1,0 +1,186 @@
+# Arena da guerra de clans (docs/arena.md). Gera arena-cmds.json com os comandos de console.
+# Antes de rodar no servidor: forceload add 270 -330 330 -270 (e remove no fim).
+# Gera os comandos da arena (docs/arena.md). Centro (CX, CZ); d = deslocamento do centro.
+import json, random
+random.seed(7)
+CX, CZ = 300, -300
+cmds = []
+def X(d): return CX + d
+def Z(d): return CZ + d
+def fill(x1, y1, z1, x2, y2, z2, b, mode=""):
+    vol = (abs(x2-x1)+1)*(abs(y2-y1)+1)*(abs(z2-z1)+1)
+    assert vol <= 32768, (x1,y1,z1,x2,y2,z2,vol)
+    cmds.append(f"fill {X(x1)} {y1} {Z(z1)} {X(x2)} {y2} {Z(z2)} {b}{(' '+mode) if mode else ''}")
+def setb(x, y, z, b):
+    cmds.append(f"setblock {X(x)} {y} {Z(z)} {b}")
+
+O, I = 30, 22   # facade at +-30, interior +-22, inner wall at +-23
+# ---- base and shell
+fill(-O, 199, -O, O, 199, O, "minecraft:blackstone")
+# outer facade: 4 walls, bands
+for y1, y2, b in [(199, 204, "minecraft:nether_bricks"), (205, 222, "minecraft:smooth_sandstone"), (223, 226, "minecraft:cut_sandstone")]:
+    fill(-O, y1, -O, O, y2, -O, b); fill(-O, y1, O, O, y2, O, b)
+    fill(-O, y1, -O, -O, y2, O, b); fill(O, y1, -O, O, y2, O, b)
+# facade columns of quartz every 6
+for d in range(-O, O+1, 6):
+    for (x, z) in [(d, -O), (d, O), (-O, d), (O, d)]:
+        fill(x, 205, z, x, 222, z, "minecraft:quartz_pillar")
+# inner wall faces by level
+for y1, y2, b in [(200, 206, "minecraft:nether_bricks"), (207, 217, "minecraft:mossy_stone_bricks"), (218, 226, "minecraft:smooth_sandstone")]:
+    fill(-23, y1, -23, 23, y2, -23, b); fill(-23, y1, 23, 23, y2, 23, b)
+    fill(-23, y1, -23, -23, y2, 23, b); fill(23, y1, -23, 23, y2, 23, b)
+# ---- roof: sandstone band, glass center; spectators on top
+fill(-O, 227, -O, O, 227, O, "minecraft:smooth_sandstone")
+fill(-17, 227, -17, 17, 227, 17, "minecraft:glass")
+fill(-18, 227, -18, 18, 227, -18, "minecraft:quartz_bricks"); fill(-18, 227, 18, 18, 227, 18, "minecraft:quartz_bricks")
+fill(-18, 227, -18, -18, 227, 18, "minecraft:quartz_bricks"); fill(18, 227, -18, 18, 227, 18, "minecraft:quartz_bricks")
+# railing at the roof edge and around the glass
+for y in [228]:
+    fill(-O, y, -O, O, y, -O, "minecraft:nether_brick_fence"); fill(-O, y, O, O, y, O, "minecraft:nether_brick_fence")
+    fill(-O, y, -O, -O, y, O, "minecraft:nether_brick_fence"); fill(O, y, -O, O, y, O, "minecraft:nether_brick_fence")
+# seats (stairs facing the glass) on the roof band
+fill(-26, 228, -27, 26, 228, -27, "minecraft:sandstone_stairs[facing=north]")
+fill(-26, 228, 27, 26, 228, 27, "minecraft:sandstone_stairs[facing=south]")
+fill(-27, 228, -26, -27, 228, 26, "minecraft:sandstone_stairs[facing=west]")
+fill(27, 228, -26, 27, 228, 26, "minecraft:sandstone_stairs[facing=east]")
+for (x, z) in [(-24, -24), (24, -24), (-24, 24), (24, 24), (0, -24), (0, 24), (-24, 0), (24, 0)]:
+    setb(x, 228, z, "minecraft:lantern")
+
+# ---- level 1: fosso (Nether)
+fill(-I, 200, -I, I, 200, I, "minecraft:blackstone")
+for d in (-8, -7, 7, 8):  # soul sand stripes along z
+    fill(d, 200, -I, d, 200, I, "minecraft:soul_sand")
+fill(-I, 201, -I, I, 206, I, "minecraft:air")
+# lava rivers along x (2 wide) at dz 5..6 and -6..-5
+fill(-I, 200, 5, I, 200, 6, "minecraft:lava")
+fill(-I, 200, -6, I, 200, -5, "minecraft:lava")
+for dx in (-15, 0, 15):  # basalt bridges
+    for dz1 in (5, -6):
+        fill(dx-1, 200, dz1, dx+1, 200, dz1+1, "minecraft:polished_basalt")
+# pillars 3x3 at (+-11, +-11) and center
+for (px, pz) in [(-11, -11), (11, -11), (-11, 11), (11, 11)]:
+    fill(px-1, 201, pz-1, px+1, 206, pz+1, "minecraft:nether_bricks")
+    fill(px-1, 201, pz-1, px+1, 201, pz+1, "minecraft:polished_blackstone")
+fill(-1, 200, -1, 1, 206, 1, "minecraft:nether_bricks")
+# soul lanterns on the pillars, glowing ceiling
+for (px, pz) in [(-11, -11), (11, -11), (-11, 11), (11, 11)]:
+    for (ox, oz) in [(0, -2), (0, 2), (-2, 0), (2, 0)]:
+        setb(px+ox, 204, pz+oz, "minecraft:soul_lantern")
+# ceiling of the fosso / base of the campanha
+fill(-I, 207, -I, I, 207, I, "minecraft:nether_bricks")
+for x in range(-18, 19, 6):
+    for z in range(-18, 19, 6):
+        if abs(x) > 1 or abs(z) > 1:
+            setb(x, 207, z, "minecraft:shroomlight")
+# fosso start rooms (N E S W), bars toward the arena
+def room(side, y0, inner_block):
+    # side: (axis, sign). Room 5 wide, 5 deep, 4 tall, behind the inner wall.
+    ax, s = side
+    if ax == "x":
+        fill(s*24, y0-1, -3, s*29, y0+4, 3, inner_block)
+        fill(s*24, y0, -2, s*28, y0+3, 2, "minecraft:air")
+        fill(s*23, y0, -2, s*23, y0+3, 2, "minecraft:iron_bars")
+        setb(s*28, y0, -2, "minecraft:soul_lantern"); setb(s*28, y0, 2, "minecraft:soul_lantern")
+    else:
+        fill(-3, y0-1, s*24, 3, y0+4, s*29, inner_block)
+        fill(-2, y0, s*24, 2, y0+3, s*28, "minecraft:air")
+        fill(-2, y0, s*23, 2, y0+3, s*23, "minecraft:iron_bars")
+        setb(-2, y0, s*28, "minecraft:soul_lantern"); setb(2, y0, s*28, "minecraft:soul_lantern")
+for side in [("x", -1), ("x", 1), ("z", -1), ("z", 1)]:
+    room(side, 201, "minecraft:nether_bricks")
+# ladders from the fosso up through the floor, on the outer face of each pillar
+for (px, pz) in [(-11, -11), (11, -11), (-11, 11), (11, 11)]:
+    lx = px + (2 if px > 0 else -2)
+    facing = "east" if px > 0 else "west"
+    fill(lx, 207, pz, lx, 208, pz, "minecraft:air")
+    fill(lx, 201, pz, lx, 208, pz, f"minecraft:ladder[facing={facing}]")
+
+# ---- level 2: campanha (RS)
+fill(-I, 208, -I, I, 208, I, "minecraft:grass_block")
+fill(-I, 209, -I, I, 217, I, "minecraft:air")
+# center column up to the platform
+fill(-1, 207, -1, 1, 217, 1, "minecraft:quartz_pillar")
+# sanga along z, with two plank bridges
+fill(-3, 208, -I, -2, 208, I, "minecraft:water")
+for bz in (-10, 10):
+    fill(-4, 209, bz-1, -1, 209, bz+1, "minecraft:spruce_slab")
+# acude in a corner
+fill(13, 208, 13, 20, 208, 20, "minecraft:water")
+fill(12, 208, 12, 21, 208, 12, "minecraft:mud"); fill(12, 208, 21, 21, 208, 21, "minecraft:mud")
+fill(12, 208, 12, 12, 208, 21, "minecraft:mud"); fill(21, 208, 12, 21, 208, 21, "minecraft:mud")
+for (x, z) in [(14, 15), (17, 14), (19, 18), (15, 19), (18, 16)]:
+    setb(x, 209, z, "minecraft:lily_pad")
+# trap holes over the lava (hidden in tall grass)
+fill(7, 207, 5, 8, 208, 6, "minecraft:air")
+fill(-8, 207, -6, -7, 208, -5, "minecraft:air")
+# dirt paths
+fill(-I, 208, 0, -5, 208, 1, "minecraft:dirt_path"); fill(2, 208, 0, I, 208, 1, "minecraft:dirt_path")
+fill(0, 208, -I, 1, 208, -5, "minecraft:dirt_path"); fill(0, 208, 2, 1, 208, I, "minecraft:dirt_path")
+# galpao (spruce), open on two sides, hay inside
+gx1, gz1, gx2, gz2 = -18, 12, -12, 18
+for (x, z) in [(gx1, gz1), (gx2, gz1), (gx1, gz2), (gx2, gz2)]:
+    fill(x, 209, z, x, 213, z, "minecraft:stripped_spruce_log")
+fill(gx1, 209, gz2, gx2, 212, gz2, "minecraft:spruce_planks")
+fill(gx1, 209, gz1, gx1, 212, gz2, "minecraft:spruce_planks")
+fill(gx1, 214, gz1, gx2, 214, gz2, "minecraft:spruce_slab")
+fill(-17, 209, 16, -15, 209, 17, "minecraft:hay_block"); setb(-16, 210, 17, "minecraft:hay_block"); setb(-13, 209, 13, "minecraft:hay_block")
+setb(-14, 213, 15, "minecraft:lantern[hanging=true]")
+# fences with a porteira (gates)
+fill(-21, 209, -9, -8, 209, -9, "minecraft:oak_fence"); setb(-15, 209, -9, "minecraft:oak_fence_gate[facing=south]")
+fill(9, 209, -21, 9, 209, -8, "minecraft:oak_fence"); setb(9, 209, -15, "minecraft:oak_fence_gate[facing=east]")
+fill(9, 209, 3, 9, 209, 10, "minecraft:oak_fence")
+for (x, z) in [(-21, -9), (-8, -9), (9, -21), (9, -8), (9, 3), (9, 10)]:
+    setb(x, 210, z, "minecraft:lantern")
+# trees (features); avoid sanga, acude, galpao, column, holes, paths
+trees = [(-17, -17, "oak"), (-12, -15, "birch"), (-6, -18, "oak"), (5, -16, "oak"), (14, -14, "birch"), (18, -6, "oak"),
+         (-18, -3, "birch"), (-10, 5, "oak"), (5, 8, "birch"), (15, 5, "oak"), (6, 17, "oak"), (-6, 15, "birch"), (-19, 6, "oak"), (17, -18, "oak")]
+for (x, z, t) in trees:
+    cmds.append(f"place feature minecraft:{t} {X(x)} 209 {Z(z)}")
+# tall grass and flowers scattered
+free = []
+for x in range(-21, 22):
+    for z in range(-21, 22):
+        bad = (-4 <= x <= -1) or (12 <= x <= 21 and 12 <= z <= 21) or (gx1-1 <= x <= gx2+1 and gz1-1 <= z <= gz2+1) or (abs(x) <= 2 and abs(z) <= 2) or (0 <= x <= 1) or (0 <= z <= 1) or abs(x) >= 18 or abs(z) >= 18 and False
+        if not bad:
+            free.append((x, z))
+for (x, z) in random.sample(free, 45):
+    setb(x, 209, z, random.choice(["minecraft:short_grass", "minecraft:short_grass", "minecraft:dandelion", "minecraft:cornflower", "minecraft:poppy"]))
+# tall grass right on top of the trap holes' edges
+for (x, z) in [(6, 5), (9, 6), (7, 4), (8, 7), (-9, -6), (-6, -5), (-8, -7), (-7, -4)]:
+    setb(x, 209, z, "minecraft:short_grass")
+# campanha start rooms (above the fosso ones), wooden bars feel: spruce fence
+for side in [("x", -1), ("x", 1), ("z", -1), ("z", 1)]:
+    room(side, 209, "minecraft:mossy_stone_bricks")
+
+# ---- level 3: muralha (coliseu)
+for (a, b) in [((-22, -22), (22, -18)), ((-22, 18), (22, 22)), ((-22, -17), (-18, 17)), ((18, -17), (22, 17))]:
+    fill(a[0], 218, a[1], b[0], 218, b[1], "minecraft:smooth_stone")
+# railing on the ring's inner edge, gaps for bridges and ladders
+fill(-17, 219, -17, 17, 219, -17, "minecraft:nether_brick_fence"); fill(-17, 219, 17, 17, 219, 17, "minecraft:nether_brick_fence")
+fill(-17, 219, -17, -17, 219, 17, "minecraft:nether_brick_fence"); fill(17, 219, -17, 17, 219, 17, "minecraft:nether_brick_fence")
+for (x1, z1, x2, z2) in [(-1, -17, 1, -17), (-1, 17, 1, 17), (-17, -1, -17, 1), (17, -1, 17, 1)]:
+    fill(x1, 219, z1, x2, 219, z2, "minecraft:air")
+# central platform and bridges
+fill(-3, 218, -3, 3, 218, 3, "minecraft:chiseled_quartz_block")
+fill(-1, 218, -17, 1, 218, -4, "minecraft:nether_bricks"); fill(-1, 218, 4, 1, 218, 17, "minecraft:nether_bricks")
+fill(-17, 218, -1, -4, 218, 1, "minecraft:nether_bricks"); fill(4, 218, -1, 17, 218, 1, "minecraft:nether_bricks")
+# columns on the ring corners and along the walls
+for d in range(-22, 23, 11):
+    for (x, z) in [(d, -22), (d, 22), (-22, d), (22, d)]:
+        fill(x, 219, z, x, 226, z, "minecraft:quartz_pillar")
+# chains with soul lanterns hanging from the roof over the campanha
+for (x, z) in [(-9, -9), (9, -9), (-9, 9), (9, 9), (0, -9), (0, 9), (-9, 0), (9, 0)]:
+    fill(x, 223, z, x, 226, z, "minecraft:iron_chain")
+    setb(x, 222, z, "minecraft:soul_lantern[hanging=true]")
+# banners on the inner walls (clan colors)
+for (x, z, f, c) in [(-5, -22, "south", "red"), (5, -22, "south", "blue"), (-5, 22, "north", "yellow"), (5, 22, "north", "green"),
+                     (-22, -5, "east", "purple"), (-22, 5, "east", "orange"), (22, -5, "west", "cyan"), (22, 5, "west", "white")]:
+    setb(x, 222, z, f"minecraft:{c}_wall_banner[facing={f}]")
+
+# ladders campanha -> ring (on the inner wall)
+for (x, z, f) in [(-22, 8, "east"), (22, -8, "west"), (-8, -22, "south"), (8, 22, "north")]:
+    fill(x, 209, z, x, 218, z, f"minecraft:ladder[facing={f}]")
+# ladder on the column from the campanha to the platform
+fill(0, 209, 2, 0, 218, 2, "minecraft:ladder[facing=south]")
+json.dump(cmds, open("arena-cmds.json", "w"))
+print(len(cmds), "comandos")

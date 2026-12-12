@@ -10,6 +10,12 @@ Um coliseu romano tomado por uma fortaleza do Nether, com um andar de interior g
 - Nas bases e nos detalhes, fortaleza do Nether: tijolo do Nether, basalto, negra-pedra, correntes, lanternas de alma e lava.
 - No andar do meio, o interior do RS: grama, árvores, cercas de madeira, porteira, galpão, sanga e açude.
 
+## Onde está
+
+Construída em 11/12/2026 no céu, centro em x 300, z -300 (cantos 270,-330 e 330,-270), do y 199 ao 228. Gerador: `tools/arena.py`.
+
+Regiões no plugin `regions`: `arena` (y 190 a 226: build negado, PvP liberado, entrada negada, sem explosão, fogo e mobs) e `arena-arquibancada` (y 227 a 240: build e PvP negados).
+
 ## Dimensões
 
 - Área interna de cerca de 45 × 45 blocos, num anel externo de uns 55 × 55.
