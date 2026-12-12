@@ -156,6 +156,9 @@ pub struct Config {
     pub encomendas: Vec<Pedido>,
     /// Quem acha o bau perdido leva um destes (sorteado), alem das pilas.
     pub bau_itens: Vec<Pedido>,
+    /// Porcentagem dos jogadores do mundo normal que precisa dormir para a noite passar
+    /// (o plugin poe na regra `players_sleeping_percentage` ao ligar). 100 = todos.
+    pub dormir_porcentagem: u32,
 }
 
 impl Default for Config {
@@ -206,6 +209,7 @@ impl Default for Config {
                 ("iron_ingot", 16, "barras de ferro"),
                 ("experience_bottle", 16, "frascos de experiencia"),
             ]),
+            dormir_porcentagem: 50,
         }
     }
 }
@@ -553,6 +557,11 @@ pub fn fase_pista(inicio: u64, fim: u64, agora: u64) -> u8 {
 }
 
 /// Noite no Overworld (do por do sol ao amanhecer, em ticks do dia).
+/// Quantos precisam dormir, a conta do Pumpkin (`World::should_skip_night`): arredonda para cima, no minimo 1.
+pub fn precisam_dormir(jogadores: usize, porcentagem: u32) -> usize {
+    (jogadores * porcentagem.min(100) as usize).div_ceil(100).max(1)
+}
+
 pub fn noite(tempo: u64) -> bool {
     (13_000..23_000).contains(&(tempo % 24_000))
 }

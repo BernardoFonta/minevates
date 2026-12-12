@@ -11,7 +11,7 @@ use mcsv_common::http::{self, Pending, Request};
 use pumpkin_plugin_api::boss_bar::{BossBar, BossBarColor, BossBarDivision};
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
-use pumpkin_plugin_api::common::{GameMode, Hand};
+use pumpkin_plugin_api::common::{EntityPose, GameMode, Hand};
 use pumpkin_plugin_api::events::{BlockBreakEvent, BlockPlaceEvent, EventHandler, EventPriority, FromIntoEvent, PlayerChatEvent, PlayerInteractEvent};
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA, HTTP_OUTBOUND, NETWORK_DNS};
@@ -46,6 +46,10 @@ struct State {
     bar: Option<BossBar>,
     bar_players: Vec<String>,
     salvar: bool,
+    /// Quem estava deitado no segundo anterior (aviso so de quem deitou agora).
+    dormindo: Vec<String>,
+    /// A regra de dormir ja foi posta neste boot.
+    regra_dormir: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -537,6 +541,30 @@ fn relampago(st: &mut State, agora: u64, jogadores: u32, noite: bool, ef: &mut V
     }
 }
 
+/// Quem deita na cama avisa o mundo normal, e enquanto houver alguem deitado a barra de acao mostra
+/// quantos faltam. Quem passa a noite e o Pumpkin, pela regra `players_sleeping_percentage`.
+fn dormir(st: &mut State, server: &Server, ef: &mut Vec<Efeito>) {
+    if !st.regra_dormir {
+        st.regra_dormir = true;
+        ef.push(Efeito::Console(format!("gamerule players_sleeping_percentage {}", st.cfg.dormir_porcentagem.min(100))));
+    }
+    let aqui: Vec<Player> = online(server).into_iter().filter(|p| p.get_world().get_dimension() == OVERWORLD).collect();
+    let deitados: Vec<String> =
+        aqui.iter().filter(|p| matches!(p.as_entity().get_pose(), EntityPose::Sleeping)).map(Player::get_name).collect();
+    let precisa = precisam_dormir(aqui.len(), st.cfg.dormir_porcentagem);
+    for nome in deitados.iter().filter(|n| !st.dormindo.contains(n)) {
+        for p in &aqui {
+            c::tell(p, &format!("&e{nome} &7quer dormir &8({}/{precisa} para passar a noite)", deitados.len()));
+        }
+    }
+    if !deitados.is_empty() {
+        for p in &aqui {
+            c::action_bar(p, &format!("&e{}/{precisa} &7dormindo para passar a noite", deitados.len()));
+        }
+    }
+    st.dormindo = deitados;
+}
+
 fn on_tick(server: Server) {
     let efeitos = {
         let Some(mut guard) = try_lock() else { return };
@@ -544,6 +572,7 @@ fn on_tick(server: Server) {
         let agora = c::now_secs();
         let mut ef = vec![];
         andar_discord(st, agora);
+        dormir(st, &server, &mut ef);
         if let Some(a) = &st.estado.atual {
             if agora >= a.fim || a.vencedor.is_some() {
                 terminar(st, &server, true, &mut ef);
@@ -993,6 +1022,8 @@ impl Plugin for Eventos {
             bar: None,
             bar_players: vec![],
             salvar: false,
+            dormindo: vec![],
+            regra_dormir: false,
             cfg,
         };
         // Ligando: nada de relampago logo de cara (um proximo salvo que ainda nao venceu vale)

@@ -286,3 +286,14 @@ fn rastro_aponta_para_a_estrela() {
     assert!(cx > 30.0 && cy > 64.0 && cz.abs() < 1.0, "a frente, no ceu, na direcao +X");
     assert!(sx > sz, "esticado na direcao da estrela");
 }
+
+#[test]
+fn quantos_precisam_dormir() {
+    assert_eq!(precisam_dormir(1, 50), 1);
+    assert_eq!(precisam_dormir(2, 50), 1);
+    assert_eq!(precisam_dormir(3, 50), 2);
+    assert_eq!(precisam_dormir(4, 50), 2);
+    assert_eq!(precisam_dormir(5, 100), 5);
+    assert_eq!(precisam_dormir(4, 0), 1);
+    assert_eq!(precisam_dormir(4, 250), 4);
+}

@@ -125,7 +125,10 @@ no PR #4877). Por isso o servidor continua aceitando só o Minecraft 26.3.
 - `eventos`: nosso. Eventos relâmpago sorteados (corrida do chat, febre do
   minério, drop em dobro; desde 12/12/2026 também pescaria, primeiro a chegar,
   encomenda, baú perdido e estrela cadente, fora do sorteio até `sorteio = true`
-  no `config.toml`), eventos agendados em `plugins/data/eventos/agenda.toml`
+  no `config.toml`). Também cuida do sono: ao ligar, põe a regra
+  `players_sleeping_percentage` no valor de `dormir-porcentagem` do `config.toml`
+  (padrão 50); quem deita na cama avisa o mundo normal ("Fulano quer dormir
+  (1/2 para passar a noite)") e a barra de ação mostra quantos estão deitados, eventos agendados em `plugins/data/eventos/agenda.toml`
   com avisos no jogo e no Discord, prêmios em pilas pelo `basics`. Desenho e
   limites em `docs/eventos.md` do repositório. Comando `/evento` (admin:
   `testar`, `iniciar`, `parar`, `sortear`, `status`, `discord`, `recarregar`).
@@ -148,7 +151,7 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `clans-0.10.1-minevates.wasm`
   sha256 `4bacd776d9ded25a01defd27ca05492c6694aacb0991c93e01eb1f1520b95e36`
 - `eventos-minevates.wasm`
-  sha256 `8220562eab83df5b370be152de6ad57c3d98dc7b4c4e76cce1ad67274e707bd6`
+  sha256 `a54308330ac35aa81aecd01dde6f3f322589ce3345b5389ce2450cc856bdfa5f`
 - `graves-0.10.1-minevates.wasm`
   sha256 `1687af84ad9c8c395f298f950b8a5a43beec0f82b4555584754b36364d3f9e8d`
 - `login-0.10.1-minevates.wasm`
