@@ -1,8 +1,0 @@
-# Minevates: cor do nome em cima da cabeca dos admins (time do placar).
-# O Pumpkin nao guarda os times entre reinicios, entao o time e refeito quando um admin entra.
-on join:
-	if player has permission "basics:command.eco":
-		execute console command "team add admin"
-		execute console command "team modify admin color red"
-		execute console command "team modify admin prefix {""text"":""[Admin] "",""color"":""dark_red""}"
-		execute console command "team join admin %player%"
