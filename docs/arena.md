@@ -81,3 +81,24 @@ A confirmar no código: se `build` negado também bloqueia baldes e pérolas do 
 3. Decoração: árvores, galpão, cercas, açude, estandartes, correntes e luzes.
 4. Região `arena` com as proteções, e cantos no `sem-tumulo` do graves.
 5. Teste com poucos jogadores antes da primeira sexta.
+
+## Visita aberta (temporária, desde 12/12/2026)
+
+A arena foi aberta para a galera validar. O que mudou no servidor:
+
+- `rg flag arena entry allow` (antes: deny)
+- `rg flag arena pvp deny` (antes: allow)
+- warp `arena` em 312.5 209 -299.5, no caminho da Campanha, olhando para o centro
+
+Quem morre lá dentro ainda gera túmulo, porque o `sem-tumulo` do graves não está no ar.
+
+Para voltar ao normal, pelo console:
+
+```
+delwarp arena
+rg flag arena entry deny
+rg flag arena pvp allow
+save-all
+```
+
+O warp `arquibancada` fica.
