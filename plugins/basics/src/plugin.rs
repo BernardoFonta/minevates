@@ -127,6 +127,7 @@ const COMMANDS: &[(&[&str], bool)] = &[
     (&["smite", "lightning"], false),
     (&["ext", "extinguish"], false),
     (&["worth"], true),
+    (&["preco", "price"], false),
     (&["sell"], true),
     (&["paytoggle"], true),
     (&["trash", "disposal"], true),
@@ -1055,6 +1056,35 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
             st.save(&k);
             say("eco", &[("name", nm), ("money", store::money(bal, &sym))])
         }
+        // MINEVATES PATCH: change shop/sell prices and daily limits in game; saved to shop.toml/worth.toml.
+        "preco" => {
+            const USO: &str = "/preco <item> [comprar|vender|limite <valor> [categoria]]";
+            let Some((id, _)) = arg(0).and_then(store::parse_item) else { return say("usage", &[("arg", USO.into())]) };
+            if gui::unknown_item(&id) {
+                return say("price_bad", &[("arg", format!("item {id} nao existe"))]);
+            }
+            let info = |st: &State| {
+                let (b, s, w, lim) = store::price_info(&st.shop, &st.worth, &id);
+                let n = |v: f64| if v > 0.0 { store::money(v, &st.cfg.currency_symbol) } else { "-".into() };
+                let lim = if lim > 0 { lim.to_string() } else { "-".into() };
+                fmt(l, "price_info", &[("item", id.clone()), ("buy", n(b)), ("sell", n(s)), ("worth", n(w)), ("limit", lim)])
+            };
+            let Some(field) = arg(1) else { return vec![info(st)] };
+            let Some(v) = arg(2).and_then(|a| a.replace(',', ".").parse::<f64>().ok()) else { return say("usage", &[("arg", USO.into())]) };
+            let (mut shop, mut worth) = (st.shop.clone(), st.worth.clone());
+            if let Err(why) = store::set_price(&mut shop, &mut worth, &id, &field.to_lowercase(), v, arg(3)) {
+                return say("price_bad", &[("arg", why.into())]);
+            }
+            if !c::save_config("shop.toml", &shop) || !c::save_config("worth.toml", &worth) {
+                return say("price_bad", &[("arg", "erro ao salvar o arquivo".into())]);
+            }
+            st.worth = worth;
+            st.shop = gui::load_shop(&st.cfg.language);
+            gui::redraw_shops(st, server);
+            let who = me.as_ref().map_or_else(|| "console".to_owned(), Player::get_name);
+            c::log_info(&format!("/preco {} {field} {v} por {who}", id));
+            vec![fmt(l, "price_set", &[]), info(st)]
+        }
         "holo" => holo::run(st, sender, server, w),
         _ => match plus::run(name, st, sender, server, w) {
             Some(out) => out,
@@ -1123,6 +1153,7 @@ impl CommandSuggestionHandler for Sug {
             ("warp" | "delwarp", 0) => try_lock().as_ref().and_then(|g| g.as_ref()).map(|st| st.warps.keys().cloned().collect()).unwrap_or_default(),
             ("gm", 0) => ["survival", "creative", "adventure", "spectator"].map(String::from).to_vec(),
             ("eco", 0) => ["give", "take", "set"].map(String::from).to_vec(),
+            ("preco", 1) => ["comprar", "vender", "limite"].map(String::from).to_vec(),
             ("basics", 0) => ["reload", "version", "help"].map(String::from).to_vec(),
             ("tpa" | "tpahere" | "tphere" | "m" | "pay" | "tpaccept" | "tpdeny" | "balance", 0) => players(),
             ("setrank" | "perm" | "mute" | "unmute" | "ignore" | "seen" | "whois" | "ping", 0) => players(),

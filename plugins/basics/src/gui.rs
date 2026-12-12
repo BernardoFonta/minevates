@@ -83,6 +83,11 @@ fn short(id: &str) -> &str {
     id.strip_prefix("minecraft:").unwrap_or(id)
 }
 
+/// MINEVATES PATCH: an item name this Minecraft version does not know.
+pub(crate) fn unknown_item(id: &str) -> bool {
+    is_empty(&ItemStack::new(id, 1))
+}
+
 fn is_empty(s: &ItemStack) -> bool {
     s.get_count() == 0 || s.get_registry_key().ends_with("air")
 }

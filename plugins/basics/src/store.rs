@@ -462,6 +462,80 @@ impl Worth {
     }
 }
 
+/// MINEVATES PATCH: `/preco`. What the shop and /sell do with one item (`id` = "minecraft:x"):
+/// (shop buy, shop sell, /sell price, daily /sell limit); 0 = not traded / no limit.
+pub fn price_info(shop: &Shop, worth: &Worth, id: &str) -> (f64, f64, f64, u32) {
+    let (buy, sell) = shop.items.iter().find(|i| i.item == id).map_or((0.0, 0.0), |i| (i.buy, i.sell));
+    (buy, sell, worth.price(id).unwrap_or(0.0), worth.limit(id).unwrap_or(0))
+}
+
+/// MINEVATES PATCH: `/preco <item> <comprar|vender|limite> <valor> [categoria]`, in memory; the caller saves.
+/// `vender` sets both the shop's buy-back and /sell, so the two never disagree. 0 turns a price or limit off.
+pub fn set_price(shop: &mut Shop, worth: &mut Worth, id: &str, field: &str, value: f64, category: Option<&str>) -> Result<(), &'static str> {
+    if !value.is_finite() || !(0.0..=SHOP_MAX_PRICE).contains(&value) {
+        return Err("valor invalido");
+    }
+    let value = (value * 100.0).round() / 100.0;
+    let short = id.strip_prefix("minecraft:").unwrap_or(id).to_owned();
+    let pos = shop.items.iter().position(|i| i.item == id);
+    match field {
+        "comprar" | "buy" => {
+            match pos {
+                Some(p) => {
+                    let it = &mut shop.items[p];
+                    if value > 0.0 && it.sell > value {
+                        return Err("a compra ficaria abaixo da venda; baixe a venda antes");
+                    }
+                    it.buy = value;
+                    if it.buy <= 0.0 && it.sell <= 0.0 {
+                        shop.items.remove(p);
+                    }
+                }
+                None if value <= 0.0 => {}
+                None => {
+                    let Some(cat) = category.or_else(|| shop.categories.keys().next().map(String::as_str)).map(str::to_owned) else {
+                        return Err("a loja nao tem categorias");
+                    };
+                    if !shop.categories.contains_key(&cat) {
+                        return Err("categoria nao existe");
+                    }
+                    let sell = worth.price(id).unwrap_or(0.0).min(value);
+                    shop.items.push(ShopItem { item: id.to_owned(), category: cat, buy: value, sell, slot: None });
+                }
+            }
+        }
+        "vender" | "sell" => {
+            if let Some(p) = pos {
+                let it = &mut shop.items[p];
+                if value > 0.0 && it.buy > 0.0 && value > it.buy {
+                    return Err("a venda ficaria acima da compra");
+                }
+                it.sell = value;
+                if it.buy <= 0.0 && it.sell <= 0.0 {
+                    shop.items.remove(p);
+                }
+            }
+            worth.items.remove(&short);
+            worth.items.remove(id);
+            if value > 0.0 {
+                worth.items.insert(id.to_owned(), value);
+            }
+        }
+        "limite" | "limit" => {
+            if value.fract() != 0.0 || value > f64::from(u32::MAX) {
+                return Err("o limite e um numero inteiro");
+            }
+            worth.limits.remove(&short);
+            worth.limits.remove(id);
+            if value > 0.0 {
+                worth.limits.insert(id.to_owned(), value as u32);
+            }
+        }
+        _ => return Err("use comprar, vender ou limite"),
+    }
+    Ok(())
+}
+
 /// The most one balance may hold; keeps sums exact in an f64.
 pub const MAX_BALANCE: f64 = 1e13;
 
@@ -1453,6 +1527,45 @@ mod minevates_limit_tests {
         assert_eq!(w.limit("diamond"), None);
         let old: Worth = toml::from_str("[items]\ncoal = 1.0\n").unwrap();
         assert!(old.limits.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod minevates_price_tests {
+    use super::*;
+
+    #[test]
+    fn preco() {
+        let mut shop: Shop = toml::from_str(
+            "[categories.ores]\ntitle = \"x\"\nicon = \"minecraft:diamond\"\n[[items]]\nitem = \"minecraft:diamond\"\ncategory = \"ores\"\nbuy = 150.0\nsell = 30.0\n",
+        )
+        .unwrap();
+        let mut worth: Worth = toml::from_str("[items]\ndiamond = 30.0\n").unwrap();
+        let d = "minecraft:diamond";
+        assert_eq!(price_info(&shop, &worth, d), (150.0, 30.0, 30.0, 0));
+        set_price(&mut shop, &mut worth, d, "comprar", 300.0, None).unwrap();
+        set_price(&mut shop, &mut worth, d, "vender", 40.0, None).unwrap();
+        set_price(&mut shop, &mut worth, d, "limite", 8.0, None).unwrap();
+        assert_eq!(price_info(&shop, &worth, d), (300.0, 40.0, 40.0, 8));
+        assert_eq!(worth.items.len(), 1, "the short key is replaced, not duplicated");
+        // Selling above buying would print money
+        assert!(set_price(&mut shop, &mut worth, d, "vender", 301.0, None).is_err());
+        assert!(set_price(&mut shop, &mut worth, d, "comprar", 39.0, None).is_err());
+        assert!(set_price(&mut shop, &mut worth, d, "limite", 2.5, None).is_err());
+        assert!(set_price(&mut shop, &mut worth, d, "comprar", -1.0, None).is_err());
+        assert!(set_price(&mut shop, &mut worth, d, "x", 1.0, None).is_err());
+        // New item: needs an existing category (the first one by default)
+        let e = "minecraft:emerald";
+        assert!(set_price(&mut shop, &mut worth, e, "comprar", 80.0, Some("nope")).is_err());
+        set_price(&mut shop, &mut worth, e, "comprar", 80.0, None).unwrap();
+        assert_eq!(price_info(&shop, &worth, e), (80.0, 0.0, 0.0, 0));
+        // Turning both shop prices off removes the line; /sell keeps working on its own
+        set_price(&mut shop, &mut worth, d, "comprar", 0.0, None).unwrap();
+        set_price(&mut shop, &mut worth, d, "vender", 0.0, None).unwrap();
+        assert!(shop.items.iter().all(|i| i.item != d));
+        set_price(&mut shop, &mut worth, d, "limite", 0.0, None).unwrap();
+        assert_eq!(price_info(&shop, &worth, d), (0.0, 0.0, 0.0, 0));
+        assert!(shop.clean().is_empty());
     }
 }
 

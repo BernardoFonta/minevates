@@ -6,4 +6,5 @@
 
 # Maximo que cada jogador vende por dia com /sell (o dia vira a meia-noite de Brasilia).
 [limits]
+"minecraft:diamond" = 8
 "minecraft:gold_ingot" = 16
