@@ -16,8 +16,8 @@ pub struct Config {
     pub chat_format: String,
     /// MINEVATES PATCH: weekly clan war (docs/guerra-de-clas.md). Entry fee, paid from the clan's bank.
     pub guerra_taxa: f64,
-    /// MINEVATES PATCH: most clans in one war.
-    pub guerra_max_clas: usize,
+    /// MINEVATES PATCH: fewest clans for a war to happen (no maximum).
+    pub guerra_min_clas: usize,
     /// MINEVATES PATCH: most fighters a clan brings.
     pub guerra_max_lutadores: usize,
 }
@@ -31,7 +31,7 @@ impl Default for Config {
             home_delay: 3,
             chat_format: "&8[&b{tag}&8] &f{player}&7: &b{message}".into(),
             guerra_taxa: 200.0,
-            guerra_max_clas: 3,
+            guerra_min_clas: 3,
             guerra_max_lutadores: 6,
         }
     }
@@ -44,7 +44,7 @@ impl Config {
         self.create_cost = if self.create_cost.is_finite() { self.create_cost.max(0.0) } else { 0.0 };
         self.home_delay = self.home_delay.min(60);
         self.guerra_taxa = if self.guerra_taxa.is_finite() { self.guerra_taxa.max(0.0) } else { 200.0 };
-        self.guerra_max_clas = self.guerra_max_clas.clamp(2, 20);
+        self.guerra_min_clas = self.guerra_min_clas.clamp(2, 50);
         self.guerra_max_lutadores = self.guerra_max_lutadores.clamp(1, 50);
         if !self.chat_format.contains("{message}") {
             self.chat_format = Config::default().chat_format;
@@ -199,7 +199,6 @@ pub enum Erro {
     Fechada,
     JaInscrito,
     NaoInscrito,
-    Lotada,
     SemCaixa(f64),
     Cargo,
     Escala(String),
@@ -285,9 +284,6 @@ impl Book {
         if self.guerra.inscritos.iter().any(|i| i.tag == tag) {
             return Err(Erro::JaInscrito);
         }
-        if self.guerra.inscritos.len() >= cfg.guerra_max_clas {
-            return Err(Erro::Lotada);
-        }
         let cl = self.clans.iter_mut().find(|c| c.tag == tag).ok_or(Erro::Cargo)?;
         if cl.caixa + 1e-9 < cfg.guerra_taxa {
             return Err(Erro::SemCaixa(cl.caixa));
@@ -334,9 +330,9 @@ impl Book {
 
     /// An admin gives the result (clan tags, 1st first). The pot is split by `divisao` into
     /// the winners' banks. Returns (tag, prize) per place.
-    pub fn resultado(&mut self, ordem: &[String], now: u64) -> Result<Vec<(String, f64)>, Erro> {
+    pub fn resultado(&mut self, ordem: &[String], cfg: &Config, now: u64) -> Result<Vec<(String, f64)>, Erro> {
         self.virar_semana(now);
-        if self.guerra.encerrada || self.guerra.inscritos.len() < 2 {
+        if self.guerra.encerrada || self.guerra.inscritos.len() < cfg.guerra_min_clas.max(2) {
             return Err(Erro::Resultado);
         }
         let parte = divisao(self.guerra.inscritos.len());
@@ -593,7 +589,9 @@ mod minevates_guerra_tests {
         assert_eq!(b.inscrever("a", &cfg, SEXTA_12H), Err(Erro::JaInscrito));
         b.inscrever("b", &cfg, SEXTA_12H).unwrap();
         b.inscrever("c", &cfg, SEXTA_12H).unwrap();
-        assert_eq!(b.inscrever("d", &cfg, SEXTA_12H), Err(Erro::Lotada));
+        // No maximum
+        b.inscrever("d", &cfg, SEXTA_12H).unwrap();
+        assert_eq!(b.sair("d", SEXTA_12H), Ok("DDD".into()));
         // A plain member cannot; no money in the bank
         b.join("DDD", "m", "M", 20).unwrap();
         assert_eq!(b.sair("m", SEXTA_12H), Err(Erro::Cargo));
@@ -625,11 +623,11 @@ mod minevates_guerra_tests {
         for k in ["a", "b", "c"] {
             b.inscrever(k, &cfg, SEXTA_12H).unwrap();
         }
-        assert_eq!(b.resultado(&["XXX".into()], SEXTA_12H), Err(Erro::Resultado));
+        assert_eq!(b.resultado(&["XXX".into()], &cfg, SEXTA_12H), Err(Erro::Resultado));
         // 3 clans: 60% and 30% of 600; 10% stays with the server
-        assert_eq!(b.resultado(&["bbb".into(), "AAA".into()], SEXTA_12H), Ok(vec![("BBB".into(), 360.0), ("AAA".into(), 180.0)]));
+        assert_eq!(b.resultado(&["bbb".into(), "AAA".into()], &cfg, SEXTA_12H), Ok(vec![("BBB".into(), 360.0), ("AAA".into(), 180.0)]));
         assert_eq!(b.by_tag("BBB").unwrap().caixa, 660.0);
-        assert_eq!(b.resultado(&["AAA".into()], SEXTA_12H), Err(Erro::Resultado), "only once");
+        assert_eq!(b.resultado(&["AAA".into()], &cfg, SEXTA_12H), Err(Erro::Resultado), "only once");
         // Next week starts clean, nothing given back for a war with a result
         assert!(b.virar_semana(SEXTA_12H + 86_400).is_empty());
         assert!(b.guerra.inscritos.is_empty());
@@ -640,7 +638,10 @@ mod minevates_guerra_tests {
         let cfg = Config::default();
         let mut b = livro();
         b.inscrever("a", &cfg, SEXTA_12H).unwrap();
-        assert_eq!(b.virar_semana(SEXTA_12H + 86_400), vec![("AAA".into(), 200.0)]);
+        b.inscrever("b", &cfg, SEXTA_12H).unwrap();
+        // Below the minimum of 3: no result possible, fees go back on Saturday
+        assert_eq!(b.resultado(&["AAA".into()], &cfg, SEXTA_12H), Err(Erro::Resultado));
+        assert_eq!(b.virar_semana(SEXTA_12H + 86_400), vec![("AAA".into(), 200.0), ("BBB".into(), 200.0)]);
         assert_eq!(b.by_tag("AAA").unwrap().caixa, 500.0);
         b.inscrever("a", &cfg, SEXTA_12H + 86_400).unwrap();
         assert_eq!(b.cancelar(SEXTA_12H + 86_400), vec![("AAA".into(), 200.0)]);

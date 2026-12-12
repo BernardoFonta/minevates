@@ -475,11 +475,10 @@ fn erro(e: &Erro, cfg: &Config) -> String {
         Erro::Fechada => "&cAs inscricoes desta guerra estao fechadas (fecham sexta as 20h; abrem de novo no sabado)".to_owned(),
         Erro::JaInscrito => "&cSeu clan ja esta inscrito".to_owned(),
         Erro::NaoInscrito => "&cSeu clan nao esta inscrito".to_owned(),
-        Erro::Lotada => format!("&cA guerra ja tem {} clans inscritos", cfg.guerra_max_clas),
         Erro::SemCaixa(tem) => format!("&cA inscricao custa {} e o caixa tem {}. Deposite com /clan caixa depositar <valor>", pilas(cfg.guerra_taxa), pilas(*tem)),
         Erro::Cargo => "&cSo o lider ou um oficial pode fazer isso (a escala, so o lider)".to_owned(),
         Erro::Escala(n) => format!("&cEscala invalida: {n} (so membros do clan, ate {} nomes)", cfg.guerra_max_lutadores),
-        Erro::Resultado => "&cResultado invalido: use as tags dos clans inscritos, 1o primeiro (precisa de 2 ou mais inscritos)".to_owned(),
+        Erro::Resultado => format!("&cResultado invalido: use as tags dos clans inscritos, 1o primeiro (a guerra precisa de {} clans inscritos)", cfg.guerra_min_clas),
     };
     format!("{P}{t}")
 }
@@ -505,7 +504,7 @@ fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String])
             out.push(if g.encerrada {
                 "&7Esta guerra ja terminou.".into()
             } else if aberta {
-                format!("&7Inscricoes ate sexta as {}h: &f{} &7(caixa do clan). Vagas: &f{}/{}", defs::FECHA_HORA, pilas(st.cfg.guerra_taxa), g.inscritos.len(), st.cfg.guerra_max_clas)
+                format!("&7Inscricoes ate sexta as {}h: &f{} &7(caixa do clan). Inscritos: &f{} &7(minimo {})", defs::FECHA_HORA, pilas(st.cfg.guerra_taxa), g.inscritos.len(), st.cfg.guerra_min_clas)
             } else {
                 "&7Inscricoes fechadas.".into()
             });
@@ -522,7 +521,9 @@ fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String])
             Ok(tag) => {
                 save(st);
                 let n = st.book.guerra.inscritos.len();
-                let texto = format!("[{tag}] se inscreveu na guerra de clans de {quando} ({n}/{} vagas)", st.cfg.guerra_max_clas);
+                let min = st.cfg.guerra_min_clas;
+                let falta = if n < min { format!(", faltam {} para a guerra acontecer", min - n) } else { String::new() };
+                let texto = format!("[{tag}] se inscreveu na guerra de clans de {quando} ({n} inscritos{falta})");
                 for o in server.get_all_players() {
                     c::tell(&o, &format!("{P}&6{texto}"));
                 }
@@ -548,7 +549,7 @@ fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String])
             }
             Err(e) => vec![erro(&e, &st.cfg)],
         },
-        Some("resultado") if admin => match st.book.resultado(&w[1..], now) {
+        Some("resultado") if admin => match st.book.resultado(&w[1..], &st.cfg, now) {
             Ok(pago) => {
                 save(st);
                 let linhas: Vec<String> = pago.iter().enumerate().map(|(i, (tag, v))| format!("{}o [{tag}] +{} no caixa", i + 1, pilas(*v))).collect();
