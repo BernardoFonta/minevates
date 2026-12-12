@@ -3,3 +3,7 @@ max-members = 20
 create-cost = 0.0
 home-delay = 3
 chat-format = "&8[&b{tag}&8] &f{player}&7: &b{message}"
+# Minevates: guerra de clans semanal (docs/guerra-de-clas.md). Sexta 22h, inscricoes ate sexta 20h.
+guerra-taxa = 200.0
+guerra-max-clas = 3
+guerra-max-lutadores = 6

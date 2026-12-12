@@ -14,11 +14,26 @@ pub struct Config {
     pub home_delay: u32,
     /// How clan chat looks: `{tag}`, `{player}`, `{message}`.
     pub chat_format: String,
+    /// MINEVATES PATCH: weekly clan war (docs/guerra-de-clas.md). Entry fee, paid from the clan's bank.
+    pub guerra_taxa: f64,
+    /// MINEVATES PATCH: most clans in one war.
+    pub guerra_max_clas: usize,
+    /// MINEVATES PATCH: most fighters a clan brings.
+    pub guerra_max_lutadores: usize,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { language: "th".into(), max_members: 20, create_cost: 0.0, home_delay: 3, chat_format: "&8[&b{tag}&8] &f{player}&7: &b{message}".into() }
+        Config {
+            language: "th".into(),
+            max_members: 20,
+            create_cost: 0.0,
+            home_delay: 3,
+            chat_format: "&8[&b{tag}&8] &f{player}&7: &b{message}".into(),
+            guerra_taxa: 200.0,
+            guerra_max_clas: 3,
+            guerra_max_lutadores: 6,
+        }
     }
 }
 
@@ -28,6 +43,9 @@ impl Config {
         self.max_members = self.max_members.clamp(2, 500);
         self.create_cost = if self.create_cost.is_finite() { self.create_cost.max(0.0) } else { 0.0 };
         self.home_delay = self.home_delay.min(60);
+        self.guerra_taxa = if self.guerra_taxa.is_finite() { self.guerra_taxa.max(0.0) } else { 200.0 };
+        self.guerra_max_clas = self.guerra_max_clas.clamp(2, 20);
+        self.guerra_max_lutadores = self.guerra_max_lutadores.clamp(1, 50);
         if !self.chat_format.contains("{message}") {
             self.chat_format = Config::default().chat_format;
         }
@@ -88,6 +106,9 @@ pub struct Clan {
     /// MINEVATES PATCH: colour code of the tag in public chat (`&b`), chosen with /clan color.
     #[serde(default)]
     pub color: Option<String>,
+    /// MINEVATES PATCH: the clan's bank (pilas), for the war fee and its prizes.
+    #[serde(default)]
+    pub caixa: f64,
 }
 
 /// MINEVATES PATCH: colours a leader may pick for the tag (Portuguese name, English name, code).
@@ -141,6 +162,221 @@ pub fn clean_name(name: &str) -> Option<String> {
 #[serde(default)]
 pub struct Book {
     pub clans: Vec<Clan>,
+    /// MINEVATES PATCH: this week's clan war.
+    pub guerra: Guerra,
+}
+
+// ---- MINEVATES PATCH: weekly clan war ---------------------------------------------------
+
+/// Brasília (UTC-3, no daylight saving time).
+pub const FUSO: i64 = -3 * 3600;
+/// Friday: entries close at 20h, the fight is at 22h.
+pub const FECHA_HORA: i64 = 20;
+pub const LUTA_HORA: i64 = 22;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Inscrito {
+    pub tag: String,
+    /// What it paid (the fee may change during the week).
+    pub pago: f64,
+    /// Fighters the leader picked (names); empty = the first online.
+    pub escala: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Guerra {
+    /// Local day number of the Friday these entries are for.
+    pub sexta: i64,
+    pub inscritos: Vec<Inscrito>,
+    /// The result was given (prizes paid) or the war was called off.
+    pub encerrada: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Erro {
+    Fechada,
+    JaInscrito,
+    NaoInscrito,
+    Lotada,
+    SemCaixa(f64),
+    Cargo,
+    Escala(String),
+    Resultado,
+}
+
+/// Local day number and hour.
+pub fn local(now: u64) -> (i64, i64) {
+    let t = now as i64 + FUSO;
+    (t.div_euclid(86_400), t.rem_euclid(86_400) / 3600)
+}
+
+/// The Friday entries are for now, and whether entries are open (they close Friday 20h and
+/// open again on Saturday for the next Friday). Day 0 (1970-01-01) was a Thursday.
+pub fn sexta_alvo(now: u64) -> (i64, bool) {
+    let (dia, hora) = local(now);
+    let sexta = dia + (1 - dia).rem_euclid(7);
+    (sexta, !(dia == sexta && hora >= FECHA_HORA))
+}
+
+/// Date of a local day number, "dd/mm".
+pub fn data(dia: i64) -> String {
+    // Civil from days (Howard Hinnant)
+    let z = dia + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{d:02}/{m:02}")
+}
+
+/// Share of the pot for 1st, 2nd... by the number of clans in the war; the rest stays with
+/// the server (a money sink).
+pub fn divisao(clas: usize) -> &'static [f64] {
+    match clas {
+        0 | 1 => &[],
+        2 => &[0.9],
+        3 | 4 => &[0.6, 0.3],
+        _ => &[0.5, 0.25, 0.15],
+    }
+}
+
+impl Book {
+    /// Entries of an older Friday are dropped; what was paid for a war that never got a
+    /// result goes back to the banks.
+    pub fn virar_semana(&mut self, now: u64) -> Vec<(String, f64)> {
+        let (sexta, _) = sexta_alvo(now);
+        if self.guerra.sexta == sexta {
+            return Vec::new();
+        }
+        let mut devolvido = Vec::new();
+        if !self.guerra.encerrada {
+            for i in std::mem::take(&mut self.guerra.inscritos) {
+                if let Some(cl) = self.clans.iter_mut().find(|c| c.tag == i.tag) {
+                    cl.caixa += i.pago;
+                    devolvido.push((i.tag, i.pago));
+                }
+            }
+        }
+        self.guerra = Guerra { sexta, inscritos: Vec::new(), encerrada: false };
+        devolvido
+    }
+
+    fn cargo(&self, key: &str, min: Rank) -> Result<String, Erro> {
+        let cl = self.of(key).ok_or(Erro::Cargo)?;
+        if cl.rank_of(key) < Some(min) {
+            return Err(Erro::Cargo);
+        }
+        Ok(cl.tag.clone())
+    }
+
+    /// Leader or officer enters the clan, paying the fee from the bank.
+    pub fn inscrever(&mut self, key: &str, cfg: &Config, now: u64) -> Result<String, Erro> {
+        self.virar_semana(now);
+        let (_, aberta) = sexta_alvo(now);
+        let tag = self.cargo(key, Rank::Officer)?;
+        if !aberta || self.guerra.encerrada {
+            return Err(Erro::Fechada);
+        }
+        if self.guerra.inscritos.iter().any(|i| i.tag == tag) {
+            return Err(Erro::JaInscrito);
+        }
+        if self.guerra.inscritos.len() >= cfg.guerra_max_clas {
+            return Err(Erro::Lotada);
+        }
+        let cl = self.clans.iter_mut().find(|c| c.tag == tag).ok_or(Erro::Cargo)?;
+        if cl.caixa + 1e-9 < cfg.guerra_taxa {
+            return Err(Erro::SemCaixa(cl.caixa));
+        }
+        cl.caixa -= cfg.guerra_taxa;
+        self.guerra.inscritos.push(Inscrito { tag: tag.clone(), pago: cfg.guerra_taxa, escala: Vec::new() });
+        Ok(tag)
+    }
+
+    /// Leader or officer takes the entry back before entries close; the fee goes back.
+    pub fn sair(&mut self, key: &str, now: u64) -> Result<String, Erro> {
+        self.virar_semana(now);
+        let tag = self.cargo(key, Rank::Officer)?;
+        if !sexta_alvo(now).1 || self.guerra.encerrada {
+            return Err(Erro::Fechada);
+        }
+        let at = self.guerra.inscritos.iter().position(|i| i.tag == tag).ok_or(Erro::NaoInscrito)?;
+        let i = self.guerra.inscritos.remove(at);
+        if let Some(cl) = self.clans.iter_mut().find(|c| c.tag == tag) {
+            cl.caixa += i.pago;
+        }
+        Ok(tag)
+    }
+
+    /// The leader picks the fighters (members' names), up to the limit. Allowed until the fight.
+    pub fn escalar(&mut self, key: &str, nomes: &[String], cfg: &Config, now: u64) -> Result<Vec<String>, Erro> {
+        self.virar_semana(now);
+        let tag = self.cargo(key, Rank::Leader)?;
+        let cl = self.by_tag(&tag).ok_or(Erro::Cargo)?;
+        let mut escala: Vec<String> = Vec::new();
+        for n in nomes {
+            let m = cl.members.iter().find(|m| m.name.eq_ignore_ascii_case(n)).ok_or_else(|| Erro::Escala(n.clone()))?;
+            if !escala.contains(&m.name) {
+                escala.push(m.name.clone());
+            }
+        }
+        if escala.is_empty() || escala.len() > cfg.guerra_max_lutadores {
+            return Err(Erro::Escala(format!("de 1 a {}", cfg.guerra_max_lutadores)));
+        }
+        let i = self.guerra.inscritos.iter_mut().find(|i| i.tag == tag).ok_or(Erro::NaoInscrito)?;
+        i.escala = escala.clone();
+        Ok(escala)
+    }
+
+    /// An admin gives the result (clan tags, 1st first). The pot is split by `divisao` into
+    /// the winners' banks. Returns (tag, prize) per place.
+    pub fn resultado(&mut self, ordem: &[String], now: u64) -> Result<Vec<(String, f64)>, Erro> {
+        self.virar_semana(now);
+        if self.guerra.encerrada || self.guerra.inscritos.len() < 2 {
+            return Err(Erro::Resultado);
+        }
+        let parte = divisao(self.guerra.inscritos.len());
+        let pote: f64 = self.guerra.inscritos.iter().map(|i| i.pago).sum();
+        let mut tags = Vec::new();
+        for t in ordem.iter().take(parte.len()) {
+            let i = self.guerra.inscritos.iter().find(|i| i.tag.eq_ignore_ascii_case(t)).ok_or(Erro::Resultado)?;
+            if tags.contains(&i.tag) {
+                return Err(Erro::Resultado);
+            }
+            tags.push(i.tag.clone());
+        }
+        if tags.is_empty() {
+            return Err(Erro::Resultado);
+        }
+        let mut pago = Vec::new();
+        for (tag, p) in tags.iter().zip(parte) {
+            let v = (pote * p * 100.0).round() / 100.0;
+            if let Some(cl) = self.clans.iter_mut().find(|c| &c.tag == tag) {
+                cl.caixa += v;
+            }
+            pago.push((tag.clone(), v));
+        }
+        self.guerra.encerrada = true;
+        Ok(pago)
+    }
+
+    /// An admin calls the war off: every fee goes back.
+    pub fn cancelar(&mut self, now: u64) -> Vec<(String, f64)> {
+        self.virar_semana(now);
+        let mut out = Vec::new();
+        for i in std::mem::take(&mut self.guerra.inscritos) {
+            if let Some(cl) = self.clans.iter_mut().find(|c| c.tag == i.tag) {
+                cl.caixa += i.pago;
+                out.push((i.tag, i.pago));
+            }
+        }
+        self.guerra.encerrada = true;
+        out
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -180,7 +416,7 @@ impl Book {
         if self.of(leader).is_some() {
             return Err(Problem::InAClan);
         }
-        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None });
+        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None, caixa: 0.0 });
         Ok(())
     }
 
@@ -316,5 +552,98 @@ mod minevates_color_tests {
         assert_eq!(color_code("preto"), None);
         assert_eq!(color_code("&0"), None);
         assert_eq!(color_code("&k"), None);
+    }
+}
+
+#[cfg(test)]
+mod minevates_guerra_tests {
+    use super::*;
+
+    /// 2026-12-11 (a Friday) 12:00 local.
+    const SEXTA_12H: u64 = 1_796_990_400 + 3 * 3600;
+
+    fn livro() -> Book {
+        let mut b = Book::default();
+        for (tag, k) in [("AAA", "a"), ("BBB", "b"), ("CCC", "c"), ("DDD", "d")] {
+            b.create(tag, tag, k, k, 0).unwrap();
+            b.clans.last_mut().unwrap().caixa = 500.0;
+        }
+        b
+    }
+
+    #[test]
+    fn sexta_e_prazo() {
+        let (sexta, aberta) = sexta_alvo(SEXTA_12H);
+        assert_eq!(data(sexta), "11/12");
+        assert!(aberta);
+        // Friday 20h: closed, still this Friday's war
+        assert_eq!(sexta_alvo(SEXTA_12H + 8 * 3600), (sexta, false));
+        // Saturday: next Friday, open
+        assert_eq!(sexta_alvo(SEXTA_12H + 13 * 3600), (sexta + 7, true));
+        // Monday before: this Friday
+        assert_eq!(sexta_alvo(SEXTA_12H - 4 * 86_400).0, sexta);
+    }
+
+    #[test]
+    fn inscricao_taxa_e_limite() {
+        let cfg = Config::default();
+        let mut b = livro();
+        assert_eq!(b.inscrever("a", &cfg, SEXTA_12H), Ok("AAA".into()));
+        assert_eq!(b.by_tag("AAA").unwrap().caixa, 300.0);
+        assert_eq!(b.inscrever("a", &cfg, SEXTA_12H), Err(Erro::JaInscrito));
+        b.inscrever("b", &cfg, SEXTA_12H).unwrap();
+        b.inscrever("c", &cfg, SEXTA_12H).unwrap();
+        assert_eq!(b.inscrever("d", &cfg, SEXTA_12H), Err(Erro::Lotada));
+        // A plain member cannot; no money in the bank
+        b.join("DDD", "m", "M", 20).unwrap();
+        assert_eq!(b.sair("m", SEXTA_12H), Err(Erro::Cargo));
+        assert_eq!(b.sair("c", SEXTA_12H), Ok("CCC".into()));
+        assert_eq!(b.by_tag("CCC").unwrap().caixa, 500.0);
+        b.clans[3].caixa = 10.0;
+        assert_eq!(b.inscrever("d", &cfg, SEXTA_12H), Err(Erro::SemCaixa(10.0)));
+        // Closed after Friday 20h
+        assert_eq!(b.sair("b", SEXTA_12H + 8 * 3600), Err(Erro::Fechada));
+    }
+
+    #[test]
+    fn escala_so_do_lider_e_do_clan() {
+        let cfg = Config { guerra_max_lutadores: 2, ..Config::default() };
+        let mut b = livro();
+        b.join("AAA", "x", "Xis", 20).unwrap();
+        b.inscrever("a", &cfg, SEXTA_12H).unwrap();
+        assert_eq!(b.escalar("a", &["xis".into(), "a".into()], &cfg, SEXTA_12H), Ok(vec!["Xis".into(), "a".into()]));
+        assert_eq!(b.escalar("a", &["b".into()], &cfg, SEXTA_12H), Err(Erro::Escala("b".into())));
+        assert!(matches!(b.escalar("a", &["a".into(), "xis".into(), "a".into(), "Xis".into()], &cfg, SEXTA_12H), Ok(v) if v.len() == 2));
+        b.set_rank("a", "x", Rank::Officer).unwrap();
+        assert_eq!(b.escalar("x", &["a".into()], &cfg, SEXTA_12H), Err(Erro::Cargo));
+    }
+
+    #[test]
+    fn resultado_divide_o_pote() {
+        let cfg = Config::default();
+        let mut b = livro();
+        for k in ["a", "b", "c"] {
+            b.inscrever(k, &cfg, SEXTA_12H).unwrap();
+        }
+        assert_eq!(b.resultado(&["XXX".into()], SEXTA_12H), Err(Erro::Resultado));
+        // 3 clans: 60% and 30% of 600; 10% stays with the server
+        assert_eq!(b.resultado(&["bbb".into(), "AAA".into()], SEXTA_12H), Ok(vec![("BBB".into(), 360.0), ("AAA".into(), 180.0)]));
+        assert_eq!(b.by_tag("BBB").unwrap().caixa, 660.0);
+        assert_eq!(b.resultado(&["AAA".into()], SEXTA_12H), Err(Erro::Resultado), "only once");
+        // Next week starts clean, nothing given back for a war with a result
+        assert!(b.virar_semana(SEXTA_12H + 86_400).is_empty());
+        assert!(b.guerra.inscritos.is_empty());
+    }
+
+    #[test]
+    fn semana_sem_resultado_devolve() {
+        let cfg = Config::default();
+        let mut b = livro();
+        b.inscrever("a", &cfg, SEXTA_12H).unwrap();
+        assert_eq!(b.virar_semana(SEXTA_12H + 86_400), vec![("AAA".into(), 200.0)]);
+        assert_eq!(b.by_tag("AAA").unwrap().caixa, 500.0);
+        b.inscrever("a", &cfg, SEXTA_12H + 86_400).unwrap();
+        assert_eq!(b.cancelar(SEXTA_12H + 86_400), vec![("AAA".into(), 200.0)]);
+        assert_eq!(divisao(2), &[0.9]);
     }
 }

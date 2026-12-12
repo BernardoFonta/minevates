@@ -18,6 +18,8 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 - Não há mínimo de lutadores: um clã pode entrar com 2 contra 6, por conta e risco.
 - O clã vencedor ganha prêmios extras além das pilas (quais, a definir).
 - A arena será construída pela equipe.
+- A luta é toda sexta às 22h. As inscrições vão até sexta às 20h e reabrem no sábado para a sexta seguinte.
+- No máximo 3 clãs por guerra: quem se inscreve primeiro garante a vaga.
 
 ## Proposta (a confirmar)
 
@@ -42,8 +44,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 3. Vence o último clã com alguém vivo.
 4. Formato conforme o número de clãs:
    - 2 clãs: melhor de 3 rodadas.
-   - 3 ou 4 clãs: todos contra todos ao mesmo tempo.
-   - 5 ou mais: a decidir (chaves eliminatórias ou várias lutas).
+   - 3 clãs: todos contra todos ao mesmo tempo.
 
 ### Itens na morte
 
@@ -55,8 +56,9 @@ Como cada um luta com o próprio equipamento, o túmulo fica desligado na arena 
 |---|---|---|---|---|
 | 1 | cancelado, a taxa volta ao caixa | | | |
 | 2 | 90% | – | – | 10% |
-| 3 ou 4 | 60% | 30% | – | 10% |
-| 5 ou mais | 50% | 25% | 15% | 10% |
+| 3 | 60% | 30% | – | 10% |
+
+Se o limite de 3 clãs subir um dia, o código já divide assim: com 4 clãs, 60% e 30%; com 5 ou mais, 50%, 25% e 15%.
 
 Os 10% do servidor tiram dinheiro de circulação (docs/economia.md). O prêmio vai para o caixa do clã.
 
@@ -69,13 +71,20 @@ Os 10% do servidor tiram dinheiro de circulação (docs/economia.md). O prêmio 
 
 ## Em aberto
 
-1. Horário da sexta (20h?) e até quando vão as inscrições.
-2. Quais prêmios extras o vencedor ganha. Opções: tag de campeão da semana no nome até a próxima guerra, um item raro para cada lutador, um warp ou bandeira do clã no spawn.
-3. Formato com 5 ou mais clãs.
-4. Onde fica a arena. Ela precisa de pontos de início para até 6 clãs e de uma arquibancada para quem morre.
+1. Quais prêmios extras o vencedor ganha. Opções: tag de campeão da semana no nome até a próxima guerra, um item raro para cada lutador, um warp ou bandeira do clã no spawn.
+2. Onde fica a arena. Ela precisa de pontos de início para até 6 clãs e de uma arquibancada para quem morre.
 
 ## Fases
 
-1. Caixa do clã e inscrições com taxa, mais os avisos no Discord. Já movimenta a economia.
+1. Caixa do clã e inscrições com taxa, mais os avisos no Discord. Já movimenta a economia. **Pronta no código (plugin `clans`), falta subir no próximo reinício.** Enquanto a fase 3 não existe, a luta é conduzida pelos admins na arena, e o resultado é dado com `/guerra resultado <1º> [2º]`, que divide o prêmio nos caixas.
+
+   Comandos:
+   - `/clan caixa`, `/clan caixa depositar <valor>` e `/clan caixa sacar <valor>` (só o líder).
+   - `/guerra`: data, vagas, inscritos e escalas.
+   - `/guerra inscrever` e `/guerra sair`: líder ou oficial.
+   - `/guerra escalar <nicks>`: só o líder.
+   - `/guerra resultado <1º> [2º]` e `/guerra cancelar`: admin.
+   - Semana sem resultado: as taxas voltam sozinhas ao caixa no sábado.
+   - Clã desfeito: o caixa vai para o líder.
 2. Construção da arena, com PvP só nela.
 3. Luta automatizada: teleporte, contagem, eliminação, vencedor e prêmio.

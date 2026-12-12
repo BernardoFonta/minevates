@@ -746,6 +746,22 @@ impl Plugin for Eventos {
         Ok(())
     }
 
+    /// Outros plugins nossos (clans, guerra) usam o webhook daqui: `{"kind":"discord","texto":...}`.
+    fn handle_ipc_message(&self, _sender: String, message: Vec<u8>) -> Result<Vec<u8>, String> {
+        let v: serde_json::Value = serde_json::from_slice(&message).map_err(|e| e.to_string())?;
+        if v.get("kind").and_then(serde_json::Value::as_str) != Some("discord") {
+            return Err("kind desconhecido".into());
+        }
+        let texto: String = v.get("texto").and_then(serde_json::Value::as_str).unwrap_or_default().chars().take(1900).collect();
+        if texto.trim().is_empty() {
+            return Err("texto vazio".into());
+        }
+        let mut guard = try_lock().ok_or("ocupado")?;
+        let st = guard.as_mut().ok_or("nao carregado")?;
+        discord(st, &texto);
+        Ok(b"{\"ok\":true}".to_vec())
+    }
+
     fn on_unload(&self, _context: Context) -> Result<(), String> {
         if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
             if let Some(bar) = st.bar.take() {

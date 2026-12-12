@@ -14,7 +14,7 @@ use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
 use pumpkin_plugin_api::scheduler::SchedulerExt;
 use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
 
-use crate::defs::{self, Book, Config, Home, NS, Problem, Rank};
+use crate::defs::{self, Book, Config, Erro, Home, NS, Problem, Rank};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const P: &str = "&8[&bClans&8]&r ";
@@ -226,6 +226,17 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             }
             match st.book.disband(&me) {
                 Ok(clan) => {
+                    // MINEVATES PATCH: the bank (and a fee not yet spent) goes to the leader
+                    let mut total = clan.caixa;
+                    if let Some(at) = st.book.guerra.inscritos.iter().position(|i| i.tag == clan.tag) {
+                        let i = st.book.guerra.inscritos.remove(at);
+                        if !st.book.guerra.encerrada {
+                            total += i.pago;
+                        }
+                    }
+                    if total > 0.0 && c::game::money::deposit(&name, total).is_none() {
+                        c::log_info(&format!("clans: {total} pilas do caixa de [{}] nao chegaram a {name}", clan.tag));
+                    }
                     save(st);
                     for m in &clan.members {
                         if let Some(o) = c::game::online(server, &m.key) {
@@ -235,6 +246,49 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
                     Vec::new()
                 }
                 Err(e) => vec![problem(th, &e)],
+            }
+        }
+        // MINEVATES PATCH: the clan's bank
+        Some("caixa") => {
+            let Some(tag) = mine else { return vec![problem(th, &Problem::NotInAClan)] };
+            let valor = w.get(2).and_then(|v| v.replace(',', ".").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.01).map(|v| (v * 100.0).round() / 100.0);
+            match (w.get(1).map(|s| s.to_ascii_lowercase()).as_deref(), valor) {
+                (None, _) => {
+                    let saldo = st.book.by_tag(&tag).map_or(0.0, |cl| cl.caixa);
+                    vec![msg(th, &format!("&eCaixa do clan: &a{}", pilas(saldo)), &format!("&eCaixa do clan: &a{}", pilas(saldo))), "&7/clan caixa depositar <valor> &8| &7/clan caixa sacar <valor> &8(so o lider)".into()]
+                }
+                (Some("depositar"), Some(v)) => match c::game::money::withdraw(&name, v) {
+                    Some(Ok(_)) => {
+                        let saldo = st.book.clans.iter_mut().find(|cl| cl.tag == tag).map_or(0.0, |cl| {
+                            cl.caixa += v;
+                            cl.caixa
+                        });
+                        save(st);
+                        tell_clan(server, &st.book, &tag, &msg(false, "", &format!("&a{name} depositou {} no caixa &7(agora {})", pilas(v), pilas(saldo))));
+                        Vec::new()
+                    }
+                    Some(Err(tem)) => vec![msg(false, "", &format!("&cVoce tem so {}", pilas(tem)))],
+                    None => vec![msg(false, "", "&cO sistema de dinheiro (Basics) nao respondeu: tente de novo")],
+                },
+                (Some("sacar"), Some(v)) => {
+                    if st.book.of(&me).and_then(|cl| cl.rank_of(&me)) != Some(Rank::Leader) {
+                        return vec![msg(false, "", "&cSo o lider saca do caixa")];
+                    }
+                    let Some(cl) = st.book.clans.iter_mut().find(|cl| cl.tag == tag) else { return Vec::new() };
+                    if cl.caixa + 1e-9 < v {
+                        return vec![msg(false, "", &format!("&cO caixa tem so {}", pilas(cl.caixa)))];
+                    }
+                    cl.caixa -= v;
+                    if c::game::money::deposit(&name, v).is_none() {
+                        cl.caixa += v;
+                        return vec![msg(false, "", "&cO sistema de dinheiro (Basics) nao respondeu: tente de novo")];
+                    }
+                    let saldo = cl.caixa;
+                    save(st);
+                    tell_clan(server, &st.book, &tag, &msg(false, "", &format!("&e{name} sacou {} do caixa &7(agora {})", pilas(v), pilas(saldo))));
+                    Vec::new()
+                }
+                _ => vec![msg(false, "", "&f/clan caixa &7| &f/clan caixa depositar <valor> &7| &f/clan caixa sacar <valor>")],
             }
         }
         Some("info") => {
@@ -405,6 +459,139 @@ fn answer(sender: &CommandSender, server: &Server, w: &[String]) -> i32 {
     1
 }
 
+// ---- MINEVATES PATCH: weekly clan war (docs/guerra-de-clas.md) --------------------------
+
+fn pilas(v: f64) -> String {
+    if v.fract().abs() < 1e-9 { format!("{v:.0} pilas") } else { format!("{v:.2} pilas") }
+}
+
+/// Discord through the Eventos plugin (its webhook); nothing when it is not there.
+fn discord(texto: &str) {
+    let _ = c::ipc("eventos", &serde_json::json!({ "kind": "discord", "texto": texto }));
+}
+
+fn erro(e: &Erro, cfg: &Config) -> String {
+    let t = match e {
+        Erro::Fechada => "&cAs inscricoes desta guerra estao fechadas (fecham sexta as 20h; abrem de novo no sabado)".to_owned(),
+        Erro::JaInscrito => "&cSeu clan ja esta inscrito".to_owned(),
+        Erro::NaoInscrito => "&cSeu clan nao esta inscrito".to_owned(),
+        Erro::Lotada => format!("&cA guerra ja tem {} clans inscritos", cfg.guerra_max_clas),
+        Erro::SemCaixa(tem) => format!("&cA inscricao custa {} e o caixa tem {}. Deposite com /clan caixa depositar <valor>", pilas(cfg.guerra_taxa), pilas(*tem)),
+        Erro::Cargo => "&cSo o lider ou um oficial pode fazer isso (a escala, so o lider)".to_owned(),
+        Erro::Escala(n) => format!("&cEscala invalida: {n} (so membros do clan, ate {} nomes)", cfg.guerra_max_lutadores),
+        Erro::Resultado => "&cResultado invalido: use as tags dos clans inscritos, 1o primeiro (precisa de 2 ou mais inscritos)".to_owned(),
+    };
+    format!("{P}{t}")
+}
+
+fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) -> Vec<String> {
+    let now = c::now_secs();
+    let admin = c::has_perm(sender, &format!("{NS}:admin"));
+    let devolvido = st.book.virar_semana(now);
+    if !devolvido.is_empty() {
+        save(st);
+        for (tag, v) in &devolvido {
+            c::log_info(&format!("guerra sem resultado: {} devolvidos ao caixa de [{tag}]", pilas(*v)));
+        }
+    }
+    let p = c::sender_player(sender);
+    let me = p.as_ref().map(c::game::key).unwrap_or_default();
+    let (sexta, aberta) = defs::sexta_alvo(now);
+    let quando = format!("sexta {} as {}h", defs::data(sexta), defs::LUTA_HORA);
+    match w.first().map(|s| s.to_ascii_lowercase()).as_deref() {
+        None | Some("info") => {
+            let g = &st.book.guerra;
+            let mut out = vec![format!("{P}&6Guerra de clans: &f{quando}")];
+            out.push(if g.encerrada {
+                "&7Esta guerra ja terminou.".into()
+            } else if aberta {
+                format!("&7Inscricoes ate sexta as {}h: &f{} &7(caixa do clan). Vagas: &f{}/{}", defs::FECHA_HORA, pilas(st.cfg.guerra_taxa), g.inscritos.len(), st.cfg.guerra_max_clas)
+            } else {
+                "&7Inscricoes fechadas.".into()
+            });
+            for i in &g.inscritos {
+                out.push(format!("&8- &f[{}] &7escala: {}", i.tag, if i.escala.is_empty() { "a definir".to_owned() } else { i.escala.join(", ") }));
+            }
+            out.push("&7/guerra inscrever &8| &7/guerra sair &8| &7/guerra escalar <nicks> &8(lider, ate 6)".into());
+            if admin {
+                out.push("&7Admin: /guerra resultado <1o> [2o] &8| &7/guerra cancelar".into());
+            }
+            out
+        }
+        Some("inscrever") => match st.book.inscrever(&me, &st.cfg, now) {
+            Ok(tag) => {
+                save(st);
+                let n = st.book.guerra.inscritos.len();
+                let texto = format!("[{tag}] se inscreveu na guerra de clans de {quando} ({n}/{} vagas)", st.cfg.guerra_max_clas);
+                for o in server.get_all_players() {
+                    c::tell(&o, &format!("{P}&6{texto}"));
+                }
+                discord(&format!("⚔️ {texto}"));
+                Vec::new()
+            }
+            Err(e) => vec![erro(&e, &st.cfg)],
+        },
+        Some("sair") => match st.book.sair(&me, now) {
+            Ok(tag) => {
+                save(st);
+                tell_clan(server, &st.book, &tag, &format!("{P}&7A inscricao na guerra foi desfeita e a taxa voltou ao caixa"));
+                Vec::new()
+            }
+            Err(e) => vec![erro(&e, &st.cfg)],
+        },
+        Some("escalar") => match st.book.escalar(&me, &w[1..], &st.cfg, now) {
+            Ok(escala) => {
+                save(st);
+                let tag = st.book.of(&me).map(|cl| cl.tag.clone()).unwrap_or_default();
+                tell_clan(server, &st.book, &tag, &format!("{P}&aEscala da guerra: &f{}", escala.join(", ")));
+                Vec::new()
+            }
+            Err(e) => vec![erro(&e, &st.cfg)],
+        },
+        Some("resultado") if admin => match st.book.resultado(&w[1..], now) {
+            Ok(pago) => {
+                save(st);
+                let linhas: Vec<String> = pago.iter().enumerate().map(|(i, (tag, v))| format!("{}o [{tag}] +{} no caixa", i + 1, pilas(*v))).collect();
+                for o in server.get_all_players() {
+                    c::tell(&o, &format!("{P}&6Resultado da guerra de clans:"));
+                    for l in &linhas {
+                        c::tell(&o, &format!("&e{l}"));
+                    }
+                }
+                discord(&format!("🏆 Resultado da guerra de clans\n{}", linhas.join("\n")));
+                c::log_info(&format!("guerra: {}", linhas.join("; ")));
+                Vec::new()
+            }
+            Err(e) => vec![erro(&e, &st.cfg)],
+        },
+        Some("cancelar") if admin => {
+            let devolvido = st.book.cancelar(now);
+            save(st);
+            for (tag, v) in &devolvido {
+                tell_clan(server, &st.book, tag, &format!("{P}&7A guerra foi cancelada: {} voltaram ao caixa", pilas(*v)));
+            }
+            vec![format!("{P}&7Guerra cancelada, {} clan(s) reembolsado(s)", devolvido.len())]
+        }
+        _ => vec!["&7/guerra &8| &7/guerra inscrever &8| &7/guerra sair &8| &7/guerra escalar <nicks>".into()],
+    }
+}
+
+struct GuerraCmd;
+impl CommandHandler for GuerraCmd {
+    fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
+        let w = c::words(&args, "args");
+        let lines = {
+            let Some(mut guard) = try_lock() else { return Ok(0) };
+            let Some(st) = guard.as_mut() else { return Ok(0) };
+            guerra(st, &sender, &server, &w)
+        };
+        for line in lines {
+            c::reply(&sender, &line);
+        }
+        Ok(1)
+    }
+}
+
 struct Cmd;
 impl CommandHandler for Cmd {
     fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
@@ -452,6 +639,8 @@ impl Plugin for Clans {
         context.register_command(cmd, &format!("{NS}:use"));
         let chat = Command::new(&["cc".to_owned()], "Clan chat").then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(ChatCmd));
         context.register_command(chat, &format!("{NS}:use"));
+        let guerra = Command::new(&["guerra".to_owned()], "Guerra de clans").execute(GuerraCmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(GuerraCmd));
+        context.register_command(guerra, &format!("{NS}:use"));
         context.register_event_handler(OnHit, EventPriority::Normal, true)?;
         context.schedule_repeating_task(1, 1, on_tick);
         c::mark_running(VERSION);
