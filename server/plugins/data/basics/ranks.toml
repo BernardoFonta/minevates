@@ -20,7 +20,7 @@ after-hours = 0.0
 
 [groups.admin]
 default = false
-prefix = "&c[Admin] &r"
+prefix = "&4[Admin] &c"
 suffix = ""
 inherits = ["default"]
 permissions = []

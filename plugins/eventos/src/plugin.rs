@@ -286,6 +286,9 @@ fn barra(st: &mut State, server: &Server, agora: u64) {
             let lider = a.placar.top(1).first().map(|(n, v)| format!(" &8| &7lider: &f{n} &e({v})")).unwrap_or_default();
             format!(" &7({}){lider}", nome_minerio(m))
         }
+        // O desafio fica na barra: quem entrou depois do anuncio tambem ve
+        (Tipo::CorridaChat, _) => a.desafio.as_ref().map(|d| format!(" &8| &f{}", d.texto)).unwrap_or_default(),
+        (Tipo::DropDuplo, _) => " &8| &7cada minerio da +1".into(),
         _ => String::new(),
     };
     bar.set_title(c::color(&format!("&6{}{extra} &7- &f{:02}:{:02}", a.tipo.nome(), resta / 60, resta % 60)));

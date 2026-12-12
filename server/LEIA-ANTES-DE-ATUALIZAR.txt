@@ -101,7 +101,7 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `clans-0.10.1-minevates.wasm`
   sha256 `0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d`
 - `eventos-minevates.wasm`
-  sha256 `57a49b6d0ebfd08406d60b237435aed7475356f3ca97c3bd5405afd5dbb54297`
+  sha256 `6fad235bd7f9f5409544930004b4b387f832950da7ab558d6d59482cfdc5274d`
 - `graves-0.10.1-minevates.wasm`
   sha256 `7811c7d55d5aa9cd547b8a4788cbd9df0129f2e248090d1767a9f83b6b262556`
 - `login-0.10.1-minevates.wasm`
