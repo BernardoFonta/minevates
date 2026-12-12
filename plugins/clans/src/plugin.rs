@@ -710,6 +710,11 @@ impl Plugin for Clans {
         context.register_event_handler(OnHit, EventPriority::Normal, true)?;
         context.register_event_handler(OnJoin, EventPriority::Normal, true)?;
         context.schedule_repeating_task(1, 1, on_tick);
+        // MINEVATES PATCH: after a hotreload, who is already online gets the tag at once
+        context.schedule_delayed_task(20, |server: Server| {
+            let teams = try_lock().as_mut().and_then(|g| g.as_mut()).map(|st| team_commands(st, &server.get_all_players())).unwrap_or_default();
+            run_teams(&server, teams);
+        });
         c::mark_running(VERSION);
         Ok(())
     }
