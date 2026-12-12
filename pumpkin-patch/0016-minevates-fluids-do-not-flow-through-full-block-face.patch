@@ -1,0 +1,63 @@
+From 78d0d91e6c7fe284a9be22fbe513c47fee18faea Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 14:48:55 -0300
+Subject: [PATCH 16/16] minevates: fluids do not flow through full block faces
+
+Vanilla FlowingFluid.canPassThroughWall stops flow when either block closes
+the shared face, so a waterlogged stair holds water on its high back side.
+Pumpkin only checked whether the neighbour could be replaced.
+---
+ crates/pumpkin-core/src/block/fluid/flowing_trait.rs |  3 ++-
+ crates/pumpkin-core/src/block/fluid/pathfinder.rs    |  3 ++-
+ crates/pumpkin-core/src/block/fluid/physics.rs       | 10 ++++++++++
+ 3 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/block/fluid/flowing_trait.rs b/crates/pumpkin-core/src/block/fluid/flowing_trait.rs
+index 28764455..5c4bbe04 100644
+--- a/crates/pumpkin-core/src/block/fluid/flowing_trait.rs
++++ b/crates/pumpkin-core/src/block/fluid/flowing_trait.rs
+@@ -157,7 +157,8 @@ pub trait FlowingFluid: Send + Sync {
+         let below_pos = block_pos.down();
+         let below_state = world.get_block_state(&below_pos);
+         let below_block = Block::from_state_id(below_state.id);
+-        let is_hole = physics::can_be_replaced(below_state, below_block, fluid);
++        let is_hole = physics::can_be_replaced(below_state, below_block, fluid)
++            && !physics::face_blocks(world.get_block_state(block_pos), below_state, BlockDirection::Down);
+ 
+         // Try to flow down first
+         if is_hole {
+diff --git a/crates/pumpkin-core/src/block/fluid/pathfinder.rs b/crates/pumpkin-core/src/block/fluid/pathfinder.rs
+index 7d353756..1dc1b17c 100644
+--- a/crates/pumpkin-core/src/block/fluid/pathfinder.rs
++++ b/crates/pumpkin-core/src/block/fluid/pathfinder.rs
+@@ -47,7 +47,8 @@ pub fn get_spread<T: FlowingFluid + Sync + ?Sized>(
+         let side_fluid_props = fluid_impl.get_effective_props(fluid, side_state_id);
+ 
+         // Check if we can pass through (not a solid source block or waterlogged)
+-        if !physics::can_be_replaced(side_state, side_block, fluid)
++        if physics::face_blocks(world.get_block_state(block_pos), side_state, direction)
++            || !physics::can_be_replaced(side_state, side_block, fluid)
+             || side_fluid_props
+                 .as_ref()
+                 .is_some_and(|p| p.level == Level::L8 && p.falling != Falling::True)
+diff --git a/crates/pumpkin-core/src/block/fluid/physics.rs b/crates/pumpkin-core/src/block/fluid/physics.rs
+index a3726420..b521e4f5 100644
+--- a/crates/pumpkin-core/src/block/fluid/physics.rs
++++ b/crates/pumpkin-core/src/block/fluid/physics.rs
+@@ -54,3 +54,13 @@ pub fn can_be_replaced(block_state: &BlockState, block: &Block, fluid: &'static
+         // Only use PistonBehavior::Destroy if it didn't pass the checks above
+         || block_state.piston_behavior == pumpkin_data::block_state::PistonBehavior::Destroy
+ }
++
++/// MINEVATES PATCH: vanilla `FlowingFluid.canPassThroughWall`: no flow from `from` to its
++/// neighbour on `side` when either block closes that face (the high back of a waterlogged stair,
++/// the bottom of a waterlogged top slab). Pumpkin only asked whether the neighbour could be
++/// replaced, so water leaked through full faces. ponytail: two half faces that close the gap
++/// together (top slab beside bottom slab) still let it through; vanilla merges the shapes.
++#[must_use]
++pub fn face_blocks(from: &BlockState, to: &BlockState, side: pumpkin_data::BlockDirection) -> bool {
++    from.is_side_solid(side) || to.is_side_solid(side.opposite())
++}
+-- 
+2.55.0
+

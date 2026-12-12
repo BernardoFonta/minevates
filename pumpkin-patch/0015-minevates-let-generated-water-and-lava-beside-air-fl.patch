@@ -1,0 +1,101 @@
+From ccbf59041ba84fe04850aaa78148d93a928499f7 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 14:20:02 -0300
+Subject: [PATCH 15/16] minevates: let generated water and lava beside air flow
+
+Vanilla marks generated fluids for post-processing and ticks them when the
+chunk is done; Pumpkin never did, so cave and ravine water and lava hung
+still until a neighbour changed. Tick every fluid with air beside or below
+it in each chunk as it loads.
+---
+ crates/pumpkin-core/src/world/mod.rs      |  7 +++
+ crates/pumpkin-core/src/world/poi_scan.rs | 53 +++++++++++++++++++++++
+ 2 files changed, 60 insertions(+)
+
+diff --git a/crates/pumpkin-core/src/world/mod.rs b/crates/pumpkin-core/src/world/mod.rs
+index 9a7b95ce..c6cf2729 100644
+--- a/crates/pumpkin-core/src/world/mod.rs
++++ b/crates/pumpkin-core/src/world/mod.rs
+@@ -773,8 +773,15 @@ impl World {
+             .portal_poi
+             .lock()
+             .unwrap_or_else(std::sync::PoisonError::into_inner);
++        let mut fluids = Vec::new();
+         for chunk in chunks {
+             poi_scan::scan_chunk(&mut storage, &chunk);
++            fluids.extend(poi_scan::hanging_fluids(&chunk));
++        }
++        drop(storage);
++        // MINEVATES PATCH: let generated fluids beside air fall, see `hanging_fluids`
++        for (pos, fluid) in fluids {
++            self.schedule_fluid_tick(fluid, pos, fluid.flow.tick_delay, TickPriority::Normal);
+         }
+     }
+ 
+diff --git a/crates/pumpkin-core/src/world/poi_scan.rs b/crates/pumpkin-core/src/world/poi_scan.rs
+index 43cd3cc5..a9576a32 100644
+--- a/crates/pumpkin-core/src/world/poi_scan.rs
++++ b/crates/pumpkin-core/src/world/poi_scan.rs
+@@ -57,6 +57,59 @@ pub(crate) fn scan_chunk(storage: &mut PoiStorage, chunk: &ChunkData) {
+     }
+ }
+ 
++/// MINEVATES PATCH: fluids the generator left beside air (cave walls, ravines, cliffs). Vanilla
++/// marks them for post-processing and ticks them when the chunk is done, so they fall; Pumpkin
++/// never did, and they hung still until a block next to them changed. A fluid with air beside or
++/// below it, inside this chunk. ponytail: a neighbour in the next chunk is not looked at; scan the
++/// four edges through the world if hanging fluids remain along chunk borders.
++pub(crate) fn hanging_fluids(chunk: &ChunkData) -> Vec<(BlockPos, &'static pumpkin_data::fluid::Fluid)> {
++    use pumpkin_data::BlockState;
++    use pumpkin_data::fluid::Fluid;
++    let fluid_of = |id| Fluid::from_state_id(id).filter(|f| f.id != Fluid::EMPTY.id);
++    let air = |id| BlockState::from_id(id).is_air();
++    let palettes = chunk
++        .section
++        .block_sections
++        .read()
++        .unwrap_or_else(std::sync::PoisonError::into_inner);
++    let size = BlockPalette::SIZE as i32;
++    let height = palettes.len() as i32 * size;
++    let base_y = chunk.section.min_y / 16 * size;
++    let at = |x: i32, y: i32, z: i32| {
++        ((0..size).contains(&x) && (0..size).contains(&z) && (0..height).contains(&y))
++            .then(|| palettes[(y / size) as usize].get(x as usize, (y % size) as usize, z as usize))
++    };
++    let mut out = Vec::new();
++    for (i, palette) in palettes.iter().enumerate() {
++        // Needs a fluid, and air here or in the section below (the only other place a neighbour can be)
++        if !palette.contains_matching(|id| fluid_of(id).is_some())
++            || !(palette.contains_matching(air) || i > 0 && palettes[i - 1].contains_matching(air))
++        {
++            continue;
++        }
++        for y in 0..size {
++            for z in 0..size {
++                for x in 0..size {
++                    let Some(fluid) = fluid_of(palette.get(x as usize, y as usize, z as usize)) else {
++                        continue;
++                    };
++                    let ly = i as i32 * size + y;
++                    if [(x - 1, ly, z), (x + 1, ly, z), (x, ly, z - 1), (x, ly, z + 1), (x, ly - 1, z)]
++                        .iter()
++                        .any(|&(a, b, c)| at(a, b, c).is_some_and(air))
++                    {
++                        out.push((
++                            BlockPos(Vector3::new(chunk.x * size + x, base_y + ly, chunk.z * size + z)),
++                            fluid,
++                        ));
++                    }
++                }
++            }
++        }
++    }
++    out
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-- 
+2.55.0
+

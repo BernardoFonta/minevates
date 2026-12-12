@@ -13,7 +13,11 @@ Para gerar de novo, num Mac com `zig` (brew) e `cargo-zigbuild`:
     cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31 -p pumpkin
 
 O binário sai em `target/x86_64-unknown-linux-gnu/release/pumpkin` (cerca de
-25 minutos). O de 12/12/2026 com os patches 0001 a 0014 tem sha256
+25 minutos). O de 12/12/2026 com os patches 0001 a 0016 tem sha256
+`e23247b2ef6ec4dcda1d34cde7b9a1bb516679ba043d26320197406003d1f394`: 0015 faz escorrer
+a água e a lava que a geração deixou paradas ao lado de ar (cavernas, ravinas), na
+primeira vez que cada chunk carrega; 0016 não deixa fluido atravessar face cheia (escada
+ou laje com água segura o lado fechado). O anterior, com 0001 a 0014, tinha sha256
 `834642bc25a2d1895c4b25258ea361d16528a77d1e7e891c009d5a38f5b49e4f`: 0013 cancela o clique
 numa entidade que sumiu enquanto os plugins tratavam o clique (antes, panic "entity not found"
 derrubava o servidor, como em 10/12 e às 13h17 de 12/12), 0014 manda de novo a barra de XP
