@@ -15,3 +15,4 @@ backups/
 # Webhook do Discord do plugin eventos (segredo)
 webhook
 arena-cmds.json
+arena-escadas.json

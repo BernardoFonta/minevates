@@ -184,3 +184,23 @@ for (x, z, f) in [(-22, 8, "east"), (22, -8, "west"), (-8, -22, "south"), (8, 22
 fill(0, 209, 2, 0, 218, 2, "minecraft:ladder[facing=south]")
 json.dump(cmds, open("arena-cmds.json", "w"))
 print(len(cmds), "comandos")
+
+# ---- escadas de verdade entre os andares (pedido: "escadas em cada andar")
+def stairs(lanes, steps, y0, block):
+    # lanes: the 2 fixed coordinates of the lane; steps: list of (x, z) going up; y0: first step's y
+    for i, (x, z) in enumerate(steps):
+        y = y0 + i
+        f = {(0, -1): "north", (0, 1): "south", (-1, 0): "west", (1, 0): "east"}[
+            (steps[1][0] - steps[0][0], steps[1][1] - steps[0][1])]
+        fill(x, y + 1, z, x, y + 3, z, "minecraft:air")
+        setb(x, y, z, f"minecraft:{block}[facing={f}]")
+extra_start = len(cmds)
+# fosso (pe em y201) -> campanha (pe em y209): 8 degraus, y201..208
+for lane in (-22, -21):
+    stairs(None, [(lane, 20 - i) for i in range(8)], 201, "polished_blackstone_brick_stairs")
+    stairs(None, [(-lane, -20 + i) for i in range(8)], 201, "polished_blackstone_brick_stairs")
+# campanha (y209) -> muralha (piso 218, pe em 219): 10 degraus, y209..218
+for lane in (-22, -21):
+    stairs(None, [(1 + i, lane) for i in range(10)], 209, "stone_brick_stairs")
+    stairs(None, [(-1 - i, -lane) for i in range(10)], 209, "stone_brick_stairs")
+json.dump(cmds[extra_start:], open("arena-escadas.json", "w"))
