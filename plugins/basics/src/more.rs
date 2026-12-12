@@ -143,6 +143,25 @@ pub(crate) fn social_spy(st: &State, server: &Server, from: &str, to: &Player, m
 
 /// Public chat. Returns true when Basics handled the line (the server must not send its own).
 pub(crate) fn on_chat(st: &mut State, server: &Server, p: &Player, message: &str) -> bool {
+    chat_to(st, server, p, message, false)
+}
+
+/// MINEVATES PATCH: `/p` — the same line, only to players in the same world within
+/// `local-chat-radius` blocks, marked [Perto]; not sent to Discord.
+pub(crate) fn local_chat(st: &mut State, server: &Server, p: &Player, message: &str) {
+    chat_to(st, server, p, message, true);
+}
+
+/// Squared distance between two players in the same world, `None` in different worlds.
+fn dist2(a: &Player, b: &Player) -> Option<f64> {
+    (a.get_world().get_dimension() == b.get_world().get_dimension()).then(|| {
+        let (x, y, z) = a.get_position();
+        let (u, v, w) = b.get_position();
+        (x - u).powi(2) + (y - v).powi(2) + (z - w).powi(2)
+    })
+}
+
+fn chat_to(st: &mut State, server: &Server, p: &Player, message: &str, local: bool) -> bool {
     // Not logged in yet (Login): the line may be a password. Leave it to Login to cancel.
     if c::awaiting_login(p) {
         return false;
@@ -203,6 +222,9 @@ pub(crate) fn on_chat(st: &mut State, server: &Server, p: &Player, message: &str
         ("clan", clan),
     ];
     let colored = player_perm(p, "chat.color");
+    let format = if local { format!("&e[Perto] &r{format}") } else { format };
+    let radius2 = st.cfg.local_chat_radius.max(1.0).powi(2);
+    let mut heard = 0;
     for r in server.get_all_players() {
         let rk = key(&r.get_id());
         if rk != k && st.players.get(&rk).is_some_and(|rd| rd.ignored.contains(&k)) {
@@ -212,7 +234,21 @@ pub(crate) fn on_chat(st: &mut State, server: &Server, p: &Player, message: &str
         if rk != k && c::awaiting_login(&r) {
             continue;
         }
+        if local && rk != k && !dist2(p, &r).is_some_and(|d| d <= radius2) {
+            continue;
+        }
+        if rk != k {
+            heard += 1;
+        }
         r.send_system_message(chat_line(&format, &vars, message, colored), false);
+    }
+    if local {
+        if heard == 0 {
+            c::tell(p, &format!("&7Ninguem a menos de {} blocos ouviu. Fale no chat normal para todos.", st.cfg.local_chat_radius as u32));
+        }
+        c::log_info(&format!("<perto> {real}: {message}"));
+        let _ = c::ipc("blocklog", &serde_json::json!({ "kind": "chat", "name": real, "message": format!("[perto] {message}") }));
+        return true;
     }
     c::log_info(&format!("<chat> {real}: {message}"));
     // We cancel the game's chat event, so a Discord bridge never sees this line: hand it over.

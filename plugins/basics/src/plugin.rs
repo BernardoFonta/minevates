@@ -51,6 +51,7 @@ const COMMANDS: &[(&[&str], bool)] = &[
     (&["top"], false),
     (&["m", "pm", "whisper"], true),
     (&["r", "reply"], true),
+    (&["perto", "p"], true),
     (&["broadcast", "bc"], false),
     (&["fly"], false),
     (&["god"], false),
@@ -874,6 +875,15 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
                 st.reply.insert(key(&p.get_id()), key(&to.get_id()));
             }
             more::social_spy(st, server, &from_name, &to, &msg);
+            Vec::new()
+        }
+        "perto" => {
+            let p = need_player!();
+            let msg = rest(0);
+            if msg.is_empty() {
+                return say("usage", &[("arg", "/p <mensagem>".into())]);
+            }
+            more::local_chat(st, server, &p, &msg);
             Vec::new()
         }
         "broadcast" => {

@@ -117,6 +117,12 @@ no PR #4877). Por isso o servidor continua aceitando só o Minecraft 26.3.
   em combate. Depois do nome (tab e acima da cabeça) aparece ⚔ vermelho (ligado)
   ou ☮ verde (desligado): todo jogador entra num time do placar (`sem`, `sem_p`,
   `cla_<tag>`, `cla_<tag>_p`, `adm…`). Poção arremessada e lobo ainda passam.
+- `basics`: `/p <mensagem>` (ou `/perto`) fala só com quem está no mesmo mundo a até
+  `local-chat-radius` blocos (padrão 100), marcado `[Perto]`; não vai para o Discord e o
+  blocklog guarda como `[perto]`. O chat normal continua global. (`/s` é do `/tphere`.)
+- `clans`: fora de guerra a arena é aberta para visita; durante a guerra, quem não luta
+  recebe um aviso e um `/spawn` a cada 10 s (antes, a cada segundo, sempre, o que dava
+  flood porque o `/spawn` espera 3 s parado).
 - `graves`: quem não é o dono abre o túmulo como um baú (45 espaços) e pega só o
   que quiser; o resto fica. Só se tira da janela, não se põe. Um jogador por vez
   em cada túmulo (senão um item sairia duas vezes); a janela fecha a mais de 6
@@ -143,13 +149,13 @@ não tem cor de tag.
 Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 
 - `basics-0.10.1-minevates.wasm`
-  sha256 `fdc9d3f958b9bf384dc057fa0bad323913cab5dce2cf0080a3c687ab56fc4fbd`
+  sha256 `65ef9e3521449a5f19477d51f85ac7805035195f771e2036dce76067d77fffc5`
 - `blocklog-0.10.1-minevates.wasm`
   sha256 `8ea2f5296251850404e7d407a8dcfd249ed4ae31afffbfc2a881226a5f30ba24`
 - `claims-0.10.1-minevates.wasm`
   sha256 `d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445`
 - `clans-0.10.1-minevates.wasm`
-  sha256 `4bacd776d9ded25a01defd27ca05492c6694aacb0991c93e01eb1f1520b95e36`
+  sha256 `2924f48818e359c5f86c492d2fe738caebe775915ba8e57a2a5d924731d0eebd`
 - `eventos-minevates.wasm`
   sha256 `a54308330ac35aa81aecd01dde6f3f322589ce3345b5389ce2450cc856bdfa5f`
 - `graves-0.10.1-minevates.wasm`

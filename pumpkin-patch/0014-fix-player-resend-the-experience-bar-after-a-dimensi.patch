@@ -1,0 +1,30 @@
+From 4512a235ed0e5d5ad37a8c981f16d6d4a63d4bf4 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 13:44:22 -0300
+Subject: [PATCH 14/14] fix(player): resend the experience bar after a
+ dimension change
+
+The respawn packet resets the client's XP bar; vanilla resends it after a
+dimension change, Pumpkin only on the next level change.
+---
+ crates/pumpkin-core/src/entity/player.rs | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/crates/pumpkin-core/src/entity/player.rs b/crates/pumpkin-core/src/entity/player.rs
+index eb2bf9c8..69c92184 100644
+--- a/crates/pumpkin-core/src/entity/player.rs
++++ b/crates/pumpkin-core/src/entity/player.rs
+@@ -5282,6 +5282,10 @@ impl Player {
+                 self.on_screen_handler_opened(&self.player_screen_handler);
+ 
+                 self.send_health();
++                // MINEVATES PATCH: the respawn packet gives the client a new player with an empty
++                // XP bar; vanilla resends it after a dimension change (lastSentExp = -1), Pumpkin
++                // only sent it on the next level change, so the XP looked lost after a portal.
++                self.last_sent_xp.store(-1, Ordering::Relaxed);
+ 
+                 new_world.send_world_info(&player);
+                 new_world.send_center_chunk(&player).await;
+-- 
+2.55.0
+

@@ -149,6 +149,8 @@ pub struct Config {
     /// Public chat format: {prefix} {name} {suffix} {message}. Empty = leave chat to the server
     /// (no rank prefix, /ignore does not hide public chat).
     pub chat_format: String,
+    /// MINEVATES PATCH: `/p` (perto) reaches players in the same world within this many blocks.
+    pub local_chat_radius: f64,
     /// Lines sent to a player on join: {name} {online}.
     pub motd: Vec<String>,
     /// Lines broadcast in turn every `announce-interval` seconds (0 or empty = off).
@@ -225,6 +227,7 @@ impl Default for Config {
             rtp_cost: 0.0,
             msg_format: "&7[&f{from} &7-> &f{to}&7] &f{message}".into(),
             chat_format: "{prefix}{name}{suffix}&7: &f{message}".into(),
+            local_chat_radius: 100.0,
             motd: Vec::new(),
             announcements: Vec::new(),
             announce_interval: 600,

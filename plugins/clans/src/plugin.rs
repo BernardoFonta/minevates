@@ -49,6 +49,8 @@ struct State {
     /// MINEVATES PATCH: who shot each arrow or trident (Pumpkin names the projectile as the
     /// damager), with the tick, so /pvp and friendly fire hold for bows too.
     tiros: HashMap<i32, (i32, u64)>,
+    /// Last time each visitor was sent out of the arena (one warning per `EXPULSA_SEG`).
+    expulsos: HashMap<String, u64>,
 }
 
 /// MINEVATES PATCH: an arrow still flying after this long is forgotten (its hit counts as the arrow's).
@@ -760,12 +762,17 @@ impl Feito {
 }
 
 const A: &str = "&8[&6Guerra&8]&r ";
+const EXPULSA_SEG: u64 = 10;
 
 fn arena_tick(st: &mut State, server: &Server) -> Feito {
     let mut f = Feito::default();
     let now = c::now_secs();
     let a = st.cfg.arena.clone();
-    // Nobody but fighters standing (and admins) stays in the arena, however they got in
+    // During a war nobody but fighters standing (and admins) stays in the arena, however they got
+    // in; outside a war it is open to visit. The /spawn of basics waits `teleport-delay` seconds
+    // standing still, so this ran every second (warning plus "wait 3s") and a visitor who moved
+    // never left: one warning and one /spawn per EXPULSA_SEG.
+    st.expulsos.retain(|_, t| now < *t + EXPULSA_SEG);
     let players = server.get_all_players();
     for p in &players {
         let k = c::game::key(p);
@@ -779,9 +786,10 @@ fn arena_tick(st: &mut State, server: &Server) -> Feito {
                     f.todos.push(format!("{A}&c[{tag}] foi eliminado"));
                 }
             }
-        } else if dentro && !lutando && !p.has_permission(&format!("{NS}:admin")) {
-            c::tell(p, &format!("{A}&cA arena e so para quem esta lutando. Assista da arquibancada."));
+        } else if dentro && !lutando && st.luta.is_some() && !st.expulsos.contains_key(&k) && !p.has_permission(&format!("{NS}:admin")) {
+            c::tell(p, &format!("{A}&cDurante a guerra a arena e so para quem esta lutando. Assista da arquibancada."));
             f.cmds.push(format!("spawn {}", p.get_name()));
+            st.expulsos.insert(k, now);
         }
     }
     // Who is called but offline is out
@@ -1058,7 +1066,7 @@ impl Plugin for Clans {
         let cfg = c::load_config::<Config>("config.toml").cleaned();
         let book: Book = c::load_json(FILE).unwrap_or_default();
         c::log_info(&format!("{} clan(s)", book.clans.len()));
-        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new(), luta: None, luta_feita: 0, tiros: HashMap::new() });
+        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new(), luta: None, luta_feita: 0, tiros: HashMap::new(), expulsos: HashMap::new() });
         let cmd = Command::new(&["clan".to_owned(), NS.to_owned()], "Clans").execute(Cmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
         context.register_command(cmd, &format!("{NS}:use"));
         let chat = Command::new(&["cc".to_owned()], "Clan chat").then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(ChatCmd));

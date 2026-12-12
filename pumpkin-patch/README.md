@@ -13,8 +13,11 @@ Para gerar de novo, num Mac com `zig` (brew) e `cargo-zigbuild`:
     cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31 -p pumpkin
 
 O binário sai em `target/x86_64-unknown-linux-gnu/release/pumpkin` (cerca de
-25 minutos). O de 12/12/2026 com os patches 0001 a 0012 tem sha256
-`9139c83a0351c485825cd87b8be9afc85ac9dcea7d84c80b8dbb2c067b745149`: 0011 mostra
+25 minutos). O de 12/12/2026 com os patches 0001 a 0014 tem sha256
+`834642bc25a2d1895c4b25258ea361d16528a77d1e7e891c009d5a38f5b49e4f`: 0013 cancela o clique
+numa entidade que sumiu enquanto os plugins tratavam o clique (antes, panic "entity not found"
+derrubava o servidor, como em 10/12 e às 13h17 de 12/12), 0014 manda de novo a barra de XP
+depois de trocar de mundo (parecia que o XP sumia no portal). 0011 mostra
 a boia da vara de pesca, 0012 grava a lista de portais no salvamento automático
 e relê os chunks perto do destino antes de procurar (portal duplicado depois de
 um Kill). O de 10h12 (0001 a 0010) tinha
