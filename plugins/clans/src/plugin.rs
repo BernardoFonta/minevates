@@ -8,10 +8,12 @@ use std::sync::Mutex;
 use mcsv_common as c;
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
-use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, EventPriority, FromIntoEvent};
+use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, PlayerJoinEvent, EventPriority, FromIntoEvent};
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
+use pumpkin_plugin_api::player::Player;
 use pumpkin_plugin_api::scheduler::SchedulerExt;
+use pumpkin_plugin_api::wit::pumpkin::plugin::server::CommandSender as ServerSender;
 use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
 
 use crate::defs::{self, Book, Config, Erro, Home, NS, Problem, Rank};
@@ -36,6 +38,10 @@ struct State {
     tick: u64,
     /// MINEVATES PATCH: tick of the last PvP hit per player (combat tag, no /clan home).
     combat: HashMap<String, u64>,
+    /// MINEVATES PATCH: teams made in this run (name → prefix) and each player's team, so the
+    /// `team` commands run only on a change. Pumpkin forgets teams at a restart.
+    teams: HashMap<String, String>,
+    team_of: HashMap<String, String>,
 }
 
 /// MINEVATES PATCH: 15 s, the same as `combat-tag-seconds` in Basics.
@@ -420,6 +426,62 @@ fn on_tick(server: Server) {
     }
 }
 
+/// MINEVATES PATCH: the `team` commands that put these players in the team of their clan tag
+/// (see `defs::team_for`); only what changed. Admins (Basics `/eco`) get `[Admin]` too; this
+/// replaced equipe.sk. Runs at a join and after every /clan command, never on a timer.
+fn team_commands(st: &mut State, players: &[Player]) -> Vec<String> {
+    let mut out = Vec::new();
+    for p in players {
+        let k = c::game::key(p);
+        let clan = st.book.of(&k).map(|cl| (cl.tag.as_str(), cl.color.as_deref()));
+        let want = defs::team_for(clan, p.has_permission("basics:command.eco"));
+        let name = p.get_name();
+        if let Some((team, prefix)) = &want
+            && st.teams.get(team) != Some(prefix)
+        {
+            if !st.teams.contains_key(team) {
+                out.push(format!("team add {team}"));
+                if team.starts_with("adm") {
+                    out.push(format!("team modify {team} color red"));
+                }
+            }
+            out.push(format!("team modify {team} prefix {prefix}"));
+            st.teams.insert(team.clone(), prefix.clone());
+        }
+        let want = want.map(|(team, _)| team);
+        if st.team_of.get(&k) != want.as_ref() {
+            match want {
+                Some(team) => {
+                    out.push(format!("team join {team} {name}"));
+                    st.team_of.insert(k, team);
+                }
+                None => {
+                    out.push(format!("team leave {name}"));
+                    st.team_of.remove(&k);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Outside the lock: a command runs before `execute_command` returns.
+fn run_teams(server: &Server, commands: Vec<String>) {
+    for command in commands {
+        server.execute_command(&command, ServerSender::Console);
+    }
+}
+
+/// MINEVATES PATCH: the tag shows from the join (Pumpkin forgets teams at a restart).
+struct OnJoin;
+impl EventHandler<PlayerJoinEvent> for OnJoin {
+    fn handle(&self, server: Server, e: Data<PlayerJoinEvent>) -> Data<PlayerJoinEvent> {
+        let teams = try_lock().as_mut().and_then(|g| g.as_mut()).map(|st| team_commands(st, std::slice::from_ref(&e.player))).unwrap_or_default();
+        run_teams(&server, teams);
+        e
+    }
+}
+
 type Data<E> = <E as FromIntoEvent>::Data;
 
 /// Members of one clan do not hurt each other (unless the clan allows it).
@@ -448,11 +510,14 @@ impl EventHandler<EntityDamageByEntityEvent> for OnHit {
 }
 
 fn answer(sender: &CommandSender, server: &Server, w: &[String]) -> i32 {
-    let lines = {
+    let (lines, teams) = {
         let Some(mut guard) = try_lock() else { return 0 };
         let Some(st) = guard.as_mut() else { return 0 };
-        run(st, sender, server, w)
+        let lines = run(st, sender, server, w);
+        // A command may change anyone's clan (kick, disband, colour): check who is online
+        (lines, team_commands(st, &server.get_all_players()))
     };
+    run_teams(server, teams);
     for line in lines {
         c::reply(sender, &line);
     }
@@ -635,7 +700,7 @@ impl Plugin for Clans {
         let cfg = c::load_config::<Config>("config.toml").cleaned();
         let book: Book = c::load_json(FILE).unwrap_or_default();
         c::log_info(&format!("{} clan(s)", book.clans.len()));
-        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new() });
+        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new() });
         let cmd = Command::new(&["clan".to_owned(), NS.to_owned()], "Clans").execute(Cmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
         context.register_command(cmd, &format!("{NS}:use"));
         let chat = Command::new(&["cc".to_owned()], "Clan chat").then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(ChatCmd));
@@ -643,6 +708,7 @@ impl Plugin for Clans {
         let guerra = Command::new(&["guerra".to_owned()], "Guerra de clans").execute(GuerraCmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(GuerraCmd));
         context.register_command(guerra, &format!("{NS}:use"));
         context.register_event_handler(OnHit, EventPriority::Normal, true)?;
+        context.register_event_handler(OnJoin, EventPriority::Normal, true)?;
         context.schedule_repeating_task(1, 1, on_tick);
         c::mark_running(VERSION);
         Ok(())

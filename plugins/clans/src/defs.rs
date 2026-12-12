@@ -137,6 +137,26 @@ pub fn color_code(input: &str) -> Option<&'static str> {
     COLORS.iter().find(|(pt, en, code)| *pt == w || *en == w || &code[1..] == w).map(|(_, _, code)| *code)
 }
 
+/// MINEVATES PATCH: the scoreboard team that shows a player's clan tag (and `[Admin]`) in the tab
+/// list and above the head: its name and its prefix as JSON text. `None`: no team.
+pub fn team_for(clan: Option<(&str, Option<&str>)>, admin: bool) -> Option<(String, String)> {
+    let color = |code: Option<&str>| match COLORS.iter().find(|(_, _, c)| Some(*c) == code).map_or("aqua", |(_, en, _)| *en) {
+        "purple" => "dark_purple",
+        "pink" => "light_purple",
+        en => en,
+    };
+    let admin_part = r#"{"text":"[Admin] ","color":"dark_red"}"#;
+    match (clan, admin) {
+        (None, false) => None,
+        (None, true) => Some(("admin".into(), format!(r#"[{admin_part}]"#))),
+        (Some((tag, code)), adm) => {
+            let tag_part = format!(r#"{{"text":"[{tag}] ","color":"{}"}}"#, color(code));
+            let low = tag.to_ascii_lowercase();
+            Some(if adm { (format!("adm_{low}"), format!("[{admin_part},{tag_part}]")) } else { (format!("cla_{low}"), format!("[{tag_part}]")) })
+        }
+    }
+}
+
 impl Clan {
     pub fn member(&self, key: &str) -> Option<&Member> {
         self.members.iter().find(|m| m.key == key)
@@ -493,6 +513,18 @@ pub fn chat_line(cfg: &Config, tag: &str, player: &str, message: &str) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn teams() {
+        assert_eq!(team_for(None, false), None);
+        assert_eq!(team_for(None, true).unwrap().0, "admin");
+        let (name, prefix) = team_for(Some(("AB1", Some("&5"))), false).unwrap();
+        assert_eq!(name, "cla_ab1");
+        assert_eq!(prefix, r#"[{"text":"[AB1] ","color":"dark_purple"}]"#);
+        let (name, prefix) = team_for(Some(("AB1", None)), true).unwrap();
+        assert_eq!(name, "adm_ab1");
+        assert!(prefix.starts_with(r#"[{"text":"[Admin] ""#) && prefix.contains(r#""color":"aqua""#));
+    }
 
     #[test]
     fn tags_and_names() {

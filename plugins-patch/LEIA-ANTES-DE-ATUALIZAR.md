@@ -21,6 +21,12 @@ com `broadcast`, `save-all`. Fora do horário, só correção urgente, com aviso
   Sem cor, o comando lista as opções. A cor fica gravada em `clans.json`,
   campo `color` de cada clan. Preto e cinza-escuro ficaram de fora porque
   não dá para ler no chat.
+- `clans`: a tag do clan aparece no tab e acima da cabeça, por times do placar
+  (`/team`) que o plugin cria e atualiza quando o jogador entra e depois de
+  cada `/clan`. Admins (permissão `basics:command.eco`) ficam com `[Admin]` ou
+  `[Admin] [TAG]` e nome vermelho; isso substituiu o `scripts/equipe.sk`, que
+  deve ser apagado do painel. O Pumpkin esquece os times ao reiniciar e o
+  plugin refaz cada um quando o jogador entra.
 - `basics`: mostra a tag do clan no chat público, na cor escolhida (verde-água
   se o clan não escolheu). O `chat-format` em `plugins/data/basics/config.toml`
   usa a variável `{clan}`, que vira `[TAG] ` para quem está em um clan e fica
@@ -99,7 +105,7 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `claims-0.10.1-minevates.wasm`
   sha256 `d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445`
 - `clans-0.10.1-minevates.wasm`
-  sha256 `0c1d4bdfcb62fc474f46190707906fa4beae3cdf8420e0d765cf0f120293162d`
+  sha256 `e4de1910fb2eeaf6d7bb169a234c8304c8f1350a4422e28c096aad1e15f9e1dd`
 - `eventos-minevates.wasm`
   sha256 `6fad235bd7f9f5409544930004b4b387f832950da7ab558d6d59482cfdc5274d`
 - `graves-0.10.1-minevates.wasm`
