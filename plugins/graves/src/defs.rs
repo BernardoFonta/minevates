@@ -24,11 +24,33 @@ pub struct Config {
     pub public_minutes: u32,
     /// Armor and the off hand go into the grave too, as in the game.
     pub take_armor: bool,
+    /// MINEVATES PATCH: areas with no graves (the clan war arena): who dies there drops
+    /// everything as in plain Minecraft.
+    pub sem_tumulo: Vec<Area>,
+}
+
+/// MINEVATES PATCH: a box of columns, corners included, in one world.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Area {
+    pub nome: String,
+    pub mundo: String,
+    pub x1: i32,
+    pub z1: i32,
+    pub x2: i32,
+    pub z2: i32,
+}
+
+impl Area {
+    pub fn contem(&self, mundo: &str, x: f64, z: f64) -> bool {
+        let (x, z) = (x.floor() as i32, z.floor() as i32);
+        self.mundo == mundo && (self.x1.min(self.x2)..=self.x1.max(self.x2)).contains(&x) && (self.z1.min(self.z2)..=self.z1.max(self.z2)).contains(&z)
+    }
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { language: "th".into(), expire_minutes: 120, public_minutes: 30, take_armor: true }
+        Config { language: "th".into(), expire_minutes: 120, public_minutes: 30, take_armor: true, sem_tumulo: Vec::new() }
     }
 }
 
@@ -137,6 +159,24 @@ pub fn nearest_openable(graves: &[Grave], cfg: &Config, player: &str, admin: boo
         .filter(|g| g.world == world && d2(g) <= max * max && g.may_open(cfg, player, admin, now))
         .min_by(|a, b| d2(a).total_cmp(&d2(b)))
         .map(|g| g.id)
+}
+
+#[cfg(test)]
+mod minevates_area_tests {
+    use super::Area;
+
+    #[test]
+    fn area_sem_tumulo() {
+        let a = Area { nome: "arena".into(), mundo: "minecraft:overworld".into(), x1: 10, z1: -5, x2: -10, z2: 5 };
+        assert!(a.contem("minecraft:overworld", 0.5, 0.5));
+        assert!(a.contem("minecraft:overworld", 10.9, -5.0), "corners count");
+        assert!(a.contem("minecraft:overworld", -10.0, 5.99));
+        assert!(!a.contem("minecraft:overworld", 11.0, 0.0));
+        assert!(!a.contem("minecraft:overworld", -10.01, 0.0));
+        assert!(!a.contem("minecraft:the_nether", 0.0, 0.0));
+        let cfg: super::Config = toml::from_str("[[sem-tumulo]]\nnome = \"arena\"\nmundo = \"minecraft:overworld\"\nx1 = 1\nz1 = 2\nx2 = 3\nz2 = 4\n").unwrap();
+        assert_eq!(cfg.sem_tumulo.len(), 1);
+    }
 }
 
 #[cfg(test)]

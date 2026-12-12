@@ -97,6 +97,12 @@ fn died(st: &mut State, p: &Player) {
     if matches!(world.get_game_rule(GameRule::KeepInventory), GameRuleValue::Bool(true)) {
         return;
     }
+    // MINEVATES PATCH: no grave in the arena; the game drops the items
+    let pos = p.get_position();
+    let dim = world.get_dimension();
+    if st.cfg.sem_tumulo.iter().any(|a| a.contem(&dim, pos.0, pos.2)) {
+        return;
+    }
     let mut slots: Vec<u8> = (0u8..36).collect();
     if st.cfg.take_armor {
         slots.extend([HEAD, CHEST, LEGS, FEET, OFF_HAND]);
@@ -114,7 +120,6 @@ fn died(st: &mut State, p: &Player) {
     if items.is_empty() {
         return;
     }
-    let pos = p.get_position();
     st.yard.next_id += 1;
     let grave = Grave { id: st.yard.next_id, owner: c::game::key(p), owner_name: p.get_name(), world: world.get_dimension(), x: pos.0, y: defs::grave_y(pos.1, world.get_min_y()), z: pos.2, made: c::now_secs(), items };
     st.yard.graves.push(grave.clone());
@@ -268,6 +273,23 @@ fn on_tick(server: Server) {
             save(st);
         }
         look_around(st, &server);
+    }
+    if st.tick >= 40 && st.tick % 200 == 0 {
+        sweep_orphans(st, &server);
+    }
+}
+
+/// MINEVATES PATCH: grave entities nothing tracks any more, around players. The start-up sweep
+/// only reaches loaded chunks and `sweep_near` only the skull's spot, so a label (0.9 above it)
+/// left by an earlier run, or a part whose chunk was unloaded when it was hidden, stayed forever.
+fn sweep_orphans(st: &State, server: &Server) {
+    let tracked: std::collections::HashSet<i64> = st.shown.values().flat_map(|s| s.entities.iter().map(|e| i64::from(e.get_id()))).collect();
+    for p in server.get_all_players() {
+        for e in p.as_entity().get_nearby_entities(SHOW, SHOW, SHOW) {
+            if e.get_custom_data(NS, "part").is_some() && !tracked.contains(&i64::from(e.get_id())) {
+                e.remove();
+            }
+        }
     }
 }
 

@@ -17,3 +17,6 @@ serde_json.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies]
 pumpkin-plugin-api.workspace = true
 mcsv-common.workspace = true
+
+[dev-dependencies]
+toml.workspace = true

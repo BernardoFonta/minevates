@@ -11,6 +11,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 - Arena fixa, com PvP ligado só dentro dela.
 - Inscrição durante a semana, paga com o caixa do clã.
 - Cada clã luta com a própria armadura e os próprios equipamentos. Nada de kit igual: o equipamento faz parte da disputa.
+- Quem morre na arena perde os itens, que caem no chão como no jogo normal. Ali não aparece túmulo.
 - No máximo 6 membros de cada clã por guerra.
 - O prêmio é o total das inscrições, dividido conforme o número de clãs inscritos.
 - Inscrição começa em 200 pilas e sobe com o tempo. O valor fica configurável, para os admins ajustarem sem mexer no código.
@@ -48,7 +49,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 
 ### Itens na morte
 
-Como cada um luta com o próprio equipamento, o túmulo fica desligado na arena e ninguém perde itens ao morrer: o inventário fica com o jogador. O custo da luta é o desgaste do equipamento. Isso evita que o clã vencedor saqueie o perdedor e torne a semana seguinte injusta.
+Decidido: quem morre na arena perde tudo, como no Minecraft normal. Os itens caem no chão e podem ser pegos. A diferença é que na arena não aparece túmulo. O plugin `graves` tem a opção `sem-tumulo` com os cantos da arena, a preencher quando ela estiver pronta.
 
 ### Prêmio
 
