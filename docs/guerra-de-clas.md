@@ -13,6 +13,11 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 - Cada clã luta com a própria armadura e os próprios equipamentos. Nada de kit igual: o equipamento faz parte da disputa.
 - No máximo 6 membros de cada clã por guerra.
 - O prêmio é o total das inscrições, dividido conforme o número de clãs inscritos.
+- Inscrição começa em 200 pilas e sobe com o tempo. O valor fica configurável, para os admins ajustarem sem mexer no código.
+- Quando há mais de 6 membros online, o líder escolhe quem luta.
+- Não há mínimo de lutadores: um clã pode entrar com 2 contra 6, por conta e risco.
+- O clã vencedor ganha prêmios extras além das pilas (quais, a definir).
+- A arena será construída pela equipe.
 
 ## Proposta (a confirmar)
 
@@ -32,7 +37,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 
 ### Sexta à noite
 
-1. Na hora marcada, até 6 membros online de cada clã inscrito são levados para a arena, cada clã para o seu ponto de início. Se houver mais de 6 online, o líder escolhe quem vai (o modo de escolher está em aberto).
+1. Na hora marcada, até 6 membros online de cada clã inscrito são levados para a arena, cada clã para o seu ponto de início. Se houver mais de 6 online, o líder escolhe quem vai, por exemplo com `/guerra escalar <nick>` antes da hora, até 6 nomes. Sem escala feita, vão os 6 primeiros que estiverem online.
 2. Contagem regressiva, depois luta. Morreu, sai da rodada e vai para a arquibancada.
 3. Vence o último clã com alguém vivo.
 4. Formato conforme o número de clãs:
@@ -64,12 +69,10 @@ Os 10% do servidor tiram dinheiro de circulação (docs/economia.md). O prêmio 
 
 ## Em aberto
 
-1. Valor da inscrição. Com 200 pilas e 4 clãs, o prêmio total seria de 720 pilas.
-2. Horário da sexta (20h?) e até quando vão as inscrições.
-3. Número mínimo de lutadores. Um clã com 2 online pode enfrentar outro com 6?
-4. Como o líder escolhe os 6 quando há mais membros online.
-5. Prêmio extra além de pilas, por exemplo tag de campeão da semana.
-6. Onde fica a arena e quem constrói.
+1. Horário da sexta (20h?) e até quando vão as inscrições.
+2. Quais prêmios extras o vencedor ganha. Opções: tag de campeão da semana no nome até a próxima guerra, um item raro para cada lutador, um warp ou bandeira do clã no spawn.
+3. Formato com 5 ou mais clãs.
+4. Onde fica a arena. Ela precisa de pontos de início para até 6 clãs e de uma arquibancada para quem morre.
 
 ## Fases
 
