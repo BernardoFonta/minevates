@@ -20,6 +20,8 @@ pub struct Config {
     pub guerra_min_clas: usize,
     /// MINEVATES PATCH: most fighters a clan brings.
     pub guerra_max_lutadores: usize,
+    /// MINEVATES PATCH: the arena (docs/arena.md); see `arena.rs`.
+    pub arena: crate::arena::ArenaCfg,
 }
 
 impl Default for Config {
@@ -33,6 +35,7 @@ impl Default for Config {
             guerra_taxa: 200.0,
             guerra_min_clas: 2,
             guerra_max_lutadores: 6,
+            arena: crate::arena::ArenaCfg::default(),
         }
     }
 }

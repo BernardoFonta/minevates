@@ -2,6 +2,7 @@
 //! clan chat (`/cc`) and no friendly fire. Tags reach chat and the tab list through Placeholders.
 //!
 //! `defs` holds the clans and their rules; `plugin` is the glue to Pumpkin.
+pub mod arena;
 pub mod defs;
 
 #[cfg(target_family = "wasm")]

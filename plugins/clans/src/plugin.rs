@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use mcsv_common as c;
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
-use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, PlayerJoinEvent, EventPriority, FromIntoEvent};
+use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, EventPriority, FromIntoEvent, PlayerCommandSendEvent, PlayerDeathEvent, PlayerJoinEvent};
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
 use pumpkin_plugin_api::player::Player;
@@ -16,6 +16,7 @@ use pumpkin_plugin_api::scheduler::SchedulerExt;
 use pumpkin_plugin_api::wit::pumpkin::plugin::server::CommandSender as ServerSender;
 use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
 
+use crate::arena::{Fase, Luta};
 use crate::defs::{self, Book, Config, Erro, Home, NS, Problem, Rank};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -42,6 +43,9 @@ struct State {
     /// `team` commands run only on a change. Pumpkin forgets teams at a restart.
     teams: HashMap<String, String>,
     team_of: HashMap<String, String>,
+    /// MINEVATES PATCH: the war fight running now, and the last Friday it ran.
+    luta: Option<Luta>,
+    luta_feita: u64,
 }
 
 /// MINEVATES PATCH: 15 s, the same as `combat-tag-seconds` in Basics.
@@ -402,6 +406,12 @@ fn on_tick(server: Server) {
     let Some(mut guard) = try_lock() else { return };
     let Some(st) = guard.as_mut() else { return };
     st.tick += 1;
+    if st.tick % 20 == 0 {
+        let feito = arena_tick(st, &server);
+        drop(guard);
+        feito.fazer(&server);
+        return;
+    }
     if st.trips.is_empty() {
         return;
     }
@@ -578,7 +588,7 @@ fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String])
             }
             out.push("&7/guerra inscrever &8| &7/guerra sair &8| &7/guerra escalar <nicks> &8(lider, ate 6)".into());
             if admin {
-                out.push("&7Admin: /guerra resultado <1o> [2o] &8| &7/guerra cancelar".into());
+                out.push("&7Admin: /guerra resultado <1o> [2o] &8| &7/guerra cancelar &8| &7/guerra comecar &8| &7/guerra parar".into());
             }
             out
         }
@@ -642,10 +652,270 @@ fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String])
     }
 }
 
+// ---- MINEVATES PATCH: the fight in the arena, by itself (arena.rs) -------------------------
+
+/// What to do once the lock is gone: console commands, and messages.
+#[derive(Default)]
+struct Feito {
+    cmds: Vec<String>,
+    todos: Vec<String>,
+    discord: Vec<String>,
+}
+
+impl Feito {
+    fn fazer(self, server: &Server) {
+        for c in &self.cmds {
+            server.execute_command(c, ServerSender::Console);
+        }
+        if !self.todos.is_empty() {
+            for o in server.get_all_players() {
+                for t in &self.todos {
+                    c::tell(&o, t);
+                }
+            }
+        }
+        for d in &self.discord {
+            discord(d);
+        }
+    }
+}
+
+const A: &str = "&8[&6Guerra&8]&r ";
+
+fn arena_tick(st: &mut State, server: &Server) -> Feito {
+    let mut f = Feito::default();
+    let now = c::now_secs();
+    let a = st.cfg.arena.clone();
+    // Nobody but fighters standing (and admins) stays in the arena, however they got in
+    let players = server.get_all_players();
+    for p in &players {
+        let k = c::game::key(p);
+        let lutando = st.luta.as_ref().is_some_and(|l| l.vivos.contains_key(&k));
+        let dentro = a.dentro(&p.get_world().get_dimension(), p.get_position());
+        if lutando && !dentro && st.luta.as_ref().is_some_and(|l| l.fase != Fase::Chamada || now > l.abre.saturating_sub(u64::from(a.chamada_min) * 60) + 20) {
+            if let Some(l) = st.luta.as_mut() {
+                let nome = l.nomes.get(&k).cloned().unwrap_or_default();
+                f.todos.push(format!("{A}&7{nome} saiu da arena e esta fora da guerra"));
+                if let Some(tag) = l.caiu(&k) {
+                    f.todos.push(format!("{A}&c[{tag}] foi eliminado"));
+                }
+            }
+        } else if dentro && !lutando && !p.has_permission(&format!("{NS}:admin")) {
+            c::tell(p, &format!("{A}&cA arena e so para quem esta lutando. Assista da arquibancada."));
+            f.cmds.push(format!("spawn {}", p.get_name()));
+        }
+    }
+    // Who is called but offline is out
+    if let Some(l) = st.luta.as_mut().filter(|l| l.fase != Fase::Chamada) {
+        let fora: Vec<String> = l.vivos.keys().filter(|k| !players.iter().any(|p| &c::game::key(p) == *k)).cloned().collect();
+        for k in fora {
+            if let Some(tag) = l.caiu(&k) {
+                f.todos.push(format!("{A}&c[{tag}] foi eliminado"));
+            }
+        }
+    }
+    if !a.automatica {
+        return f;
+    }
+    match st.luta.as_ref().map(|l| l.fase) {
+        None => {
+            let Some(abre) = crate::arena::luta_hoje(now) else { return f };
+            let chamada = abre.saturating_sub(u64::from(a.chamada_min) * 60);
+            if now < chamada || now >= abre + 600 || st.luta_feita == abre {
+                return f;
+            }
+            st.luta_feita = abre;
+            chamar(st, server, &mut f, abre, now);
+        }
+        Some(Fase::Chamada) => {
+            if let Some(l) = st.luta.as_mut()
+                && now >= l.abre
+            {
+                l.fase = Fase::Valendo;
+                f.cmds.extend(a.abrir.iter().cloned());
+                f.todos.push(format!("{A}&6&lVALENDO! &eAs grades abriram. Ultimo clan de pe vence."));
+                f.discord.push("⚔️ A guerra de clans comecou!".into());
+            }
+        }
+        Some(Fase::Valendo) => {
+            let Some(ordem) = st.luta.as_ref().and_then(|l| l.ordem(now)) else { return f };
+            fim(st, &mut f, &ordem, now);
+        }
+        Some(Fase::Saque(ate)) => {
+            if now >= ate
+                && let Some(l) = st.luta.take()
+            {
+                for k in l.vivos.keys() {
+                    if let Some(n) = l.nomes.get(k) {
+                        f.cmds.push(format!("spawn {n}"));
+                    }
+                }
+                f.cmds.extend(a.fechar.iter().cloned());
+                f.cmds.push(format!("kill @e[type=!player,x={},y={},z={},dx={},dy={},dz={}]", a.min[0], a.min[1], a.min[2], a.max[0] - a.min[0], a.max[1] - a.min[1], a.max[2] - a.min[2]));
+            }
+        }
+    }
+    f
+}
+
+/// Takes the fighters to the niches. `abre`: when the bars open.
+fn chamar(st: &mut State, server: &Server, f: &mut Feito, abre: u64, now: u64) {
+    st.book.virar_semana(now);
+    let g = &st.book.guerra;
+    if g.encerrada || g.inscritos.len() < st.cfg.guerra_min_clas.max(2) {
+        return;
+    }
+    let players = server.get_all_players();
+    let mut chamados = Vec::new();
+    let mut ausentes = Vec::new();
+    for i in &g.inscritos {
+        let Some(cl) = st.book.by_tag(&i.tag) else { continue };
+        let gente: Vec<(String, String)> = cl
+            .members
+            .iter()
+            .filter(|m| i.escala.is_empty() || i.escala.iter().any(|n| n.eq_ignore_ascii_case(&m.name)))
+            .filter_map(|m| players.iter().find(|p| c::game::key(p) == m.key).map(|p| (m.key.clone(), p.get_name())))
+            .take(st.cfg.guerra_max_lutadores)
+            .collect();
+        if gente.is_empty() {
+            ausentes.push(i.tag.clone());
+        } else {
+            chamados.push((i.tag.clone(), gente));
+        }
+    }
+    let a = st.cfg.arena.clone();
+    match chamados.len() {
+        0 => {
+            let volta = st.book.cancelar(now);
+            save(st);
+            f.todos.push(format!("{A}&7Ninguem dos clans inscritos esta online: guerra cancelada, {} taxa(s) devolvida(s)", volta.len()));
+            return;
+        }
+        1 => {
+            let ordem = vec![chamados[0].0.clone()];
+            f.todos.push(format!("{A}&7So [{}] apareceu: vence por W.O.", ordem[0]));
+            fim(st, f, &ordem, now);
+            st.luta = None;
+            return;
+        }
+        _ => {}
+    }
+    let (luta, onde) = Luta::nova(&chamados, a.nichos.len(), defs::local(now).0 / 7, abre, a.limite_min);
+    f.cmds.extend(a.fechar.iter().cloned());
+    for ((tag, gente), n) in chamados.iter().zip(onde) {
+        let Some(at) = a.nichos.get(n) else { continue };
+        for (_, nome) in gente {
+            f.cmds.push(format!("tp {nome} {} {} {}", at[0], at[1], at[2]));
+        }
+        f.todos.push(format!("{A}&e[{tag}] &7entra com &f{}", gente.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ")));
+    }
+    for t in &ausentes {
+        f.todos.push(format!("{A}&7[{t}] nao tem ninguem online e fica de fora"));
+    }
+    let min = abre.saturating_sub(now).div_ceil(60);
+    f.todos.push(format!("{A}&6Lutadores nos nichos! As grades abrem em {min} min. Comandos travados ate o fim."));
+    f.discord.push(format!("⚔️ Guerra de clans: {} clans na arena, comeca em {min} min", chamados.len()));
+    st.luta = Some(luta);
+}
+
+fn fim(st: &mut State, f: &mut Feito, ordem: &[String], now: u64) {
+    match st.book.resultado(ordem, &st.cfg, now) {
+        Ok(pago) => {
+            save(st);
+            let linhas: Vec<String> = pago.iter().enumerate().map(|(i, (tag, v))| format!("{}o [{tag}] +{} no caixa", i + 1, pilas(*v))).collect();
+            f.todos.push(format!("{A}&6&lFIM! &e[{}] venceu a guerra de clans!", ordem[0]));
+            f.todos.extend(linhas.iter().map(|l| format!("&e{l}")));
+            f.discord.push(format!("🏆 [{}] venceu a guerra de clans!\n{}", ordem[0], linhas.join("\n")));
+            c::log_info(&format!("guerra: {}", linhas.join("; ")));
+        }
+        Err(_) => f.todos.push(format!("{A}&cA guerra acabou mas o resultado nao fechou: um admin confere com /guerra")),
+    }
+    let saque = u64::from(st.cfg.arena.saque_seg);
+    if let Some(l) = st.luta.as_mut() {
+        l.fase = Fase::Saque(now + saque);
+        f.todos.push(format!("{A}&7Os vencedores tem {saque} s para pegar o saque."));
+    }
+}
+
+/// `/guerra comecar` (test or late start) and `/guerra parar`.
+fn arena_admin(st: &mut State, server: &Server, verbo: &str) -> Feito {
+    let mut f = Feito::default();
+    let now = c::now_secs();
+    match verbo {
+        "comecar" if st.luta.is_none() => {
+            chamar(st, server, &mut f, now + 30, now);
+            if st.luta.is_none() && f.todos.is_empty() {
+                f.todos.push(format!("{A}&cNao deu: a guerra precisa de {} clans inscritos e nao encerrada", st.cfg.guerra_min_clas));
+            }
+        }
+        "parar" => {
+            if let Some(l) = st.luta.take() {
+                for n in l.vivos.keys().filter_map(|k| l.nomes.get(k)) {
+                    f.cmds.push(format!("spawn {n}"));
+                }
+                f.cmds.extend(st.cfg.arena.fechar.iter().cloned());
+                f.todos.push(format!("{A}&7A luta foi interrompida por um admin."));
+            }
+        }
+        _ => f.todos.push(format!("{A}&cJa tem uma luta rodando")),
+    }
+    f
+}
+
+struct OnArenaDeath;
+impl EventHandler<PlayerDeathEvent> for OnArenaDeath {
+    fn handle(&self, server: Server, e: Data<PlayerDeathEvent>) -> Data<PlayerDeathEvent> {
+        let mut f = Feito::default();
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut())
+            && let Some(l) = st.luta.as_mut()
+        {
+            let k = c::game::key(&e.player);
+            if l.vivos.contains_key(&k) {
+                f.todos.push(format!("{A}&7{} caiu", e.player.get_name()));
+                if let Some(tag) = l.caiu(&k) {
+                    f.todos.push(format!("{A}&c[{tag}] foi eliminado"));
+                }
+            }
+        }
+        f.fazer(&server);
+        e
+    }
+}
+
+struct OnArenaCommand;
+impl EventHandler<PlayerCommandSendEvent> for OnArenaCommand {
+    fn handle(&self, _server: Server, mut e: Data<PlayerCommandSendEvent>) -> Data<PlayerCommandSendEvent> {
+        if e.cancelled {
+            return e;
+        }
+        if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut())
+            && st.luta.as_ref().is_some_and(|l| l.vivos.contains_key(&c::game::key(&e.player)))
+            && !st.cfg.arena.livre(&e.command)
+        {
+            e.cancelled = true;
+            c::tell(&e.player, &format!("{A}&cNa guerra so vale /cc, /msg e /guerra. Saiu da arena, esta fora."));
+        }
+        e
+    }
+}
+
 struct GuerraCmd;
 impl CommandHandler for GuerraCmd {
     fn handle(&self, sender: CommandSender, server: Server, args: ConsumedArgs) -> Result<i32, CommandError> {
         let w = c::words(&args, "args");
+        let admin = c::has_perm(&sender, &format!("{NS}:admin"));
+        if let Some(v) = w.first().map(|s| s.to_ascii_lowercase()).filter(|v| admin && (v == "comecar" || v == "parar")) {
+            let feito = {
+                let Some(mut guard) = try_lock() else { return Ok(0) };
+                let Some(st) = guard.as_mut() else { return Ok(0) };
+                arena_admin(st, &server, &v)
+            };
+            if feito.todos.is_empty() {
+                c::reply(&sender, &format!("{A}&7Nada a fazer"));
+            }
+            feito.fazer(&server);
+            return Ok(1);
+        }
         let lines = {
             let Some(mut guard) = try_lock() else { return Ok(0) };
             let Some(st) = guard.as_mut() else { return Ok(0) };
@@ -700,7 +970,7 @@ impl Plugin for Clans {
         let cfg = c::load_config::<Config>("config.toml").cleaned();
         let book: Book = c::load_json(FILE).unwrap_or_default();
         c::log_info(&format!("{} clan(s)", book.clans.len()));
-        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new() });
+        *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(State { cfg, book, invites: HashMap::new(), trips: Vec::new(), tick: 0, combat: HashMap::new(), teams: HashMap::new(), team_of: HashMap::new(), luta: None, luta_feita: 0 });
         let cmd = Command::new(&["clan".to_owned(), NS.to_owned()], "Clans").execute(Cmd).then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(Cmd));
         context.register_command(cmd, &format!("{NS}:use"));
         let chat = Command::new(&["cc".to_owned()], "Clan chat").then(CommandNode::argument("args", &ArgumentType::String(StringType::Greedy)).execute(ChatCmd));
@@ -709,6 +979,8 @@ impl Plugin for Clans {
         context.register_command(guerra, &format!("{NS}:use"));
         context.register_event_handler(OnHit, EventPriority::Normal, true)?;
         context.register_event_handler(OnJoin, EventPriority::Normal, true)?;
+        context.register_event_handler(OnArenaDeath, EventPriority::Normal, true)?;
+        context.register_event_handler(OnArenaCommand, EventPriority::High, true)?;
         context.schedule_repeating_task(1, 1, on_tick);
         // MINEVATES PATCH: after a hotreload, who is already online gets the tag at once
         context.schedule_delayed_task(20, |server: Server| {
