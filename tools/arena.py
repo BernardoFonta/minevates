@@ -204,3 +204,28 @@ for lane in (-22, -21):
     stairs(None, [(1 + i, lane) for i in range(10)], 209, "stone_brick_stairs")
     stairs(None, [(-1 - i, -lane) for i in range(10)], 209, "stone_brick_stairs")
 json.dump(cmds[extra_start:], open("arena-escadas.json", "w"))
+
+# ---- sem mob: o Pumpkin nao manda o spawn natural para plugins, entao nada de escuro
+luz_start = len(cmds)
+# fecha o vao entre a fachada (30) e a parede interna (23)
+fill(-29, 200, -29, 29, 226, -24, "minecraft:smooth_sandstone"); fill(-29, 200, 24, 29, 226, 29, "minecraft:smooth_sandstone")
+fill(-29, 200, -23, -24, 226, 23, "minecraft:smooth_sandstone"); fill(24, 200, -23, 29, 226, 23, "minecraft:smooth_sandstone")
+for side in [("x", -1), ("x", 1), ("z", -1), ("z", 1)]:
+    room(side, 201, "minecraft:nether_bricks")
+    room(side, 209, "minecraft:mossy_stone_bricks")
+# luz no teto (entre o vidro) e no vao de cima
+for x in range(-16, 17, 5):
+    for z in range(-16, 17, 5):
+        setb(x, 227, z, "minecraft:shroomlight")
+# lanternas na campanha, num grid que evita agua, caminho e galpao
+for x in range(-20, 21, 6):
+    for z in range(-20, 21, 6):
+        if (-4 <= x <= 1) or (0 <= z <= 1) or (12 <= x <= 21 and 12 <= z <= 21) or (-19 <= x <= -11 and 11 <= z <= 19):
+            continue
+        setb(x, 209, z, "minecraft:lantern")
+# muralha
+for d in range(-20, 21, 5):
+    for (x, z) in [(d, -20), (d, 20), (-20, d), (20, d)]:
+        setb(x, 219, z, "minecraft:lantern")
+cmds.append("kill @e[type=!player,type=!item,x=270,y=190,z=-330,dx=60,dy=50,dz=60]")
+json.dump(cmds[luz_start:], open("arena-luz.json", "w"))
