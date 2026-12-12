@@ -229,3 +229,38 @@ for d in range(-20, 21, 5):
         setb(x, 219, z, "minecraft:lantern")
 cmds.append("kill @e[type=!player,type=!item,x=270,y=190,z=-330,dx=60,dy=50,dz=60]")
 json.dump(cmds[luz_start:], open("arena-luz.json", "w"))
+
+# ---- mais perigo em cada andar
+perigo_start = len(cmds)
+L = "minecraft:lava"; BAS = "minecraft:polished_basalt"
+# fosso: anel de lava em volta da coluna central, travessias de 1 bloco
+for x in range(-3, 4):
+    for z in range(-3, 4):
+        if max(abs(x), abs(z)) >= 2 and x != 0 and z != 0:
+            setb(x, 200, z, L)
+# fosso: lago de lava no canto nordeste com pedras de pulo
+fill(14, 200, -20, 20, 200, -14, L)
+for (x, z) in [(15, -14), (16, -16), (18, -17), (20, -16), (19, -19), (17, -20), (15, -19)]:
+    setb(x, 200, z, BAS)
+# fosso: ponte do meio fica com 1 bloco
+for dz1 in (5, -6):
+    fill(-1, 200, dz1, -1, 200, dz1 + 1, L); fill(1, 200, dz1, 1, 200, dz1 + 1, L)
+# fosso: magma
+for (x, z) in [(-16, -1), (15, 0), (-1, -16), (0, 15), (-18, 14), (6, -19)]:
+    fill(x, 200, z, x + 1, 200, z + 1, "minecraft:magma_block")
+# campanha: amora (machuca e prende) e geada (neve fofa)
+for (x, z) in [(-15, -4), (-14, -4), (-15, -3), (12, -3), (13, -3), (12, -4), (6, 12), (7, 12), (6, 13), (-10, -12), (-11, -12), (-10, -11)]:
+    setb(x, 209, z, "minecraft:sweet_berry_bush[age=3]")
+for (x, z) in [(-12, 3), (-11, 3), (10, -6), (15, 9), (-6, 8), (-6, 9), (4, -11)]:
+    fill(x, 209, z, x, 209, z, "minecraft:air"); setb(x, 208, z, "minecraft:powder_snow")
+# muralha: buraco de 1 bloco em cada ponte
+for (x1, z1, x2, z2) in [(-1, -10, 1, -10), (-1, 10, 1, 10), (-10, -1, -10, 1), (10, -1, 10, 1)]:
+    fill(x1, 218, z1, x2, 218, z2, "minecraft:air")
+# muralha: borda de magma na plataforma (as entradas das pontes ficam livres)
+for x in range(-3, 4):
+    for z in range(-3, 4):
+        if max(abs(x), abs(z)) == 3 and abs(x) > 1 and abs(z) > 1 or (max(abs(x), abs(z)) == 3 and min(abs(x), abs(z)) >= 2):
+            setb(x, 218, z, "minecraft:magma_block")
+for (x, z) in [(-21, -21), (21, -21), (-21, 21), (21, 21), (-21, 0), (21, 0)]:
+    setb(x, 219, z, "minecraft:cobweb")
+json.dump(cmds[perigo_start:], open("arena-perigo.json", "w"))
