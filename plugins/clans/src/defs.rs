@@ -31,7 +31,7 @@ impl Default for Config {
             home_delay: 3,
             chat_format: "&8[&b{tag}&8] &f{player}&7: &b{message}".into(),
             guerra_taxa: 200.0,
-            guerra_min_clas: 3,
+            guerra_min_clas: 2,
             guerra_max_lutadores: 6,
         }
     }
@@ -635,7 +635,7 @@ mod minevates_guerra_tests {
 
     #[test]
     fn semana_sem_resultado_devolve() {
-        let cfg = Config::default();
+        let cfg = Config { guerra_min_clas: 3, ..Config::default() };
         let mut b = livro();
         b.inscrever("a", &cfg, SEXTA_12H).unwrap();
         b.inscrever("b", &cfg, SEXTA_12H).unwrap();

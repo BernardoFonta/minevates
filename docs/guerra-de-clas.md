@@ -20,7 +20,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 - O clã vencedor ganha prêmios extras além das pilas (quais, a definir).
 - A arena será construída pela equipe.
 - A luta é toda sexta às 22h. As inscrições vão até sexta às 20h e reabrem no sábado para a sexta seguinte.
-- No mínimo 3 clãs para a guerra acontecer, sem máximo. Com menos de 3 inscritos, não há guerra e as taxas voltam aos caixas no sábado.
+- No mínimo 2 clãs para a guerra acontecer, sem máximo. Com só 1 inscrito, não há guerra e a taxa volta ao caixa no sábado.
 
 ## Proposta (a confirmar)
 
@@ -44,6 +44,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 2. Contagem regressiva, depois luta. Morreu, sai da rodada e vai para a arquibancada.
 3. Vence o último clã com alguém vivo.
 4. Formato conforme o número de clãs:
+   - 2 clãs: melhor de 3 rodadas.
    - 3 ou 4 clãs: todos contra todos ao mesmo tempo.
    - 5 ou mais: a decidir (todos juntos, ou lutas em grupos com uma final).
 
@@ -55,7 +56,8 @@ Decidido: quem morre na arena perde tudo, como no Minecraft normal. Os itens cae
 
 | Clãs inscritos | 1º | 2º | 3º | Fica com o servidor |
 |---|---|---|---|---|
-| 1 ou 2 | sem guerra, a taxa volta ao caixa | | | |
+| 1 | sem guerra, a taxa volta ao caixa | | | |
+| 2 | 90% | – | – | 10% |
 | 3 ou 4 | 60% | 30% | – | 10% |
 | 5 ou mais | 50% | 25% | 15% | 10% |
 
