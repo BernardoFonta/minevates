@@ -12,6 +12,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 - Inscrição durante a semana, paga com o caixa do clã.
 - Cada clã luta com a própria armadura e os próprios equipamentos. Nada de kit igual: o equipamento faz parte da disputa.
 - Quem morre na arena perde os itens, que caem no chão como no jogo normal. Ali não aparece túmulo.
+- Uma rodada só, com todos os clãs juntos. Acaba quando só sobrar um clã de pé.
 - No máximo 6 membros de cada clã por guerra.
 - O prêmio é o total das inscrições, dividido conforme o número de clãs inscritos.
 - Inscrição começa em 200 pilas e sobe com o tempo. O valor fica configurável, para os admins ajustarem sem mexer no código.
@@ -42,11 +43,7 @@ Toda sexta-feira os clãs se enfrentam numa arena. Durante a semana, cada clã s
 
 1. Na hora marcada, até 6 membros online de cada clã inscrito são levados para a arena, cada clã para o seu ponto de início. Se houver mais de 6 online, o líder escolhe quem vai, por exemplo com `/guerra escalar <nick>` antes da hora, até 6 nomes. Sem escala feita, vão os 6 primeiros que estiverem online.
 2. Contagem regressiva, depois luta. Morreu, sai da rodada e vai para a arquibancada.
-3. Vence o último clã com alguém vivo.
-4. Formato conforme o número de clãs:
-   - 2 clãs: melhor de 3 rodadas.
-   - 3 ou 4 clãs: todos contra todos ao mesmo tempo.
-   - 5 ou mais: a decidir (todos juntos, ou lutas em grupos com uma final).
+3. Uma rodada só, valendo tudo, com todos os clãs juntos na arena. Acaba quando só restar gente de um clã: esse clã vence. Os outros clãs ficam classificados pela ordem em que caíram: o último a cair é o 2º, o anterior é o 3º.
 
 ### Itens na morte
 
