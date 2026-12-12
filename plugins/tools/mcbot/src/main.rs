@@ -12,6 +12,7 @@
 //!   dig <x> <y> <z> [seconds]   place <x> <y> <z> [face]   drop   slot <0-8>
 //!   (block coordinates accept `~` and `~N`, relative to the block the bot stands in)
 //!   click <slot> [button] [mode]  (in the window the server opened)   closewin
+//!   button <id>  (press a button of the open window, e.g. an enchanting table offer 0-2)
 //!   useitem [yaw] [pitch]  (right click into the air with the held item; pitch 90 = down)
 //!   dialog <id>  (press a dialog button that sends that custom click)   input <flags>  (keys held)
 //!   respawn  (after a death)
@@ -777,6 +778,17 @@ fn main() {
                     println!("CLICKED {wid} {slot}");
                 }
             }
+            "button" => {
+                // button <id>: press a button of the open window (an enchanting table offer is 0-2)
+                if let Ok(id) = rest.trim().parse::<i32>() {
+                    let (wid, _) = *window.lock().unwrap();
+                    let mut b = Vec::new();
+                    put_varint(&mut b, wid);
+                    put_varint(&mut b, id);
+                    let _ = conn.lock().unwrap().send(sb::play::CONTAINER_BUTTON_CLICK.0, &b);
+                    println!("BUTTON {wid} {id}");
+                }
+            }
             "interact" => {
                 // interact <entity id | type=N>: right click an entity (26.1+ layout: id, hand, where,
                 // sneaking). `type=N` picks the newest entity of that type the server showed us.
@@ -796,9 +808,14 @@ fn main() {
                 }
             }
             "attack" => {
-                // attack <entity id | type=N>: left click an entity, then swing as the game does
+                // attack <entity id | type=N[+K]>: left click an entity, then swing as the game does.
+                // `+K` adds to the id: the ender dragon's parts are the K ids after it.
                 let target = match rest.trim().strip_prefix("type=") {
-                    Some(kind) => kind.parse::<i32>().ok().and_then(|k| seen.lock().unwrap().get(&k).copied()),
+                    Some(kind) => {
+                        let (kind, add) = kind.split_once('+').unwrap_or((kind, "0"));
+                        let add = add.parse::<i32>().unwrap_or(0);
+                        kind.parse::<i32>().ok().and_then(|k| seen.lock().unwrap().get(&k).copied()).map(|id| id + add)
+                    }
                     None => rest.trim().parse::<i32>().ok(),
                 };
                 if let Some(eid) = target {

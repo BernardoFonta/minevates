@@ -15,6 +15,23 @@ Terças e quintas, às 7h (Brasília). Reinícios, plugins novos e correções e
 nesse horário. Antes de reiniciar: `list` para ver quem está online, aviso no chat
 com `broadcast`, `save-all`. Fora do horário, só correção urgente, com aviso.
 
+## Binário do servidor (Pumpkin com correções nossas)
+
+Desde 12/12/2026 o `pumpkin` do painel não é o Nightly oficial. É o commit
+`5a392a8e4` (o mesmo `0.2.2+26.3-26.70` de antes) com correções aplicadas por
+nós, listadas em `pumpkin-patch/` no repositório (um arquivo `.patch` por
+commit): conteúdo de baús e fornalhas perdido ao descarregar o chunk (PR
+#4857), baú ou fornalha sem conteúdo que não abria mais, armadura e escudo
+sumindo ao morrer (PR #3395), portais do Nether duplicados (chunks seguros
+durante a busca), ghast imune à bola rebatida, dragão que não tomava dano,
+horário que voltava ao início ao reiniciar (#4406) e livro comum na mesa de
+encantamento (#4703). O binário anterior ficou no painel como
+`pumpkin.bak-26.70`: para voltar, pare o servidor e troque os nomes.
+
+Não use "Reinstall" no painel: ele baixa o Nightly oficial por cima, e o
+Nightly atual não roda os nossos plugins (a API v0.1 de plugins foi removida
+no PR #4877). Por isso o servidor continua aceitando só o Minecraft 26.3.
+
 ## O que muda
 
 - `clans`: o líder escolhe a cor da tag com `/clan color <cor>` (ou `/clan cor`).
@@ -49,6 +66,8 @@ com `broadcast`, `save-all`. Fora do horário, só correção urgente, com aviso
 - `basics`: nome da moeda. `currency-format = "{n} pilas"` no `config.toml`
   mostra o dinheiro como `70 pilas`. O `basics` oficial ignora essa chave e
   volta a mostrar `currency-symbol` (`$70`).
+- `basics`: o pedido de `/tpa` e `/tpahere` chega com os botões clicáveis
+  `[Aceitar]` e `[Recusar]`, que rodam `/tpaccept <nome>` e `/tpdeny <nome>`.
 - `basics`: todas as mensagens em português, no lugar do inglês, em `lang.rs`.
   Os nomes dos comandos continuam os mesmos.
   Numa versão nova, reaplique ou traduza de novo.
@@ -99,17 +118,17 @@ não tem cor de tag.
 Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 
 - `basics-0.10.1-minevates.wasm`
-  sha256 `aa5c22368b3abd3a9c70f409df0931d77b4f634645bf4e41615c0f792660a059`
+  sha256 `fdc9d3f958b9bf384dc057fa0bad323913cab5dce2cf0080a3c687ab56fc4fbd`
 - `blocklog-0.10.1-minevates.wasm`
   sha256 `8ea2f5296251850404e7d407a8dcfd249ed4ae31afffbfc2a881226a5f30ba24`
 - `claims-0.10.1-minevates.wasm`
   sha256 `d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445`
 - `clans-0.10.1-minevates.wasm`
-  sha256 `cba47b6a7b6715d3a0d40d7769d10c698919613e1cf370cba49eae5e67518336`
+  sha256 `8bb166ae325ea02ad8848805fc7676ba6779e6c8178ff897755f11ebfd5d531e`
 - `eventos-minevates.wasm`
   sha256 `6327cff55983e5e123747ab108dc4b87fcc10a7c9de2b97ca0a0abf34cfd7098`
 - `graves-0.10.1-minevates.wasm`
-  sha256 `7811c7d55d5aa9cd547b8a4788cbd9df0129f2e248090d1767a9f83b6b262556`
+  sha256 `550b0c07414fe65bb3cc4dc869c67116ec676e1e799b196574363113bc2e6f26`
 - `login-0.10.1-minevates.wasm`
   sha256 `b7f24373d9af45228ca431e8cf7890ce90913745a044272db6d213675e4370f7`
 - `oldpvp-minevates.wasm`

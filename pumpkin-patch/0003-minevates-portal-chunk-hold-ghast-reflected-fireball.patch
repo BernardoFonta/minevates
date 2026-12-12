@@ -1,0 +1,379 @@
+From da100c0684c695521680d390228335f9fd17409e Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 00:27:35 -0300
+Subject: [PATCH 3/3] minevates: portal chunk hold, ghast reflected fireball,
+ dragon parts, day time persistence, book enchanting, death equipment (#3395)
+
+---
+ crates/pumpkin-core/src/entity/living.rs      |  2 +-
+ crates/pumpkin-core/src/entity/mod.rs         |  8 ++-
+ crates/pumpkin-core/src/entity/player.rs      | 51 ++++++++++++-------
+ crates/pumpkin-core/src/server/mod.rs         | 26 ++++++++++
+ crates/pumpkin-core/src/world/mod.rs          | 18 ++++++-
+ crates/pumpkin-core/src/world/portal/mod.rs   | 10 +++-
+ .../pumpkin-core/src/world/portal/nether.rs   | 38 ++++++++++++--
+ .../enchanting/enchanting_screen_handler.rs   | 21 ++++++--
+ .../src/player/player_inventory.rs            |  8 +--
+ 9 files changed, 147 insertions(+), 35 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/entity/living.rs b/crates/pumpkin-core/src/entity/living.rs
+index e694a927..42af0429 100644
+--- a/crates/pumpkin-core/src/entity/living.rs
++++ b/crates/pumpkin-core/src/entity/living.rs
+@@ -3028,7 +3028,7 @@ impl LivingEntity {
+             }
+             self.entity.pose.store(EntityPose::Dying);
+ 
+-            if should_drop_loot {
++            if should_drop_loot && dyn_self.get_player().is_none() {
+                 self.drop_equipment(looting_level);
+             }
+             if perished && let Some(mob) = dyn_self.get_mob() {
+diff --git a/crates/pumpkin-core/src/entity/mod.rs b/crates/pumpkin-core/src/entity/mod.rs
+index 2fbf3ba8..4d377e59 100644
+--- a/crates/pumpkin-core/src/entity/mod.rs
++++ b/crates/pumpkin-core/src/entity/mod.rs
+@@ -4904,7 +4904,13 @@ impl Entity {
+ 
+         self.removed.load(Ordering::SeqCst)
+             || (self.invulnerable.load(Ordering::Relaxed) && !bypasses && !creative_cause)
+-            || (damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_FIRE) && self.is_fire_immune())
++            || (damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_FIRE)
++                && self.is_fire_immune()
++                // MINEVATES PATCH: vanilla `Ghast.isReflectedFireball`: a fireball a player sent
++                // back hurts the fire immune ghast (its 1000 damage kills it)
++                && !(self.entity_type == &pumpkin_data::entity::EntityType::GHAST
++                    && damage_type.id == pumpkin_data::damage::DamageType::FIREBALL.id
++                    && cause.and_then(EntityBase::get_player).is_some()))
+             || (damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_FALL)
+                 && self
+                     .entity_type
+diff --git a/crates/pumpkin-core/src/entity/player.rs b/crates/pumpkin-core/src/entity/player.rs
+index f6c61e81..eb2bf9c8 100644
+--- a/crates/pumpkin-core/src/entity/player.rs
++++ b/crates/pumpkin-core/src/entity/player.rs
+@@ -338,7 +338,7 @@ use super::combat::{
+ };
+ use super::hunger::HungerManager;
+ use super::item::ItemEntity;
+-use super::living::LivingEntity;
++use super::living::{LivingEntity, prevents_equipment_drop};
+ use super::mob::warden_spawn_tracker::WardenSpawnTracker;
+ use super::{Entity, EntityBase, GearDamage, NBTStorage, NBTStorageInit};
+ use pumpkin_data::potion::Effect;
+@@ -6150,25 +6150,38 @@ impl Player {
+         let keep_inventory = { self.world().level_info.load().game_rules.keep_inventory };
+ 
+         if !keep_inventory {
+-            let mut main_inv = self
+-                .inventory()
+-                .main_inventory
+-                .write()
+-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+-            for item in main_inv.iter_mut() {
+-                if !item.is_empty() {
+-                    let stack = std::mem::replace(item, ItemStack::EMPTY.clone());
+-                    self.increment_stat(
+-                        statistics::StatisticCategory::Dropped,
+-                        stack.item.id as i32,
+-                        stack.item_count as i32,
+-                    );
+-                    self.increment_custom_stat(
+-                        statistics::CustomStatistic::Drop,
+-                        stack.item_count as i32,
+-                    );
+-                    self.world().drop_stack(&block_pos, stack);
++            let (main_inv, equipment) = {
++                let inventory = self.inventory();
++                let mut main_inv = inventory
++                    .main_inventory
++                    .write()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner);
++                let mut equipment = inventory
++                    .entity_equipment
++                    .lock()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner);
++                (
++                    std::mem::replace(
++                        &mut *main_inv,
++                        std::array::from_fn(|_| ItemStack::EMPTY.clone()),
++                    ),
++                    std::mem::take(&mut equipment.equipment),
++                )
++            };
++            for stack in main_inv.into_iter().chain(equipment.into_values()) {
++                if stack.is_empty() || prevents_equipment_drop(&stack) {
++                    continue;
+                 }
++                self.increment_stat(
++                    statistics::StatisticCategory::Dropped,
++                    stack.item.id as i32,
++                    stack.item_count as i32,
++                );
++                self.increment_custom_stat(
++                    statistics::CustomStatistic::Drop,
++                    stack.item_count as i32,
++                );
++                self.world().drop_stack(&block_pos, stack);
+             }
+         }
+ 
+diff --git a/crates/pumpkin-core/src/server/mod.rs b/crates/pumpkin-core/src/server/mod.rs
+index 664f4099..fb9db1dc 100644
+--- a/crates/pumpkin-core/src/server/mod.rs
++++ b/crates/pumpkin-core/src/server/mod.rs
+@@ -632,7 +632,32 @@ impl Server {
+         Ok(())
+     }
+ 
++    /// MINEVATES PATCH (#4406): the clock lives in the overworld's `level_time`, but only
++    /// `level_info.day_time` is written, and nothing copied it there, so time reset on restart.
++    fn sync_day_time(&self) {
++        let Some(overworld) = self
++            .worlds
++            .load()
++            .iter()
++            .find(|w| w.dimension == Dimension::OVERWORLD)
++            .cloned()
++        else {
++            return;
++        };
++        let day_time = overworld
++            .level_time
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .time_of_day;
++        self.level_info.rcu(|data| {
++            let mut data = (**data).clone();
++            data.day_time = day_time;
++            data
++        });
++    }
++
+     pub fn save_world_info(&self) -> Result<(), WorldInfoError> {
++        self.sync_day_time();
+         let level_data = self.level_info.load();
+         self.world_info_writer
+             .write_world_info(&level_data, &self.basic_config.get_world_path())
+@@ -1072,6 +1097,7 @@ impl Server {
+         for world in self.worlds.load().iter() {
+             world.shutdown().await;
+         }
++        self.sync_day_time();
+         let level_data = self.level_info.load();
+         // then lets save the world info
+ 
+diff --git a/crates/pumpkin-core/src/world/mod.rs b/crates/pumpkin-core/src/world/mod.rs
+index 21cb2e5b..6f98457e 100644
+--- a/crates/pumpkin-core/src/world/mod.rs
++++ b/crates/pumpkin-core/src/world/mod.rs
+@@ -473,6 +473,9 @@ impl World {
+     ) -> Self {
+         // TODO
+         let generation_settings = NoiseSettings::from_dimension(&dimension);
++        // MINEVATES PATCH (#4406): start from the saved time of day instead of morning
++        let mut level_time = LevelTime::new();
++        level_time.time_of_day = level_info.load().day_time;
+ 
+         // POI regions are loaded from disk when queried.
+         let portal_poi = portal::PortalPoiStorage::new(level.level_folder.poi_folder.clone());
+@@ -536,7 +539,8 @@ impl World {
+                 5,
+                 300,
+             )),
+-            level_time: std::sync::Mutex::new(LevelTime::new()),
++            // MINEVATES PATCH (#4406): start from the saved time of day instead of morning
++            level_time: std::sync::Mutex::new(level_time),
+             dimension,
+             weather: std::sync::Mutex::new(Weather::new()),
+             block_registry,
+@@ -5543,6 +5547,18 @@ impl World {
+             entity_islands::check_reached(id);
+             return Some(player as Arc<dyn EntityBase>);
+         }
++        // MINEVATES PATCH: the client attacks the ender dragon through its 8 parts (ids right
++        // after the dragon's), which are never added to the world, so every hit was dropped.
++        // Hand back the dragon itself. ponytail: full damage on every part, vanilla gives the
++        // body a quarter; route through EnderDragonPart if that balance matters.
++        let entities = self.entities.load_full();
++        for back in 1..=8 {
++            if let Some(entity) = self.entity_index.by_id(&entities, id - back)
++                && entity.get_entity().entity_type == &pumpkin_data::entity::EntityType::ENDER_DRAGON
++            {
++                return Some(entity);
++            }
++        }
+         None
+     }
+ 
+diff --git a/crates/pumpkin-core/src/world/portal/mod.rs b/crates/pumpkin-core/src/world/portal/mod.rs
+index aa2605f5..07690627 100644
+--- a/crates/pumpkin-core/src/world/portal/mod.rs
++++ b/crates/pumpkin-core/src/world/portal/mod.rs
+@@ -203,12 +203,17 @@ impl PortalType {
+                 if exit_portal.is_none() {
+                     let center_chunk =
+                         Vector2::new(approximate_exit_pos.0.x >> 4, approximate_exit_pos.0.z >> 4);
++                    // MINEVATES PATCH: hold the chunks while the place is chosen and the portal built
++                    let mut held = Vec::new();
+                     for dx in -1..=1 {
+                         for dz in -1..=1 {
+-                            let chunk_pos = Vector2::new(center_chunk.x + dx, center_chunk.y + dz);
+-                            dest_world.level.get_or_fetch_chunk(chunk_pos, |_| ()).await;
++                            held.push(Vector2::new(center_chunk.x + dx, center_chunk.y + dz));
+                         }
+                     }
++                    nether::hold_chunks(&dest_world, &held);
++                    for chunk_pos in &held {
++                        dest_world.level.get_or_fetch_chunk(*chunk_pos, |_| ()).await;
++                    }
+ 
+                     if let Some((build_pos, axis, is_fallback)) = NetherPortal::find_safe_location(
+                         &dest_world,
+@@ -223,6 +228,7 @@ impl PortalType {
+                             height: 3,
+                         });
+                     }
++                    nether::release_chunks(&dest_world, &held);
+                 }
+ 
+                 let (final_pos, yaw) = exit_portal.map_or_else(
+diff --git a/crates/pumpkin-core/src/world/portal/nether.rs b/crates/pumpkin-core/src/world/portal/nether.rs
+index bf6aa078..25c0bedc 100644
+--- a/crates/pumpkin-core/src/world/portal/nether.rs
++++ b/crates/pumpkin-core/src/world/portal/nether.rs
+@@ -525,16 +525,25 @@ impl NetherPortal {
+                 candidate_chunks.push(chunk);
+             }
+         }
++        // MINEVATES PATCH: `get_or_fetch_chunk` drops its own force ticket as soon as the chunk is
++        // in, so in an empty dimension the scheduler could unload a chunk before the portal blocks
++        // below are read; they read as air, the search misses the portal and a new one is built
++        // beside it (several portals stuck together). Hold the chunks until the search is done.
++        let mut held: Vec<Vector2<i32>> = Vec::new();
+         for chunk in &candidate_chunks {
+             for dx in -1..=1 {
+                 for dz in -1..=1 {
+-                    world
+-                        .level
+-                        .get_or_fetch_chunk(Vector2::new(chunk.x + dx, chunk.y + dz), |_| ())
+-                        .await;
++                    let c = Vector2::new(chunk.x + dx, chunk.y + dz);
++                    if !held.contains(&c) {
++                        held.push(c);
++                    }
+                 }
+             }
+         }
++        hold_chunks(world, &held);
++        for c in &held {
++            world.level.get_or_fetch_chunk(*c, |_| ()).await;
++        }
+ 
+         let worldborder = world
+             .worldborder
+@@ -589,6 +598,8 @@ impl NetherPortal {
+             }
+         }
+ 
++        drop(worldborder);
++        release_chunks(world, &held);
+         best.map(|(result, _, _)| result)
+     }
+ 
+@@ -974,3 +985,22 @@ mod tests {
+         );
+     }
+ }
++
++/// MINEVATES PATCH: keep chunks loaded (force tickets, counted per call) while a portal is
++/// searched for or built.
++pub fn hold_chunks(world: &World, chunks: &[Vector2<i32>]) {
++    let mut loading = world.level.chunk_loading.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    for c in chunks {
++        loading.add_force_ticket(*c);
++    }
++    loading.send_change();
++}
++
++/// MINEVATES PATCH: undo `hold_chunks`.
++pub fn release_chunks(world: &World, chunks: &[Vector2<i32>]) {
++    let mut loading = world.level.chunk_loading.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
++    for c in chunks {
++        loading.remove_force_ticket(*c);
++    }
++    loading.send_change();
++}
+diff --git a/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs b/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
+index b054dfe0..099e1948 100644
+--- a/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
++++ b/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
+@@ -196,7 +196,8 @@ impl EnchantingTableScreenHandler {
+         let mut available = Vec::new();
+         for enchant in Enchantment::all() {
+             if enchant.has_tag(&EnchantmentTag::MINECRAFT_IN_ENCHANTING_TABLE)
+-                && enchant.can_enchant(item.item)
++                // MINEVATES PATCH (#4703): like vanilla, a plain book takes any table enchantment
++                && (item.item == &Item::BOOK || enchant.can_enchant(item.item))
+             {
+                 for l in (1..=enchant.max_level).rev() {
+                     if enchant_level >= enchant.min_cost.calculate(l)
+@@ -261,6 +262,12 @@ impl EnchantingTableScreenHandler {
+             }
+         }
+ 
++        // MINEVATES PATCH (#4703): vanilla `EnchantmentMenu.getEnchantmentList` drops one at random from a book
++        if item.item == &Item::BOOK && result.len() > 1 {
++            let index = random.next_bounded_i32(result.len() as i32) as usize;
++            result.remove(index);
++        }
++
+         result
+     }
+ 
+@@ -375,8 +382,16 @@ impl ScreenHandler for EnchantingTableScreenHandler {
+             self.inventory.set_stack(1, lapis_stack);
+         }
+ 
+-        for (enchant, level) in enchantments {
+-            item_stack.add_enchantment(enchant, level as u16);
++        if item_stack.item == &Item::BOOK {
++            // MINEVATES PATCH (#4703): a book becomes an enchanted book that stores them
++            item_stack = item_stack.transmute_copy(&Item::ENCHANTED_BOOK, item_stack.item_count);
++            item_stack.set_data_component(pumpkin_data::data_component_impl::StoredEnchantmentsImpl {
++                enchantment: std::borrow::Cow::Owned(enchantments),
++            });
++        } else {
++            for (enchant, level) in enchantments {
++                item_stack.add_enchantment(enchant, level as u16);
++            }
+         }
+         self.inventory.set_stack(0, item_stack);
+ 
+diff --git a/crates/pumpkin-inventory/src/player/player_inventory.rs b/crates/pumpkin-inventory/src/player/player_inventory.rs
+index e5b9e20e..94fbacc4 100644
+--- a/crates/pumpkin-inventory/src/player/player_inventory.rs
++++ b/crates/pumpkin-inventory/src/player/player_inventory.rs
+@@ -164,15 +164,15 @@ impl PlayerInventory {
+         let Some(slot) = self.equipment_slots.get(&Self::OFF_HAND_SLOT) else {
+             return (ItemStack::EMPTY.clone(), ItemStack::EMPTY.clone());
+         };
+-        let mut equipment = self
+-            .entity_equipment
+-            .lock()
+-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+         let selected = self.get_selected_slot() as usize;
+         let mut main_inv = self
+             .main_inventory
+             .write()
+             .unwrap_or_else(std::sync::PoisonError::into_inner);
++        let mut equipment = self
++            .entity_equipment
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner);
+         let main_hand_item = main_inv[selected].clone();
+         let new_main = equipment.put(slot, main_hand_item.clone());
+         main_inv[selected] = new_main.clone();
+-- 
+2.55.0
+

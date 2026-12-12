@@ -1,0 +1,108 @@
+From 7a008703b50511b7f1f1a766e8a3fcec75568347 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Fri, 11 Dec 2026 23:37:20 -0300
+Subject: [PATCH 2/3] minevates: recreate a missing chest or furnace block
+ entity on open
+
+---
+ .../src/block/blocks/blast_furnace.rs         |  4 ++++
+ .../pumpkin-core/src/block/blocks/chests.rs   | 22 +++++++++++++++++--
+ .../pumpkin-core/src/block/blocks/furnace.rs  |  4 ++++
+ .../pumpkin-core/src/block/blocks/smoker.rs   |  4 ++++
+ 4 files changed, 32 insertions(+), 2 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/block/blocks/blast_furnace.rs b/crates/pumpkin-core/src/block/blocks/blast_furnace.rs
+index e25f6f4e..225e74c7 100644
+--- a/crates/pumpkin-core/src/block/blocks/blast_furnace.rs
++++ b/crates/pumpkin-core/src/block/blocks/blast_furnace.rs
+@@ -100,6 +100,10 @@ impl BlockBehaviour for BlastFurnaceBlock {
+         &self,
+         args: GetScreenHandlerFactoryArgs<'_>,
+     ) -> Option<Box<dyn ScreenHandlerFactory>> {
++        // MINEVATES PATCH: recreate a block entity lost by the save bug (#4857), like vanilla
++        if args.world.get_block_entity(args.position).is_none() && args.world.is_loaded(args.position) {
++            args.world.add_block_entity(Arc::new(BlastingFurnaceBlockEntity::new(*args.position)));
++        }
+         let block_entity = args.world.get_block_entity(args.position)?;
+         let inventory = block_entity.clone().get_inventory()?;
+         let property_delegate = block_entity.clone().to_property_delegate()?;
+diff --git a/crates/pumpkin-core/src/block/blocks/chests.rs b/crates/pumpkin-core/src/block/blocks/chests.rs
+index 27486e60..cc0cc2f4 100644
+--- a/crates/pumpkin-core/src/block/blocks/chests.rs
++++ b/crates/pumpkin-core/src/block/blocks/chests.rs
+@@ -335,7 +335,6 @@ fn get_chest_screen_handler_factory(
+     args: GetScreenHandlerFactoryArgs<'_>,
+ ) -> Option<Box<dyn ScreenHandlerFactory>> {
+     let state = args.world.get_block_state_id(args.position);
+-    let first_chest = args.world.get_block_entity(args.position);
+ 
+     let chest_props = ChestLikeProperties::from_state_id(state);
+     let other_pos = connected_half(args.world, args.block, args.position, chest_props);
+@@ -347,7 +346,10 @@ fn get_chest_screen_handler_factory(
+         return None;
+     }
+ 
+-    let second = other_pos.and_then(|other_pos| args.world.get_block_entity(&other_pos));
++    // MINEVATES PATCH: a chest whose block entity was lost (the save bug fixed by #4857) has no
++    // inventory and would never open again; vanilla recreates a missing block entity, so do it.
++    let first_chest = ensure_chest_entity(args.world, args.block, args.position);
++    let second = other_pos.and_then(|other_pos| ensure_chest_entity(args.world, args.block, &other_pos));
+     // Both halves of a double chest are unpacked at once, like vanilla's CompoundContainer.
+     if args.player.gamemode.load() != GameMode::Spectator {
+         for entity in first_chest.iter().chain(&second) {
+@@ -374,6 +376,22 @@ fn get_chest_screen_handler_factory(
+     }))
+ }
+ 
++/// MINEVATES PATCH: the chest's block entity, made empty when it is missing.
++fn ensure_chest_entity(world: &World, block: &Block, pos: &BlockPos) -> Option<Arc<dyn BlockEntity>> {
++    if let Some(entity) = world.get_block_entity(pos) {
++        return Some(entity);
++    }
++    if !world.is_loaded(pos) {
++        return None;
++    }
++    if block.id == Block::TRAPPED_CHEST.id {
++        world.add_block_entity(Arc::new(crate::block::entities::trapped_chest::TrappedChestBlockEntity::new(*pos)));
++    } else {
++        world.add_block_entity(Arc::new(ChestBlockEntity::new(*pos)));
++    }
++    world.get_block_entity(pos)
++}
++
+ fn normal_use_chest_impl(args: &NormalUseArgs<'_>) -> BlockActionResult {
+     // Vanilla awards the stat only when there is a menu, so a blocked chest doesn't count.
+     if let Some(factory) = get_chest_screen_handler_factory(GetScreenHandlerFactoryArgs {
+diff --git a/crates/pumpkin-core/src/block/blocks/furnace.rs b/crates/pumpkin-core/src/block/blocks/furnace.rs
+index f1c81a63..29bc7b57 100644
+--- a/crates/pumpkin-core/src/block/blocks/furnace.rs
++++ b/crates/pumpkin-core/src/block/blocks/furnace.rs
+@@ -99,6 +99,10 @@ impl BlockBehaviour for FurnaceBlock {
+         &self,
+         args: GetScreenHandlerFactoryArgs<'_>,
+     ) -> Option<Box<dyn ScreenHandlerFactory>> {
++        // MINEVATES PATCH: recreate a block entity lost by the save bug (#4857), like vanilla
++        if args.world.get_block_entity(args.position).is_none() && args.world.is_loaded(args.position) {
++            args.world.add_block_entity(Arc::new(FurnaceBlockEntity::new(*args.position)));
++        }
+         let block_entity = args.world.get_block_entity(args.position)?;
+         let inventory = block_entity.clone().get_inventory()?;
+         let property_delegate = block_entity.clone().to_property_delegate()?;
+diff --git a/crates/pumpkin-core/src/block/blocks/smoker.rs b/crates/pumpkin-core/src/block/blocks/smoker.rs
+index 4f2e6080..20bf6a0e 100644
+--- a/crates/pumpkin-core/src/block/blocks/smoker.rs
++++ b/crates/pumpkin-core/src/block/blocks/smoker.rs
+@@ -98,6 +98,10 @@ impl BlockBehaviour for SmokerBlock {
+         &self,
+         args: GetScreenHandlerFactoryArgs<'_>,
+     ) -> Option<Box<dyn ScreenHandlerFactory>> {
++        // MINEVATES PATCH: recreate a block entity lost by the save bug (#4857), like vanilla
++        if args.world.get_block_entity(args.position).is_none() && args.world.is_loaded(args.position) {
++            args.world.add_block_entity(Arc::new(SmokerBlockEntity::new(*args.position)));
++        }
+         let block_entity = args.world.get_block_entity(args.position)?;
+         let inventory = block_entity.clone().get_inventory()?;
+         let property_delegate = block_entity.clone().to_property_delegate()?;
+-- 
+2.55.0
+
