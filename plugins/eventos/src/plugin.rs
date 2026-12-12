@@ -281,7 +281,11 @@ fn barra(st: &mut State, server: &Server, agora: u64) {
     let resta = a.fim.saturating_sub(agora);
     let total = (a.fim - a.inicio).max(1);
     let extra = match (a.tipo, &a.minerio) {
-        (Tipo::FebreMinerio, Some(m)) => format!(" &7({})", nome_minerio(m)),
+        (Tipo::FebreMinerio, Some(m)) => {
+            // O lider fica sempre visivel; a action bar so aparece para quem acabou de minerar
+            let lider = a.placar.top(1).first().map(|(n, v)| format!(" &8| &7lider: &f{n} &e({v})")).unwrap_or_default();
+            format!(" &7({}){lider}", nome_minerio(m))
+        }
         _ => String::new(),
     };
     bar.set_title(c::color(&format!("&6{}{extra} &7- &f{:02}:{:02}", a.tipo.nome(), resta / 60, resta % 60)));
