@@ -233,6 +233,9 @@ pub fn text(lang: &str, key: &str) -> &'static str {
         "warp_cost" => "&cวาร์ป {name} มีค่าใช้จ่าย {money} เงินของคุณไม่พอ", "&cO warp {name} custa {money}, voce nao tem o suficiente";
         "warp_paid" => "&7จ่ายค่าวาร์ป {money} (คงเหลือ {balance})", "&7Pagou {money} pelo warp (saldo {balance})";
         "seen_more" => "&7เข้าครั้งแรก {first} ที่แล้ว เล่นรวม {time}", "&7Entrou pela primeira vez ha {first}, jogou {time}";
+        "limit_lore" => "&7Limite de venda hoje: &e{used}/{max} &8(renova a meia-noite)", "&7Limite de venda hoje: &e{used}/{max} &8(renova a meia-noite)";
+        "limit_left" => "&7Limite de venda: voce vendeu &e{used} de {max} &7hoje (renova a meia-noite)", "&7Limite de venda: voce vendeu &e{used} de {max} &7hoje (renova a meia-noite)";
+        "limit_day" => "&7Limite de venda: &e{max} por jogador por dia", "&7Limite de venda: &e{max} por jogador por dia";
         "price_info" => "&e{item}: &floja vende &a{buy}&f, compra &a{sell}&f, /sell paga &a{worth}&f, limite/dia &a{limit}", "&e{item}: &floja vende &a{buy}&f, compra &a{sell}&f, /sell paga &a{worth}&f, limite/dia &a{limit}";
         "price_set" => "&aPreco salvo, ja vale na loja e no /sell", "&aPreco salvo, ja vale na loja e no /sell";
         "price_bad" => "&cNao mudou: {arg}", "&cNao mudou: {arg}";

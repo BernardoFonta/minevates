@@ -329,8 +329,16 @@ fn money(st: &State, v: f64) -> String {
     store::money(v, &st.cfg.currency_symbol)
 }
 
+/// MINEVATES PATCH: what the player sold today of each limited item (short names), Brasília's day.
+pub(crate) fn sold_today(st: &mut State, p: &Player) -> std::collections::BTreeMap<String, u32> {
+    let today = (crate::plugin::now_secs() as i64 - 3 * 3600).div_euclid(86_400);
+    let d = st.data(p);
+    if d.sold_day == today { d.sold.clone() } else { Default::default() }
+}
+
 fn draw_shop(st: &mut State, p: &Player) {
     let k = key(&p.get_id());
+    let sold = sold_today(st, p);
     let l = st.cfg.language.clone();
     let balance = st.data(p).balance;
     let Some(win) = st.wins.get(&k) else { return };
@@ -363,6 +371,10 @@ fn draw_shop(st: &mut State, p: &Player) {
                 }
                 if item.sell > 0.0 {
                     lore.push(line("shop_sell_lore", &[("money", money(st, item.sell))]));
+                    if let Some(max) = st.worth.limit(&item.item) {
+                        let used = sold.get(short(&item.item)).copied().unwrap_or(0).min(max);
+                        lore.push(line("limit_lore", &[("used", used.to_string()), ("max", max.to_string())]));
+                    }
                 }
                 s.set_lore(lore.iter().map(|x| upright(x)).collect::<Vec<_>>());
                 inv.set_item(i as u32, Some(s));

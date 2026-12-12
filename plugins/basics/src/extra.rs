@@ -713,7 +713,22 @@ pub(crate) fn run(name: &str, st: &mut State, sender: &CommandSender, server: &S
             };
             let sym = st.cfg.currency_symbol.clone();
             match st.worth.price(&id) {
-                Some(price) => say("worth", &[("item", id), ("money", store::money(price, &sym))]),
+                Some(price) => {
+                    let mut out = say("worth", &[("item", id.clone()), ("money", store::money(price, &sym))]);
+                    // MINEVATES PATCH: show the daily limit and, in game, what is left today
+                    if let Some(max) = st.worth.limit(&id) {
+                        let short = id.strip_prefix("minecraft:").unwrap_or(&id).to_owned();
+                        let line = match c::sender_player(sender) {
+                            Some(p) => {
+                                let used = crate::gui::sold_today(st, &p).get(&short).copied().unwrap_or(0).min(max);
+                                fmt(l, "limit_left", &[("used", used.to_string()), ("max", max.to_string())])
+                            }
+                            None => fmt(l, "limit_day", &[("max", max.to_string())]),
+                        };
+                        out.push(line);
+                    }
+                    out
+                }
                 None => say("worth_none", &[("item", id)]),
             }
         }
