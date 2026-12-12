@@ -185,7 +185,7 @@ fn comecar(st: &mut State, tipo: Tipo, agendado: bool, segundos: u64, teste: Opt
         Tipo::FebreMinerio => {
             let m = st.rng.um_de(&st.cfg.minerios).cloned().unwrap_or_else(|| "coal_ore".into());
             let m = minerio(&m).unwrap_or(m);
-            let t = format!("&6&lFebre do minerio! &7Quem minerar mais &f{} &7em {tempo} ganha (deepslate conta).", nome_minerio(&m));
+            let t = format!("&6&lFebre do minerio! &7Quem minerar mais &f{} &7em {tempo} ganha (minérios na deepslate também contam).", nome_minerio(&m));
             a.minerio = Some(m);
             t
         }

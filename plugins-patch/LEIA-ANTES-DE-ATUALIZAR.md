@@ -49,6 +49,8 @@ com `broadcast`, `save-all`. Fora do horário, só correção urgente, com aviso
 - `basics`: nome da moeda. `currency-format = "{n} pilas"` no `config.toml`
   mostra o dinheiro como `70 pilas`. O `basics` oficial ignora essa chave e
   volta a mostrar `currency-symbol` (`$70`).
+- `basics`: o pedido de `/tpa` e `/tpahere` chega com os botões clicáveis
+  `[Aceitar]` e `[Recusar]`, que rodam `/tpaccept <nome>` e `/tpdeny <nome>`.
 - `basics`: todas as mensagens em português, no lugar do inglês, em `lang.rs`.
   Os nomes dos comandos continuam os mesmos.
   Numa versão nova, reaplique ou traduza de novo.
@@ -107,7 +109,7 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `clans-0.10.1-minevates.wasm`
   sha256 `cba47b6a7b6715d3a0d40d7769d10c698919613e1cf370cba49eae5e67518336`
 - `eventos-minevates.wasm`
-  sha256 `6fad235bd7f9f5409544930004b4b387f832950da7ab558d6d59482cfdc5274d`
+  sha256 `6327cff55983e5e123747ab108dc4b87fcc10a7c9de2b97ca0a0abf34cfd7098`
 - `graves-0.10.1-minevates.wasm`
   sha256 `7811c7d55d5aa9cd547b8a4788cbd9df0129f2e248090d1767a9f83b6b262556`
 - `login-0.10.1-minevates.wasm`
