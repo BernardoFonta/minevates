@@ -336,6 +336,17 @@ fn andar(st: &mut State, server: &Server, agora: u64, ef: &mut Vec<Efeito>) {
                         ef.push(Efeito::Console(format!("execute in {OVERWORLD} run particle minecraft:end_rod {cx:.1} {cy:.1} {cz:.1} {sx:.1} {sy:.1} {sz:.1} 0.02 60 force {}", p.get_name())));
                     }
                 }
+                // Meteorito minerado inteiro: termina ja, com premio. So depois de alguem pontuar,
+                // para um chunk descarregado (lido como ar) nao encerrar o evento.
+                if let (Some((mx, mz, Some(my))), false) = (a.ponto, a.placar.top(1).is_empty())
+                    && let Some(w) = c::game::world_named(server, OVERWORLD)
+                {
+                    let sobrou = (-1..=1).any(|dx| (0..=2).any(|dy| (-1..=1).any(|dz| minerio(&w.get_block(pumpkin_plugin_api::common::BlockPos { x: mx + dx, y: my + dy, z: mz + dz }).name).is_some())));
+                    if !sobrou {
+                        a.fim = agora;
+                        st.salvar = true;
+                    }
+                }
             }
             let fase = fase_pista(a.inicio, a.fim, agora);
             if fase > a.fase {
