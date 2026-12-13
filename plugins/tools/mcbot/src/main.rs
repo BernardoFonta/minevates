@@ -27,7 +27,8 @@
 //! ...` (movement packets by the type of the entity that moved) since the last `counts`.
 //! Also printed: `BLOCK x y z <state id>` for single block updates, `WINDOW id type title`,
 //! `CONTENT window state slots` when a window's items arrive, `SLOT window state slot count=n`
-//! for one slot (5 is the helmet in the player's own window 0), `WINDOWCLOSED`.
+//! for one slot (5 is the helmet in the player's own window 0), `WINDOWCLOSED`, `LISTED true|false`
+//! when someone is shown in or hidden from the tab list, `INFOREMOVE <n>` when n leave it.
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::mpsc;
@@ -327,6 +328,7 @@ fn packet_name(id: i32) -> String {
         (cb::play::OPEN_SCREEN.0, "open_screen"),
         (cb::play::SOUND.0, "sound"),
         (cb::play::SYSTEM_CHAT.0, "chat"),
+        (cb::play::UPDATE_RECIPES.0, "update_recipes"),
     ];
     known.iter().find(|(n, _)| *n == id).map_or_else(|| format!("packet_{id}"), |(_, name)| (*name).to_owned())
 }
@@ -616,6 +618,13 @@ fn main() {
                     // Entries are read as long as their other fields are the plain ones (no chat session, no display name).
                     let actions = r.take(1).map_or(0, |b| b[0]);
                     let count = r.varint().unwrap_or(0);
+                    if actions == 0x08 {
+                        // Only "update listed": shown in or hidden from the tab list
+                        for _ in 0..count.min(64) {
+                            let _uuid = r.take(16);
+                            println!("LISTED {}", r.take(1).is_some_and(|b| b[0] != 0));
+                        }
+                    }
                     if actions & 1 != 0 {
                         for _ in 0..count.min(64) {
                             let _uuid = r.take(16);

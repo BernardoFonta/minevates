@@ -518,7 +518,7 @@ pub fn set_price(shop: &mut Shop, worth: &mut Worth, id: &str, field: &str, valu
                         return Err("categoria nao existe");
                     }
                     let sell = worth.price(id).unwrap_or(0.0).min(value);
-                    shop.items.push(ShopItem { item: id.to_owned(), category: cat, buy: value, sell, slot: None });
+                    shop.items.push(ShopItem { item: id.to_owned(), category: cat, buy: value, sell, slot: None, command: None, name: None, lore: Vec::new() });
                 }
             }
         }
@@ -736,6 +736,16 @@ pub struct ShopItem {
     /// missing = the next free one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<u32>,
+    /// MINEVATES PATCH: a service instead of an item (an extra home, a nick color). A click runs
+    /// this command from the console with `{player}` replaced by the buyer's name, a shift+click
+    /// the same with " confirmar"; the command charges, so `buy` is only shown. `name` and `lore`
+    /// replace the item's own text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lore: Vec<String>,
 }
 
 /// shop.toml: the server shop of /shop.
@@ -768,7 +778,7 @@ impl Shop {
         categories.insert("blocks".to_owned(), cat(if th { "&aบล็อก" } else { "&aBlocks" }, "minecraft:stone"));
         categories.insert("food".to_owned(), cat(if th { "&6อาหาร" } else { "&6Food" }, "minecraft:bread"));
         categories.insert("ores".to_owned(), cat(if th { "&bแร่" } else { "&bOres" }, "minecraft:diamond"));
-        let it = |item: &str, category: &str, buy: f64, sell: f64| ShopItem { item: format!("minecraft:{item}"), category: category.into(), buy, sell, slot: None };
+        let it = |item: &str, category: &str, buy: f64, sell: f64| ShopItem { item: format!("minecraft:{item}"), category: category.into(), buy, sell, slot: None, ..Default::default() };
         let items = vec![
             it("stone", "blocks", 2.0, 0.5),
             it("cobblestone", "blocks", 1.0, 0.1),
@@ -1325,10 +1335,10 @@ mod tests {
         let mut s = Shop::sample(true);
         assert!(s.clean().is_empty());
         let n = s.items.len();
-        s.items.push(ShopItem { item: "diamond".into(), category: "ores".into(), buy: 10.0, sell: 50.0, slot: None });
-        s.items.push(ShopItem { item: "../x".into(), category: "ores".into(), buy: 1.0, sell: 0.0, slot: None });
-        s.items.push(ShopItem { item: "dirt".into(), category: "nowhere".into(), buy: 1.0, sell: 0.0, slot: None });
-        s.items.push(ShopItem { item: "sand".into(), category: "blocks".into(), buy: f64::NAN, sell: -1.0, slot: None });
+        s.items.push(ShopItem { item: "diamond".into(), category: "ores".into(), buy: 10.0, sell: 50.0, slot: None, command: None, name: None, lore: Vec::new() });
+        s.items.push(ShopItem { item: "../x".into(), category: "ores".into(), buy: 1.0, sell: 0.0, slot: None, command: None, name: None, lore: Vec::new() });
+        s.items.push(ShopItem { item: "dirt".into(), category: "nowhere".into(), buy: 1.0, sell: 0.0, slot: None, command: None, name: None, lore: Vec::new() });
+        s.items.push(ShopItem { item: "sand".into(), category: "blocks".into(), buy: f64::NAN, sell: -1.0, slot: None, command: None, name: None, lore: Vec::new() });
         s.categories.insert("a b".into(), ShopCategory::default());
         let notes = s.clean();
         assert_eq!(notes.len(), 5, "{notes:?}");
@@ -1354,10 +1364,10 @@ mod tests {
         s.categories.insert("d".into(), ShopCategory { slot: Some(99), ..Default::default() });
         assert_eq!(s.menu(), vec![(0, "b".to_owned()), (1, "c".to_owned()), (2, "d".to_owned()), (13, "a".to_owned())]);
         for n in 0..50 {
-            s.items.push(ShopItem { item: format!("minecraft:i{n}"), category: "a".into(), buy: 1.0, sell: 0.0, slot: None });
+            s.items.push(ShopItem { item: format!("minecraft:i{n}"), category: "a".into(), buy: 1.0, sell: 0.0, slot: None, ..Default::default() });
         }
-        s.items.push(ShopItem { item: "minecraft:far".into(), category: "a".into(), buy: 1.0, sell: 0.0, slot: Some(2) });
-        s.items.push(ShopItem { item: "minecraft:other".into(), category: "b".into(), buy: 1.0, sell: 0.0, slot: Some(46) });
+        s.items.push(ShopItem { item: "minecraft:far".into(), category: "a".into(), buy: 1.0, sell: 0.0, slot: Some(2), command: None, name: None, lore: Vec::new() });
+        s.items.push(ShopItem { item: "minecraft:other".into(), category: "b".into(), buy: 1.0, sell: 0.0, slot: Some(46), command: None, name: None, lore: Vec::new() });
         let a = s.layout("a");
         assert_eq!(a.len(), 2 * SHOP_PAGE);
         assert_eq!(a[2], Some(50));

@@ -149,7 +149,7 @@ não tem cor de tag.
 Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 
 - `basics-0.10.1-minevates.wasm`
-  sha256 `7075ca982c3e54fa9e620e7494343d1830f3c20f0eac2616cc91dece4fd03244`
+  sha256 `1500645caf6be99a23e29e22df2edc29121609627b065d1fd239d331e0384ff2`
 - `blocklog-0.10.1-minevates.wasm`
   sha256 `8ea2f5296251850404e7d407a8dcfd249ed4ae31afffbfc2a881226a5f30ba24`
 - `claims-0.10.1-minevates.wasm`

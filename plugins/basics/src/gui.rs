@@ -363,6 +363,11 @@ fn draw_shop(st: &mut State, p: &Player) {
             let page = (*page).min(pages - 1);
             for i in 0..SHOP_PAGE {
                 let Some(item) = layout[page * SHOP_PAGE + i].and_then(|n| st.shop.items.get(n)) else { continue };
+                if item.command.is_some() {
+                    let name = item.name.clone().unwrap_or_else(|| short(&item.item).to_owned());
+                    inv.set_item(i as u32, Some(named(&item.item, &name, &item.lore)));
+                    continue;
+                }
                 let s = ItemStack::new(&item.item, 1);
                 let stack = s.get_max_count().clamp(1, 64);
                 let mut lore = Vec::new();
@@ -469,6 +474,15 @@ fn plain_stacks(p: &Player, id: &str) -> Vec<(u8, u32)> {
 }
 
 fn trade(st: &mut State, p: &Player, item: &store::ShopItem, click: &ClickType) {
+    if let Some(cmd) = &item.command {
+        let command = match click {
+            ClickType::ShiftLeft => format!("{cmd} confirmar"),
+            ClickType::Left => cmd.clone(),
+            _ => return,
+        };
+        crate::plus::after(crate::plus::After::Console(command.replace("{player}", &p.get_name())));
+        return;
+    }
     let l = st.cfg.language.clone();
     let k = key(&p.get_id());
     let balance = st.data(p).balance;

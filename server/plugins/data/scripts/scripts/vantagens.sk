@@ -1,0 +1,71 @@
+# Minevates: vantagens compradas na /shop (categoria Vantagens). Nao e comando de jogador: a loja
+# roda pelo console "vantagem <jogador> home|cor <cor>" no clique (mostra o preco) e o mesmo com
+# "confirmar" no shift+clique (compra). Homes: 4a 300, 5a 600, 6a 1000, 7a 1500, 8a 2000, 9a 2500,
+# 10a 3000. Cor do nick: 1000. A permissao e o prefixo ficam no plugin perms (lp).
+
+command /vantagem <player> <text> [<text>] [<text>]:
+	executable by: console
+	trigger:
+		set {_p} to arg-1
+		if arg-2 is "home":
+			set {_n} to {comprar::homes::%{_p}'s uuid%} ? 3
+			if {_n} >= 10:
+				send "&eVoce ja tem o maximo de 10 homes." to {_p}
+				stop
+			set {_novo} to {_n} + 1
+			set {_preco} to 3000
+			if {_novo} is 4:
+				set {_preco} to 300
+			if {_novo} is 5:
+				set {_preco} to 600
+			if {_novo} is 6:
+				set {_preco} to 1000
+			if {_novo} is 7:
+				set {_preco} to 1500
+			if {_novo} is 8:
+				set {_preco} to 2000
+			if {_novo} is 9:
+				set {_preco} to 2500
+			if arg-3 is not "confirmar":
+				send "&eA %{_novo}%a home custa &a%{_preco}% pilas&e. Para comprar: &6shift+clique&e no item." to {_p}
+				stop
+			if {_p}'s balance < {_preco}:
+				send "&cVoce precisa de %{_preco}% pilas e tem %{_p}'s balance%." to {_p}
+				stop
+			remove {_preco} from {_p}'s balance
+			set {comprar::homes::%{_p}'s uuid%} to {_novo}
+			execute console command "lp user %{_p}% permission set basics:homes.%{_novo}% true"
+			send "&aComprado! Agora voce pode ter %{_novo}% homes (&b/sethome <nome>&a)." to {_p}
+			stop
+
+		if arg-2 is "cor":
+			set {_c} to ""
+			if arg-3 is "azul":
+				set {_c} to "&9"
+			if arg-3 is "ciano":
+				set {_c} to "&b"
+			if arg-3 is "verde":
+				set {_c} to "&a"
+			if arg-3 is "amarelo":
+				set {_c} to "&e"
+			if arg-3 is "laranja":
+				set {_c} to "&6"
+			if arg-3 is "vermelho":
+				set {_c} to "&c"
+			if arg-3 is "rosa":
+				set {_c} to "&d"
+			if arg-3 is "roxo":
+				set {_c} to "&5"
+			if arg-3 is "branco":
+				set {_c} to "&f"
+			if {_c} is "":
+				stop
+			if arg-4 is not "confirmar":
+				send "&eO nick %{_c}%%{_p}%&e custa &a1000 pilas&e. Para comprar: &6shift+clique&e no item." to {_p}
+				stop
+			if {_p}'s balance < 1000:
+				send "&cVoce precisa de 1000 pilas e tem %{_p}'s balance%." to {_p}
+				stop
+			remove 1000 from {_p}'s balance
+			execute console command "lp user %{_p}% meta setprefix 50 ""%{_c}%"""
+			send "&aComprado! Seu nick agora e %{_c}%%{_p}%&a." to {_p}

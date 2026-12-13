@@ -494,7 +494,8 @@ fn home_limit(st: &State, p: &Player) -> Option<u32> {
         return None;
     }
     let mut max = st.cfg.default_homes;
-    for n in [1u32, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 50, 100] {
+    // MINEVATES PATCH: 7 and 9 too, the steps of /comprar home
+    for n in [1u32, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 50, 100] {
         if n > max && player_perm(p, &format!("homes.{n}")) {
             max = n;
         }
@@ -1617,7 +1618,8 @@ impl Plugin for Basics {
         // Taking items out of another player's inventory is for admins, looking is for staff.
         // Not below `command.invsee`: a granted node covers everything under it.
         reg(format!("{NS}:invsee.modify"), PermissionDefault::Op(PermissionLevel::Three));
-        for n in [1u32, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 50, 100] {
+        // MINEVATES PATCH: 7 and 9 too, the steps of /comprar home
+        for n in [1u32, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 50, 100] {
             reg(format!("{NS}:homes.{n}"), PermissionDefault::Deny);
         }
         for (names, everyone) in COMMANDS {

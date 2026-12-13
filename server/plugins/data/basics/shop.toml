@@ -13,6 +13,14 @@ icon = "minecraft:bread"
 title = "&bMinerios"
 icon = "minecraft:diamond"
 
+[categories.vantagens]
+title = "&6Vantagens"
+icon = "minecraft:nether_star"
+
+[categories.utils]
+title = "&dUtilidades"
+icon = "minecraft:name_tag"
+
 [[items]]
 item = "minecraft:stone"
 category = "blocks"
@@ -78,3 +86,112 @@ item = "minecraft:diamond"
 category = "ores"
 buy = 150.0
 sell = 30.0
+
+[[items]]
+item = "minecraft:name_tag"
+category = "utils"
+buy = 500.0
+sell = 0.0
+
+[[items]]
+item = "minecraft:saddle"
+category = "utils"
+buy = 300.0
+sell = 0.0
+
+[[items]]
+item = "minecraft:experience_bottle"
+category = "utils"
+buy = 40.0
+sell = 0.0
+
+[[items]]
+item = "minecraft:red_bed"
+category = "vantagens"
+buy = 300.0
+sell = 0.0
+command = "vantagem {player} home"
+name = "&aHome extra"
+lore = ["&7Mais uma home, ate 10", "&74a &a300 &7- 5a &a600 &7- 6a &a1000", "&77a &a1500 &7- 8a &a2000 &7- 9a &a2500 &7- 10a &a3000", "&eClique: ver o preco  &6Shift+clique: comprar"]
+
+
+[[items]]
+item = "minecraft:blue_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor azul"
+name = "&9Nick azul"
+lore = ["&7Seu nick fica &9assim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:cyan_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor ciano"
+name = "&bNick ciano"
+lore = ["&7Seu nick fica &bassim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:lime_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor verde"
+name = "&aNick verde"
+lore = ["&7Seu nick fica &aassim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:yellow_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor amarelo"
+name = "&eNick amarelo"
+lore = ["&7Seu nick fica &eassim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:orange_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor laranja"
+name = "&6Nick laranja"
+lore = ["&7Seu nick fica &6assim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:red_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor vermelho"
+name = "&cNick vermelho"
+lore = ["&7Seu nick fica &cassim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:pink_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor rosa"
+name = "&dNick rosa"
+lore = ["&7Seu nick fica &dassim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:purple_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor roxo"
+name = "&5Nick roxo"
+lore = ["&7Seu nick fica &5assim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
+item = "minecraft:white_dye"
+category = "vantagens"
+buy = 1000.0
+sell = 0.0
+command = "vantagem {player} cor branco"
+name = "&fNick branco"
+lore = ["&7Seu nick fica &fassim&7: &a1000 pilas", "&eClique: ver  &6Shift+clique: comprar"]

@@ -13,6 +13,7 @@ Comandos:
     painel.py reiniciar [--mesmo-com-jogadores]
     painel.py deploy ARQUIVO=DESTINO... [--reiniciar]   subir + instalar (+ reiniciar)
     painel.py backup [--pasta P] [--manter N]           baixa o backup mais novo do painel
+    painel.py baixar ORIGEM ARQUIVO      copia um arquivo do servidor para o Mac
 
 DESTINO e o caminho no servidor, por exemplo plugins/basics.wasm ou pumpkin.
 """
@@ -186,6 +187,14 @@ def instalar(destino):
           + ". Vale no proximo reinicio.")
 
 
+def baixar(origem, arquivo):
+    url = api("GET", f"/files/download?file={q(origem)}")["attributes"]["url"]
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=600) as r, open(arquivo, "wb") as f:
+        for bloco in iter(lambda: r.read(1 << 20), b""):
+            f.write(bloco)
+    print(f"{origem} -> {arquivo} ({os.path.getsize(arquivo)} bytes, sha256 {sha256_arquivo(arquivo)[:16]}...)")
+
+
 def voltar(destino):
     pasta, nome = dividir(destino)
     tem = arquivos(pasta)
@@ -261,6 +270,7 @@ def main():
     s = sub.add_parser("subir"); s.add_argument("arquivo"); s.add_argument("destino")
     s = sub.add_parser("instalar"); s.add_argument("destino", nargs="+")
     s = sub.add_parser("voltar"); s.add_argument("destino")
+    s = sub.add_parser("baixar"); s.add_argument("origem"); s.add_argument("arquivo")
     s = sub.add_parser("reiniciar"); s.add_argument("--mesmo-com-jogadores", action="store_true")
     s = sub.add_parser("deploy"); s.add_argument("pares", nargs="+", metavar="ARQUIVO=DESTINO"); s.add_argument("--reiniciar", action="store_true")
     s = sub.add_parser("backup"); s.add_argument("--pasta", default="~/Minevates-backups"); s.add_argument("--manter", type=int, default=4)
@@ -272,6 +282,8 @@ def main():
     elif a.cmd == "instalar":
         for d in a.destino:
             instalar(d)
+    elif a.cmd == "baixar":
+        baixar(a.origem, a.arquivo)
     elif a.cmd == "voltar":
         voltar(a.destino)
     elif a.cmd == "reiniciar":

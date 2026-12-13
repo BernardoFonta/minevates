@@ -1,0 +1,62 @@
+# Base dos testes com bots: cada teste faz `source lib.sh`, sobe um servidor local limpo
+# com os plugins que escolher, roda bots e confere o resultado no console.
+#
+#   PUMPKIN_BIN  binario do Pumpkin para o Mac (obrigatorio; o de 26.3 com os nossos patches)
+#   MCBOT        bot (padrao: plugins/target/release/mcbot; `cargo build --release -p mcbot`)
+#   WASM_DIR     onde estao os .wasm (padrao: plugins-patch, os que estao no painel; os oficiais
+#                sem modificacao, como o scripts, vem de tests/bots/wasm/, baixados do painel)
+#   PORTA        porta local (padrao 25599)
+set -u
+RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+: "${PUMPKIN_BIN:?defina PUMPKIN_BIN com o binario do Pumpkin para o Mac}"
+MCBOT=${MCBOT:-$RAIZ/plugins/target/release/mcbot}
+WASM_DIR=${WASM_DIR:-$RAIZ/plugins-patch}
+PORTA=${PORTA:-25599}
+NOME=$(basename "$0" .sh)
+W=${TMPDIR:-/tmp}/minevates-bots/$NOME-$PORTA   # a porta no nome: dois testes iguais em paralelo nao se misturam
+OKS=0; FALHAS=0; SP=
+
+# servidor <plugin>...: pasta limpa, config do repo com ajustes de laboratorio, e liga.
+servidor() {
+  rm -rf "$W" && mkdir -p "$W/plugins/data" && cd "$W" || exit 2
+  sed -e "s|^address = \"0.0.0.0:26568\"|address = \"127.0.0.1:$PORTA\"|" \
+      -e 's/^encryption = true/encryption = false/' -e 's/^allow_flight = false/allow_flight = true/' \
+      -e 's/^spawn_protection = 16/spawn_protection = 0/' "$RAIZ/server/pumpkin.toml" |
+    awk '/^\[networking.bedrock\]/{b=1} /^\[/&&!/bedrock\]/{b=0} b&&/^enabled = true/{$0="enabled = false"} 1' > pumpkin.toml
+  for p in "$@"; do
+    local f; f=$(ls "$WASM_DIR"/"$p"-*.wasm "$WASM_DIR"/"$p".wasm "$RAIZ/tests/bots/wasm/$p.wasm" 2>/dev/null | head -1)
+    [ -n "$f" ] || { echo "sem wasm de $p (oficial? tools/painel.py baixar plugins/$p.wasm tests/bots/wasm/$p.wasm)"; exit 2; }
+    cp "$f" "plugins/$p.wasm"
+    [ -d "$RAIZ/server/plugins/data/$p" ] && cp -R "$RAIZ/server/plugins/data/$p" plugins/data/
+  done
+  rm -f console.in && mkfifo console.in
+  exec 3<>console.in
+  "$PUMPKIN_BIN" < console.in > server.log 2>&1 &
+  SP=$!
+  trap 'kill -9 $SP 2>/dev/null; jobs -p | xargs kill 2>/dev/null' EXIT
+  for _ in $(seq 120); do grep -q "Server is now running" server.log && return; sleep 1; done
+  echo "servidor nao ligou (veja $W/server.log)"; exit 2
+}
+
+# c <comando>: manda no console.  q <comando>: manda e devolve o que o console respondeu.
+c() { echo "$*" >&3; sleep 0.5; }
+q() { local n; n=$(wc -l < server.log); echo "$*" >&3; sleep "${ESPERA:-1}"; tail -n +$((n + 1)) server.log; }
+
+# bot <nome> "<roteiro>": bot em segundo plano, saida em <nome>.log (roteiro: veja mcbot).
+bot() { "$MCBOT" "127.0.0.1:$PORTA" "$1" "$2" > "$W/$1.log" 2>&1 & sleep 1.5; }
+
+# confere "<o que>" <comando...>: OK se o comando der certo.
+confere() {
+  local d=$1; shift
+  if "$@" > /dev/null 2>&1; then echo "  OK      $d"; OKS=$((OKS + 1)); else echo "  FALHOU  $d"; FALHAS=$((FALHAS + 1)); fi
+}
+nao() { ! "$@"; }                         # confere "..." nao tem ...
+tem() { q "$1" | grep -q -- "$2"; }      # tem "<comando>" "<texto na resposta>"
+bloco() { tem "execute if block $1 $2" "Test passed"; }   # bloco "x y z" minecraft:stone
+
+fim() {
+  echo stop >&3
+  for _ in $(seq 30); do kill -0 "$SP" 2>/dev/null || break; sleep 1; done
+  echo "$NOME: $OKS ok, $FALHAS falha(s)  (logs em $W)"
+  [ "$FALHAS" -eq 0 ]
+}

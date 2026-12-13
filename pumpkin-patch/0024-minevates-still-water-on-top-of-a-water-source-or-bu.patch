@@ -1,0 +1,84 @@
+From 9d9d50adaa87e7f44dccdff289c12048926e85cb Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sun, 13 Dec 2026 10:40:37 -0300
+Subject: [PATCH] minevates: still water on top of a water source or bubble
+ column spreads to the sides
+
+Vanilla canMaybePassThrough never flows down into a source of the same fluid, and kelp,
+seagrass and bubble columns are water sources (getFluidState). Pumpkin took the source below
+for a hole and only tried to flow down, so the water on top of an elevator or any still
+column never spread; a bubble column was also replaceable, so water on top of it did the same.
+---
+ .../src/block/fluid/flowing_trait.rs          | 22 +++++++++++++++----
+ .../pumpkin-core/src/block/fluid/physics.rs   |  5 +++++
+ 2 files changed, 23 insertions(+), 4 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/block/fluid/flowing_trait.rs b/crates/pumpkin-core/src/block/fluid/flowing_trait.rs
+index 1bdb9243..b1afc161 100644
+--- a/crates/pumpkin-core/src/block/fluid/flowing_trait.rs
++++ b/crates/pumpkin-core/src/block/fluid/flowing_trait.rs
+@@ -64,10 +64,14 @@ pub trait FlowingFluid: Send + Sync {
+         if let Some(props) = FlowingFluidProperties::from_state_id(state_id, fluid) {
+             return Some(props);
+         }
+-        // TODO: vanilla reads `getFluidState()`, so kelp, seagrass and bubble columns are water sources too.
++        // MINEVATES PATCH: vanilla reads `getFluidState()`, so kelp, seagrass and bubble columns
++        // are water sources too (they count for new sources and stop the flow like one).
+         if fluid.matches_type(&Fluid::WATER) {
+             let block = Block::from_state_id(state_id);
+-            if block.is_waterlogged(state_id) {
++            if block.is_waterlogged(state_id)
++                || [Block::BUBBLE_COLUMN.id, Block::KELP.id, Block::KELP_PLANT.id, Block::SEAGRASS.id, Block::TALL_SEAGRASS.id]
++                    .contains(&block.id)
++            {
+                 return Some(self.get_source(false));
+             }
+         }
+@@ -164,8 +168,16 @@ pub trait FlowingFluid: Send + Sync {
+                 BlockDirection::Down,
+             );
+ 
++        // MINEVATES PATCH: vanilla `canMaybePassThrough` never flows down into a source of the same
++        // fluid. Pumpkin did, and returned there, so a source on top of a water column (elevators,
++        // or any still water) never spread to the sides. A flowing block above water still does not.
++        let below_is_source = self
++            .get_effective_props(fluid, below_state.id)
++            .is_some_and(|p| p.level == Level::L8 && p.falling == Falling::False);
++        let is_source = props.level == Level::L8 && props.falling == Falling::False;
++
+         // Try to flow down first
+-        if is_hole {
++        if is_hole && !below_is_source {
+             let falling_props = self.get_flowing(Level::L8, true);
+             self.spread_to(world, fluid, &below_pos, falling_props);
+ 
+@@ -180,7 +192,9 @@ pub trait FlowingFluid: Send + Sync {
+         }
+ 
+         // Check if fluid should flow to the side(s)
+-        self.flow_to_sides(world, fluid, block_pos, props);
++        if is_source || !is_hole {
++            self.flow_to_sides(world, fluid, block_pos, props);
++        }
+     }
+ 
+     fn count_source_neighbors(
+diff --git a/crates/pumpkin-core/src/block/fluid/physics.rs b/crates/pumpkin-core/src/block/fluid/physics.rs
+index b521e4f5..3e895578 100644
+--- a/crates/pumpkin-core/src/block/fluid/physics.rs
++++ b/crates/pumpkin-core/src/block/fluid/physics.rs
+@@ -9,6 +9,11 @@ pub fn can_be_replaced(block_state: &BlockState, block: &Block, fluid: &'static
+     if block.is_waterlogged(block_state.id) {
+         return false;
+     }
++    // MINEVATES PATCH: a bubble column is a water source (vanilla getFluidState), not a hole: water
++    // on top of one tried only to flow down into it and never spread to the sides (elevators).
++    if block.id == Block::BUBBLE_COLUMN.id && fluid.matches_type(&Fluid::WATER) {
++        return false;
++    }
+ 
+     // Fluid Logic
+     if let Some(other_fluid) = Fluid::from_state_id(block_state.id)
+-- 
+2.55.0
+
