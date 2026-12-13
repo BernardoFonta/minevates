@@ -52,6 +52,8 @@ struct State {
     secs: u64,
     corner_block: u16,
     edge_block: u16,
+    /// Player key to (clan tag, asked at this second), from the Clans plugin.
+    clans: HashMap<String, (Option<String>, u64)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -159,8 +161,31 @@ fn may(p: &Player, x: i32, z: i32, need: u8) -> bool {
     if st.ignoring.contains(&k) || cl.level_of(&k, &p.get_name().to_lowercase()) >= need {
         return true;
     }
-    deny(p, st.cfg.thai(), &cl.owner_name);
+    let (owner, owner_name, clan_level) = (cl.owner.clone(), cl.owner_name.clone(), cl.trust.get(land::CLAN).copied().unwrap_or(0));
+    let mut guard = guard;
+    let Some(st) = guard.as_mut() else { return true };
+    if clan_level >= need && same_clan(st, &k, &owner) {
+        return true;
+    }
+    deny(p, st.cfg.thai(), &owner_name);
     false
+}
+
+/// Both players are in the same clan. Asks the Clans plugin, at most every 30 s per player.
+fn same_clan(st: &mut State, a: &str, b: &str) -> bool {
+    let mut tag = |k: &str| {
+        let now = c::now_secs();
+        if let Some((t, at)) = st.clans.get(k)
+            && now < at + 30
+        {
+            return t.clone();
+        }
+        let t = c::ipc("clans", &serde_json::json!({ "kind": "clan", "player": k })).and_then(|v| v.get("tag")?.as_str().map(str::to_owned));
+        st.clans.insert(k.to_owned(), (t.clone(), now));
+        t
+    };
+    let ta = tag(a);
+    ta.is_some() && ta == tag(b)
 }
 
 /// A right click with the claim tool.
@@ -221,7 +246,7 @@ fn tool_click(st: &mut State, p: &Player, x: i32, z: i32) {
 }
 
 fn valid_target(name: &str) -> bool {
-    name == land::PUBLIC || ((1..=32).contains(&name.len()) && name.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '.'))
+    name == land::PUBLIC || name == land::CLAN || ((1..=32).contains(&name.len()) && name.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '.'))
 }
 
 fn is_admin(sender: &CommandSender) -> bool {
@@ -288,9 +313,12 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
                 return ingame();
             }
             let Some(id) = mine(st) else { return no_claim() };
-            let target = arg.to_lowercase();
+            let target = match arg.to_lowercase() {
+                t if t == "clan" => land::CLAN.to_owned(),
+                t => t,
+            };
             if target.is_empty() || !(valid_target(&target) || (verb == "untrust" && target == "all")) {
-                return vec![format!("&e{}: &f/{verb} <{}|public>", tr(th, "วิธีใช้", "Uso"), tr(th, "ชื่อผู้เล่น", "jogador"))];
+                return vec![format!("&e{}: &f/{verb} <{}|clan|public>", tr(th, "วิธีใช้", "Uso"), tr(th, "ชื่อผู้เล่น", "jogador"))];
             }
             let Some(cl) = st.book.get_mut(id) else { return no_claim() };
             let line = match verb {
@@ -309,7 +337,11 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
                         _ => (land::ACCESS, tr(th, "ใช้ประตู ปุ่ม และเตียงได้", "pode usar portas, botoes e camas")),
                     };
                     cl.trust.insert(target.clone(), level);
-                    format!("&a{target} {what}")
+                    if target == land::CLAN {
+                        format!("&a{} {what}", tr(th, "สมาชิกแคลนของคุณ", "Os membros do seu clan"))
+                    } else {
+                        format!("&a{target} {what}")
+                    }
                 }
             };
             st.dirty = true;
@@ -320,7 +352,7 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, verb: &str, w: &
             let Some(cl) = st.book.at(dim, *x, *z).cloned() else {
                 return vec![tr(th, "&7ตรงนี้ยังไม่มีใครจอง", "&7Ninguem criou Terreno aqui").to_owned()];
             };
-            let names = |level: u8| cl.trust.iter().filter(|(_, l)| **l == level).map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ");
+            let names = |level: u8| cl.trust.iter().filter(|(_, l)| **l == level).map(|(n, _)| if n == land::CLAN { "clan" } else { n.as_str() }).collect::<Vec<_>>().join(", ");
             let mut out = vec![format!("&e{} {}", tr(th, "ที่ดินของ", "Terreno de"), describe(th, &cl))];
             for (level, label) in [(land::BUILD, tr(th, "สร้างได้", "construir")), (land::CONTAINER, tr(th, "เปิดหีบได้", "baus")), (land::ACCESS, tr(th, "ใช้ประตูได้", "acesso"))] {
                 let list = names(level);
@@ -800,6 +832,7 @@ impl Plugin for Claims {
             secs: 0,
             corner_block: id_of("glowstone"),
             edge_block: id_of("gold_block"),
+            clans: HashMap::new(),
         });
         c::save_json("status.json", &serde_json::json!({ "version": VERSION, "loaded_at": c::now_secs() }));
 
@@ -852,13 +885,15 @@ impl Plugin for Claims {
             _ => land::BUILD,
         };
         let (Some(x), Some(z)) = (v.get("x").and_then(serde_json::Value::as_f64), v.get("z").and_then(serde_json::Value::as_f64)) else { return Err("x and z are missing".into()) };
-        let guard = try_lock().ok_or("busy")?;
-        let st = guard.as_ref().ok_or("not loaded")?;
+        let mut guard = try_lock().ok_or("busy")?;
+        let st = guard.as_mut().ok_or("not loaded")?;
         let player = text("player").replace('-', "").to_ascii_lowercase();
-        let answer = match st.book.at(text("world"), x.floor() as i32, z.floor() as i32) {
+        let answer = match st.book.at(text("world"), x.floor() as i32, z.floor() as i32).cloned() {
             None => serde_json::json!({ "ok": true, "allowed": true, "owner": null }),
             Some(cl) => {
-                let allowed = st.ignoring.contains(&player) || cl.level_of(&player, &text("name").to_lowercase()) >= need;
+                let allowed = st.ignoring.contains(&player)
+                    || cl.level_of(&player, &text("name").to_lowercase()) >= need
+                    || (!player.is_empty() && cl.trust.get(land::CLAN).copied().unwrap_or(0) >= need && same_clan(st, &player, &cl.owner));
                 serde_json::json!({ "ok": true, "allowed": allowed, "owner": cl.owner_name })
             }
         };

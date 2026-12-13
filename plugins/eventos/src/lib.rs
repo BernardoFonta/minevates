@@ -209,7 +209,7 @@ impl Default for Config {
                 ("iron_ingot", 16, "barras de ferro"),
                 ("experience_bottle", 16, "frascos de experiencia"),
             ]),
-            dormir_porcentagem: 50,
+            dormir_porcentagem: 30,
         }
     }
 }
