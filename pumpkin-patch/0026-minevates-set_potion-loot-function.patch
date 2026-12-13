@@ -1,0 +1,1666 @@
+From 82af2a7b3df50d3f52614467d8e18dfaf07d344a Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sun, 13 Dec 2026 11:38:44 -0300
+Subject: [PATCH 26/26] minevates: set_potion loot function
+
+The loot parser dropped it, so strays and bogged dropped tipped arrows without a potion
+("Uncraftable Tipped Arrow"); trial chamber loot had the same gap.
+---
+ .../pumpkin-core/src/world/loot/generation.rs |   17 +
+ .../pumpkin-data/src/generated/loot_table.rs  | 1177 ++++++++++++-----
+ crates/pumpkin-util/src/loot_table.rs         |    2 +
+ crates/pumpkin-util/src/loot_table/parser.rs  |    3 +
+ tools/pumpkin-codegen/src/loot_table.rs       |    4 +
+ 5 files changed, 838 insertions(+), 365 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/world/loot/generation.rs b/crates/pumpkin-core/src/world/loot/generation.rs
+index c180dd5c..bf566053 100644
+--- a/crates/pumpkin-core/src/world/loot/generation.rs
++++ b/crates/pumpkin-core/src/world/loot/generation.rs
+@@ -648,6 +648,23 @@ impl Generator<'_, '_> {
+                         }
+                         stack.patch = template.patch;
+                     }
++                    LootFunctionKind::SetPotion(id) => {
++                        let name = id.strip_prefix("minecraft:").unwrap_or(id.as_ref());
++                        if let Some(potion) = pumpkin_data::potion::Potion::from_name(name) {
++                            stack.patch.push((
++                                DataComponent::PotionContents,
++                                Some(
++                                    pumpkin_data::data_component_impl::PotionContentsImpl {
++                                        potion_id: Some(i32::from(potion.id)),
++                                        custom_color: None,
++                                        custom_effects: Vec::new(),
++                                        custom_name: None,
++                                    }
++                                    .to_dyn(),
++                                ),
++                            ));
++                        }
++                    }
+                     LootFunctionKind::EnchantRandomly => {
+                         let book = stack.item == &Item::BOOK;
+                         let pool: Vec<_> = random_loot_enchantments()
+diff --git a/crates/pumpkin-data/src/generated/loot_table.rs b/crates/pumpkin-data/src/generated/loot_table.rs
+index 60c772ab..15b836cc 100644
+--- a/crates/pumpkin-data/src/generated/loot_table.rs
++++ b/crates/pumpkin-data/src/generated/loot_table.rs
+@@ -42933,56 +42933,92 @@ pub static CHESTS_ABANDONED_CAMP_SECRET_CHEST: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:healing",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:leaping",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:night_vision",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:swiftness",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+             ],
+             rolls: LootNumberProvider::Constant(2f64),
+@@ -43878,17 +43914,26 @@ pub static CHESTS_ANCIENT_CITY: LootTable = LootTable {
+                     weight: 5i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Uniform {
+-                                min: 1f64,
+-                                max: 3f64,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Uniform {
++                                    min: 1f64,
++                                    max: 3f64,
++                                },
++                                add: false,
+                             },
+-                            add: false,
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:strong_regeneration",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:book"),
+@@ -46246,7 +46291,13 @@ pub static CHESTS_BURIED_TREASURE: LootTable = LootTable {
+             },
+             bonus_rolls: LootNumberProvider::Constant(0f64),
+             condition: LootCondition::None,
+-            functions: &[],
++            functions: &[LootFunction {
++                kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                    "minecraft:water_breathing",
++                )),
++                enchantment: None,
++                condition: LootCondition::None,
++            }],
+         },
+         LootPool {
+             entries: &[
+@@ -50814,17 +50865,26 @@ pub static CHESTS_TRIAL_CHAMBERS_REWARD_COMMON: LootTable = LootTable {
+                 weight: 4i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 8f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 8f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:poison",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:emerald"),
+@@ -51052,17 +51112,26 @@ pub static CHESTS_TRIAL_CHAMBERS_REWARD_OMINOUS_COMMON: LootTable = LootTable {
+                 weight: 3i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 4f64,
+-                            max: 12f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 4f64,
++                                max: 12f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:strong_slowness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:diamond"),
+@@ -51506,34 +51575,52 @@ pub static CHESTS_TRIAL_CHAMBERS_SUPPLY: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 4f64,
+-                            max: 8f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 4f64,
++                                max: 8f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:poison",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 4f64,
+-                            max: 8f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 4f64,
++                                max: 8f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:slowness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:baked_potato"),
+@@ -51659,28 +51746,46 @@ pub static CHESTS_TRIAL_CHAMBERS_SUPPLY: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(2f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(2f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:regeneration",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(2f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(2f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:strength",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:stone_pickaxe"),
+@@ -54823,119 +54928,182 @@ pub static DISPENSERS_TRIAL_CHAMBERS_CHAMBER: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
+-                        },
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:slowness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:splash_potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:poison",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:splash_potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:weakness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:slowness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:poison",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:weakness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 2f64,
+-                            max: 5f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:healing",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 2f64,
++                                max: 5f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                ],
+             },
+         ],
+         rolls: LootNumberProvider::Constant(1f64),
+@@ -55160,6 +55328,13 @@ pub static ENTITIES_BOGGED: LootTable = LootTable {
+                         enchantment: Some("minecraft:looting"),
+                         condition: LootCondition::None,
+                     },
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:poison",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
+                 ],
+             }],
+             rolls: LootNumberProvider::Constant(1f64),
+@@ -57092,6 +57267,13 @@ pub static ENTITIES_PARCHED: LootTable = LootTable {
+                         enchantment: Some("minecraft:looting"),
+                         condition: LootCondition::None,
+                     },
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:weakness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
+                 ],
+             }],
+             rolls: LootNumberProvider::Constant(1f64),
+@@ -58487,6 +58669,13 @@ pub static ENTITIES_STRAY: LootTable = LootTable {
+                         enchantment: Some("minecraft:looting"),
+                         condition: LootCondition::None,
+                     },
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:slowness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
+                 ],
+             }],
+             rolls: LootNumberProvider::Constant(1f64),
+@@ -59982,7 +60171,13 @@ pub static GAMEPLAY_FISHING_JUNK: LootTable = LootTable {
+                 weight: 10i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                        "minecraft:water",
++                    )),
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:string"),
+@@ -60352,221 +60547,338 @@ pub static GAMEPLAY_HERO_OF_THE_VILLAGE_FLETCHER_GIFT: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:swiftness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:slowness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:strength",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
+-                        },
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:healing",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:harming",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:leaping",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:regeneration",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:fire_resistance",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:water_breathing",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:invisibility",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:night_vision",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:weakness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:tipped_arrow"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Uniform {
+-                            min: 0f64,
+-                            max: 1f64,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Uniform {
++                                min: 0f64,
++                                max: 1f64,
++                            },
++                            add: false,
+                         },
+-                        add: false,
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:poison",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+         ],
+         rolls: LootNumberProvider::Constant(1f64),
+@@ -60889,21 +61201,39 @@ pub static GAMEPLAY_PIGLIN_BARTERING: LootTable = LootTable {
+                 weight: 8i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                        "minecraft:fire_resistance",
++                    )),
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:splash_potion"),
+                 weight: 8i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                        "minecraft:fire_resistance",
++                    )),
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:potion"),
+                 weight: 10i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                        "minecraft:water",
++                    )),
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:iron_nugget"),
+@@ -62048,28 +62378,46 @@ pub static SPAWNERS_OMINOUS_TRIAL_CHAMBER_CONSUMABLES: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(1f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(1f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:regeneration",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(1f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(1f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:strength",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+         ],
+         rolls: LootNumberProvider::Constant(1f64),
+@@ -62151,28 +62499,46 @@ pub static SPAWNERS_TRIAL_CHAMBER_CONSUMABLES: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(1f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(1f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:regeneration",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:potion"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(1f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(1f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                            "minecraft:swiftness",
++                        )),
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+         ],
+         rolls: LootNumberProvider::Constant(1f64),
+@@ -62191,98 +62557,161 @@ pub static SPAWNERS_TRIAL_CHAMBER_ITEMS_TO_DROP_WHEN_OMINOUS: LootTable = LootTa
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:wind_charged",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:oozing",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:weaving",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:infested",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:strength",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:swiftness",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lingering_potion"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:slow_falling",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+             ],
+             rolls: LootNumberProvider::Constant(1f64),
+@@ -62311,28 +62740,46 @@ pub static SPAWNERS_TRIAL_CHAMBER_ITEMS_TO_DROP_WHEN_OMINOUS: LootTable = LootTa
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:poison",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:arrow"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(
++                                "minecraft:strong_slowness",
++                            )),
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:fire_charge"),
+diff --git a/crates/pumpkin-util/src/loot_table.rs b/crates/pumpkin-util/src/loot_table.rs
+index d25e4dad..d0cf1c59 100644
+--- a/crates/pumpkin-util/src/loot_table.rs
++++ b/crates/pumpkin-util/src/loot_table.rs
+@@ -123,6 +123,8 @@ pub enum LootFunctionKind {
+     },
+     /// MINEVATES PATCH: `enchant_randomly`.
+     EnchantRandomly,
++    /// MINEVATES PATCH: `set_potion` (tipped arrows from strays and bogged).
++    SetPotion(Cow<'static, str>),
+ }
+ 
+ #[derive(Clone, Debug)]
+diff --git a/crates/pumpkin-util/src/loot_table/parser.rs b/crates/pumpkin-util/src/loot_table/parser.rs
+index df922c9b..957129d6 100644
+--- a/crates/pumpkin-util/src/loot_table/parser.rs
++++ b/crates/pumpkin-util/src/loot_table/parser.rs
+@@ -500,6 +500,9 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
+                         levels: provider(function.get("levels")?)?,
+                     },
+                     "enchant_randomly" => LootFunctionKind::EnchantRandomly,
++                    "set_potion" => LootFunctionKind::SetPotion(std::borrow::Cow::Owned(
++                        function.get("id")?.as_str()?.to_owned(),
++                    )),
+                     "apply_bonus" => {
+                         let formula = function.get("formula").and_then(Value::as_str)?;
+                         let parameters = function.get("parameters");
+diff --git a/tools/pumpkin-codegen/src/loot_table.rs b/tools/pumpkin-codegen/src/loot_table.rs
+index 415dfd1f..fd895ec9 100644
+--- a/tools/pumpkin-codegen/src/loot_table.rs
++++ b/tools/pumpkin-codegen/src/loot_table.rs
+@@ -253,6 +253,10 @@ impl Generator {
+                         quote! { LootFunctionKind::EnchantWithLevels { levels: #levels } }
+                     }
+                     LootFunctionKind::EnchantRandomly => quote! { LootFunctionKind::EnchantRandomly },
++                    LootFunctionKind::SetPotion(ref id) => {
++                        let id = id.as_ref();
++                        quote! { LootFunctionKind::SetPotion(std::borrow::Cow::Borrowed(#id)) }
++                    }
+                     LootFunctionKind::SetStewEffect(ref effects) => {
+                         let effects = effects.iter().map(|effect| {
+                             let name = effect.effect.as_ref();
+-- 
+2.55.0
+

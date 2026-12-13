@@ -1,0 +1,61 @@
+From 1679e3c9ccb75cfcd72ce7b57fb5e12dd1df2dd7 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sun, 13 Dec 2026 11:38:44 -0300
+Subject: [PATCH 25/26] minevates: the enchanting table item slot holds one
+ item
+
+Vanilla's slot has getMaxStackSize() = 1; here a shift+click moved a whole stack of
+books in and one click enchanted all 21.
+---
+ .../enchanting/enchanting_screen_handler.rs   | 28 ++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs b/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
+index 970a1271..01294f74 100644
+--- a/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
++++ b/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
+@@ -21,6 +21,32 @@ use crate::{
+ 
+ struct LapisSlot(NormalSlot);
+ 
++/// MINEVATES PATCH: the item slot holds one item, as in vanilla (`getMaxStackSize() = 1`);
++/// a shift+click of 21 books enchanted all 21 at once.
++struct ItemSlot(NormalSlot);
++
++impl Slot for ItemSlot {
++    fn get_inventory(&self) -> Arc<dyn Inventory> {
++        self.0.get_inventory()
++    }
++
++    fn get_index(&self) -> usize {
++        self.0.get_index()
++    }
++
++    fn set_id(&self, id: usize) {
++        self.0.set_id(id);
++    }
++
++    fn get_max_item_count(&self) -> u8 {
++        1
++    }
++
++    fn mark_dirty(&self) {
++        self.0.mark_dirty();
++    }
++}
++
+ fn is_lapis(stack: &ItemStack) -> bool {
+     stack.item == &Item::LAPIS_LAZULI
+ }
+@@ -82,7 +108,7 @@ impl EnchantingTableScreenHandler {
+         };
+ 
+         // Enchanting slots: 0 is item, 1 is lapis
+-        handler.add_slot(Arc::new(NormalSlot::new(inventory.clone(), 0)));
++        handler.add_slot(Arc::new(ItemSlot(NormalSlot::new(inventory.clone(), 0))));
+         handler.add_slot(Arc::new(LapisSlot::new(inventory.clone())));
+ 
+         let player_inventory: Arc<dyn Inventory> = player_inventory.clone();
+-- 
+2.55.0
+
