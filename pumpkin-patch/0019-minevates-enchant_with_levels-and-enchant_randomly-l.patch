@@ -1,0 +1,1602 @@
+From 2a4fc27d29119daa92f960fbb3638864c0802bfa Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 22:51:45 -0300
+Subject: [PATCH 19/22] minevates: enchant_with_levels and enchant_randomly
+ loot functions
+
+The loot parser dropped both, so chest loot (End City gear, dungeon books)
+came out unenchanted.
+---
+ .../pumpkin-core/src/world/loot/generation.rs |  52 ++
+ crates/pumpkin-core/src/world/loot/tests.rs   |  13 +
+ .../pumpkin-data/src/generated/loot_table.rs  | 875 ++++++++++++++----
+ crates/pumpkin-util/src/loot_table.rs         |   6 +
+ crates/pumpkin-util/src/loot_table/parser.rs  |   4 +
+ tools/pumpkin-codegen/src/loot_table.rs       |   5 +
+ 6 files changed, 785 insertions(+), 170 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/world/loot/generation.rs b/crates/pumpkin-core/src/world/loot/generation.rs
+index c59d8fb8..5b7c9070 100644
+--- a/crates/pumpkin-core/src/world/loot/generation.rs
++++ b/crates/pumpkin-core/src/world/loot/generation.rs
+@@ -618,6 +618,50 @@ impl Generator<'_, '_> {
+                         stack.item = item;
+                         stack.count = count;
+                     }
++                    // MINEVATES PATCH: chest loot (End City gear, dungeon books) came out unenchanted.
++                    // ponytail: `options` is read as #on_random_loot and books under
++                    // enchant_with_levels stay plain; vanilla also adds enchantability to the cost.
++                    LootFunctionKind::EnchantWithLevels { levels } => {
++                        let cost = self.number_int(levels);
++                        let mut template = ItemStack::new(1, stack.item);
++                        template.patch = std::mem::take(&mut stack.patch);
++                        for (enchantment, level) in
++                            pumpkin_data::enchantment_provider::EnchantmentProvider::select_by_cost(
++                                stack.item,
++                                &random_loot_enchantments(),
++                                cost,
++                            )
++                        {
++                            template.enchant(enchantment, level);
++                        }
++                        stack.patch = template.patch;
++                    }
++                    LootFunctionKind::EnchantRandomly => {
++                        let book = stack.item == &Item::BOOK;
++                        let pool: Vec<_> = random_loot_enchantments()
++                            .into_iter()
++                            .filter(|e| book || e.can_enchant(stack.item))
++                            .collect();
++                        if pool.is_empty() {
++                            continue;
++                        }
++                        let enchantment = pool[self.rng.next_bounded_i32(pool.len() as i32) as usize];
++                        let level = 1 + self.rng.next_bounded_i32(enchantment.max_level.max(1));
++                        if book {
++                            stack.item = &Item::ENCHANTED_BOOK;
++                            stack.patch.push((
++                                DataComponent::StoredEnchantments,
++                                Some(Box::new(pumpkin_data::data_component_impl::StoredEnchantmentsImpl {
++                                    enchantment: std::borrow::Cow::Owned(vec![(enchantment, level)]),
++                                })),
++                            ));
++                        } else {
++                            let mut template = ItemStack::new(1, stack.item);
++                            template.patch = std::mem::take(&mut stack.patch);
++                            template.enchant(enchantment, level);
++                            stack.patch = template.patch;
++                        }
++                    }
+                     LootFunctionKind::SetStewEffect(effects) => {
+                         if stack.item != &Item::SUSPICIOUS_STEW || effects.is_empty() {
+                             continue;
+@@ -639,3 +683,11 @@ impl Generator<'_, '_> {
+         output.push(stack);
+     }
+ }
++
++fn random_loot_enchantments() -> Vec<&'static pumpkin_data::Enchantment> {
++    pumpkin_data::tag::Enchantment::MINECRAFT_ON_RANDOM_LOOT
++        .1
++        .iter()
++        .filter_map(|id| pumpkin_data::Enchantment::from_id(*id as u8))
++        .collect()
++}
+diff --git a/crates/pumpkin-core/src/world/loot/tests.rs b/crates/pumpkin-core/src/world/loot/tests.rs
+index 2e7ca3db..9d656d34 100644
+--- a/crates/pumpkin-core/src/world/loot/tests.rs
++++ b/crates/pumpkin-core/src/world/loot/tests.rs
+@@ -1037,3 +1037,16 @@ fn unpack_loot_into_slots_preserves_concurrent_inserts() {
+             .all(|stack| stack.item.id != Item::GOLD_INGOT.id)
+     );
+ }
++
++#[test]
++fn end_city_chests_hold_enchanted_gear() {
++    use pumpkin_data::data_component_impl::EnchantmentsImpl;
++    let table = get_loot_table("minecraft:chests/end_city_treasure")
++        .or_else(|| get_loot_table("chests/end_city_treasure"))
++        .unwrap();
++    let enchanted = (0..200i64)
++        .flat_map(|seed| table.generate_loot(seed))
++        .filter(|stack| stack.get_data_component::<EnchantmentsImpl>().is_some())
++        .count();
++    assert!(enchanted > 0);
++}
+diff --git a/crates/pumpkin-data/src/generated/loot_table.rs b/crates/pumpkin-data/src/generated/loot_table.rs
+index 499ae710..60c772ab 100644
+--- a/crates/pumpkin-data/src/generated/loot_table.rs
++++ b/crates/pumpkin-data/src/generated/loot_table.rs
+@@ -43220,7 +43220,11 @@ pub static CHESTS_ABANDONED_MINESHAFT: LootTable = LootTable {
+                     weight: 10i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_pickaxe"),
+@@ -43610,14 +43614,26 @@ pub static CHESTS_ANCIENT_CITY: LootTable = LootTable {
+                     weight: 2i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantWithLevels {
++                                levels: LootNumberProvider::Uniform {
++                                    min: 30f64,
++                                    max: 50f64,
++                                },
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:lead"),
+@@ -43683,14 +43699,27 @@ pub static CHESTS_ANCIENT_CITY: LootTable = LootTable {
+                     weight: 2i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 30f64,
++                                max: 50f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:book"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:sculk"),
+@@ -43799,7 +43828,16 @@ pub static CHESTS_ANCIENT_CITY: LootTable = LootTable {
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:echo_shard"),
+@@ -43857,7 +43895,11 @@ pub static CHESTS_ANCIENT_CITY: LootTable = LootTable {
+                     weight: 5i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:book"),
+@@ -44118,7 +44160,11 @@ pub static CHESTS_BASTION_BRIDGE: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:spectral_arrow"),
+@@ -44238,70 +44284,105 @@ pub static CHESTS_BASTION_BRIDGE: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_helmet"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_leggings"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_boots"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_axe"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -44464,21 +44545,32 @@ pub static CHESTS_BASTION_HOGLIN_STABLE: LootTable = LootTable {
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_pickaxe"),
+                     weight: 12i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:netherite_scrap"),
+@@ -44597,14 +44689,21 @@ pub static CHESTS_BASTION_HOGLIN_STABLE: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:crying_obsidian"),
+@@ -44892,14 +44991,21 @@ pub static CHESTS_BASTION_OTHER: LootTable = LootTable {
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_shovel"),
+@@ -44920,7 +45026,11 @@ pub static CHESTS_BASTION_OTHER: LootTable = LootTable {
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:ancient_debris"),
+@@ -45031,7 +45141,11 @@ pub static CHESTS_BASTION_OTHER: LootTable = LootTable {
+                     weight: 10i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Constant(1f64),
+@@ -45046,14 +45160,21 @@ pub static CHESTS_BASTION_OTHER: LootTable = LootTable {
+                     weight: 2i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_block"),
+@@ -45074,28 +45195,42 @@ pub static CHESTS_BASTION_OTHER: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_axe"),
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[LootFunction {
+-                        kind: LootFunctionKind::SetCount {
+-                            count: LootNumberProvider::Constant(1f64),
+-                            add: false,
++                    functions: &[
++                        LootFunction {
++                            kind: LootFunctionKind::SetCount {
++                                count: LootNumberProvider::Constant(1f64),
++                                add: false,
++                            },
++                            enchantment: None,
++                            condition: LootCondition::None,
+                         },
+-                        enchantment: None,
+-                        condition: LootCondition::None,
+-                    }],
++                        LootFunction {
++                            kind: LootFunctionKind::EnchantRandomly,
++                            enchantment: None,
++                            condition: LootCondition::None,
++                        },
++                    ],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:gold_block"),
+@@ -45542,42 +45677,66 @@ pub static CHESTS_BASTION_TREASURE: LootTable = LootTable {
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_spear"),
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_chestplate"),
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_helmet"),
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_leggings"),
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_boots"),
+                     weight: 6i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_sword"),
+@@ -46336,7 +46495,11 @@ pub static CHESTS_DESERT_PYRAMID: LootTable = LootTable {
+                     weight: 20i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_apple"),
+@@ -46622,105 +46785,240 @@ pub static CHESTS_END_CITY_TREASURE: LootTable = LootTable {
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_spear"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_boots"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_chestplate"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_leggings"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_helmet"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_pickaxe"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:diamond_shovel"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_sword"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_boots"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_chestplate"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_leggings"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_helmet"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_pickaxe"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:iron_shovel"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Uniform {
++                                min: 20f64,
++                                max: 39f64,
++                            },
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -47047,7 +47345,13 @@ pub static CHESTS_JUNGLE_TEMPLE: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Constant(30f64),
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -47486,7 +47790,11 @@ pub static CHESTS_PILLAGER_OUTPOST: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -47643,63 +47951,99 @@ pub static CHESTS_RUINED_PORTAL: LootTable = LootTable {
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_axe"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_hoe"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_shovel"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_pickaxe"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_boots"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_chestplate"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_helmet"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:golden_leggings"),
+                     weight: 15i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:glistering_melon_slice"),
+@@ -48313,28 +48657,44 @@ pub static CHESTS_SHIPWRECK_SUPPLY: LootTable = LootTable {
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:leather_chestplate"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:leather_leggings"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:leather_boots"),
+                     weight: 3i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -48787,7 +49147,11 @@ pub static CHESTS_SIMPLE_DUNGEON: LootTable = LootTable {
+                     weight: 10i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -49526,7 +49890,13 @@ pub static CHESTS_STRONGHOLD_CORRIDOR: LootTable = LootTable {
+                     weight: 1i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Constant(30f64),
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -49679,7 +50049,13 @@ pub static CHESTS_STRONGHOLD_CROSSING: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Constant(30f64),
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+         ],
+         rolls: LootNumberProvider::Uniform {
+@@ -49749,7 +50125,13 @@ pub static CHESTS_STRONGHOLD_LIBRARY: LootTable = LootTable {
+                     weight: 10i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantWithLevels {
++                            levels: LootNumberProvider::Constant(30f64),
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -49784,14 +50166,21 @@ pub static CHESTS_TRIAL_CHAMBERS_CORRIDOR: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(1f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(1f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:honeycomb"),
+@@ -50193,14 +50582,21 @@ pub static CHESTS_TRIAL_CHAMBERS_INTERSECTION_BARREL: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[LootFunction {
+-                    kind: LootFunctionKind::SetCount {
+-                        count: LootNumberProvider::Constant(1f64),
+-                        add: false,
++                functions: &[
++                    LootFunction {
++                        kind: LootFunctionKind::SetCount {
++                            count: LootNumberProvider::Constant(1f64),
++                            add: false,
++                        },
++                        enchantment: None,
++                        condition: LootCondition::None,
+                     },
+-                    enchantment: None,
+-                    condition: LootCondition::None,
+-                }],
++                    LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    },
++                ],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:diamond_pickaxe"),
+@@ -50729,7 +51125,16 @@ pub static CHESTS_TRIAL_CHAMBERS_REWARD_OMINOUS_RARE: LootTable = LootTable {
+                 weight: 4i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 5f64,
++                            max: 20f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:golden_apple"),
+@@ -50743,28 +51148,54 @@ pub static CHESTS_TRIAL_CHAMBERS_REWARD_OMINOUS_RARE: LootTable = LootTable {
+                 weight: 3i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 10f64,
++                            max: 20f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:diamond_chestplate"),
+                 weight: 3i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 10f64,
++                            max: 20f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:book"),
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantRandomly,
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:book"),
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantRandomly,
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:book"),
+@@ -50866,28 +51297,64 @@ pub static CHESTS_TRIAL_CHAMBERS_REWARD_RARE: LootTable = LootTable {
+                 weight: 3i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 5f64,
++                            max: 15f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:crossbow"),
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 5f64,
++                            max: 20f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:iron_axe"),
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 0f64,
++                            max: 10f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:iron_chestplate"),
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 0f64,
++                            max: 10f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:golden_carrot"),
+@@ -50911,28 +51378,54 @@ pub static CHESTS_TRIAL_CHAMBERS_REWARD_RARE: LootTable = LootTable {
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantRandomly,
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:book"),
+                 weight: 2i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantRandomly,
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:diamond_chestplate"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 5f64,
++                            max: 15f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:diamond_axe"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Uniform {
++                            min: 5f64,
++                            max: 15f64,
++                        },
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+         ],
+         rolls: LootNumberProvider::Constant(1f64),
+@@ -51320,7 +51813,11 @@ pub static CHESTS_UNDERWATER_RUIN_BIG: LootTable = LootTable {
+                     weight: 5i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:leather_chestplate"),
+@@ -51341,7 +51838,11 @@ pub static CHESTS_UNDERWATER_RUIN_BIG: LootTable = LootTable {
+                     weight: 5i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:buried_treasure_map"),
+@@ -51526,7 +52027,11 @@ pub static CHESTS_UNDERWATER_RUIN_SMALL: LootTable = LootTable {
+                     weight: 5i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+                 LootEntry {
+                     kind: LootEntryKind::Item("minecraft:buried_treasure_map"),
+@@ -53934,7 +54439,11 @@ pub static CHESTS_WOODLAND_MANSION: LootTable = LootTable {
+                     weight: 10i32,
+                     quality: 0i32,
+                     condition: LootCondition::None,
+-                    functions: &[],
++                    functions: &[LootFunction {
++                        kind: LootFunctionKind::EnchantRandomly,
++                        enchantment: None,
++                        condition: LootCondition::None,
++                    }],
+                 },
+             ],
+             rolls: LootNumberProvider::Uniform {
+@@ -59571,21 +60080,39 @@ pub static GAMEPLAY_FISHING_TREASURE: LootTable = LootTable {
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Constant(30f64),
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:fishing_rod"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Constant(30f64),
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:book"),
+                 weight: 1i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantWithLevels {
++                        levels: LootNumberProvider::Constant(30f64),
++                    },
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:nautilus_shell"),
+@@ -60340,14 +60867,22 @@ pub static GAMEPLAY_PIGLIN_BARTERING: LootTable = LootTable {
+                 weight: 5i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantRandomly,
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:iron_boots"),
+                 weight: 8i32,
+                 quality: 0i32,
+                 condition: LootCondition::None,
+-                functions: &[],
++                functions: &[LootFunction {
++                    kind: LootFunctionKind::EnchantRandomly,
++                    enchantment: None,
++                    condition: LootCondition::None,
++                }],
+             },
+             LootEntry {
+                 kind: LootEntryKind::Item("minecraft:potion"),
+diff --git a/crates/pumpkin-util/src/loot_table.rs b/crates/pumpkin-util/src/loot_table.rs
+index e9c77971..d25e4dad 100644
+--- a/crates/pumpkin-util/src/loot_table.rs
++++ b/crates/pumpkin-util/src/loot_table.rs
+@@ -117,6 +117,12 @@ pub enum LootFunctionKind {
+     ApplyBonus(LootBonusFormula),
+     FurnaceSmelt,
+     SetStewEffect(Cow<'static, [LootStewEffect]>),
++    /// MINEVATES PATCH: `enchant_with_levels`, cost from `levels`.
++    EnchantWithLevels {
++        levels: LootNumberProvider,
++    },
++    /// MINEVATES PATCH: `enchant_randomly`.
++    EnchantRandomly,
+ }
+ 
+ #[derive(Clone, Debug)]
+diff --git a/crates/pumpkin-util/src/loot_table/parser.rs b/crates/pumpkin-util/src/loot_table/parser.rs
+index 06b1a704..df922c9b 100644
+--- a/crates/pumpkin-util/src/loot_table/parser.rs
++++ b/crates/pumpkin-util/src/loot_table/parser.rs
+@@ -496,6 +496,10 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
+                         }
+                     }
+                     "furnace_smelt" => LootFunctionKind::FurnaceSmelt,
++                    "enchant_with_levels" => LootFunctionKind::EnchantWithLevels {
++                        levels: provider(function.get("levels")?)?,
++                    },
++                    "enchant_randomly" => LootFunctionKind::EnchantRandomly,
+                     "apply_bonus" => {
+                         let formula = function.get("formula").and_then(Value::as_str)?;
+                         let parameters = function.get("parameters");
+diff --git a/tools/pumpkin-codegen/src/loot_table.rs b/tools/pumpkin-codegen/src/loot_table.rs
+index 88bad180..415dfd1f 100644
+--- a/tools/pumpkin-codegen/src/loot_table.rs
++++ b/tools/pumpkin-codegen/src/loot_table.rs
+@@ -248,6 +248,11 @@ impl Generator {
+                         quote! { LootFunctionKind::ApplyBonus(#formula) }
+                     }
+                     LootFunctionKind::FurnaceSmelt => quote! { LootFunctionKind::FurnaceSmelt },
++                    LootFunctionKind::EnchantWithLevels { levels } => {
++                        let levels = number_tokens(levels);
++                        quote! { LootFunctionKind::EnchantWithLevels { levels: #levels } }
++                    }
++                    LootFunctionKind::EnchantRandomly => quote! { LootFunctionKind::EnchantRandomly },
+                     LootFunctionKind::SetStewEffect(ref effects) => {
+                         let effects = effects.iter().map(|effect| {
+                             let name = effect.effect.as_ref();
+-- 
+2.55.0
+

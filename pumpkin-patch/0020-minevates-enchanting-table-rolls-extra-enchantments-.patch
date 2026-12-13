@@ -1,0 +1,48 @@
+From 3d11e6f1b0dceb5704a511c0e6514a62a14428b2 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 23:05:02 -0300
+Subject: [PATCH 20/22] minevates: enchanting table rolls extra enchantments
+ like vanilla
+
+selectEnchantment keeps adding while nextInt(50) <= level; Pumpkin used
+half the level, so a table almost always gave one enchantment.
+---
+ .../src/enchanting/enchanting_screen_handler.rs | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs b/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
+index 099e1948..970a1271 100644
+--- a/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
++++ b/crates/pumpkin-inventory/src/enchanting/enchanting_screen_handler.rs
+@@ -235,7 +235,9 @@ impl EnchantingTableScreenHandler {
+ 
+             // Add more?
+             let mut current_level = enchant_level;
+-            while random.next_bounded_i32(50) <= (current_level + 1) / 2 {
++            // MINEVATES PATCH: vanilla `selectEnchantment` rolls `nextInt(50) <= level`; Pumpkin used
++            // half the level, so the table almost always gave a single enchantment.
++            while random.next_bounded_i32(50) <= current_level {
+                 available.retain(|(e, _)| {
+                     for (se, _) in &result {
+                         if !e.are_compatible(se) {
+@@ -483,4 +485,17 @@ mod tests {
+         assert!(is_lapis(&ItemStack::new(1, &Item::LAPIS_LAZULI)));
+         assert!(!is_lapis(&ItemStack::new(1, &Item::DIRT)));
+     }
++
++    #[test]
++    fn level_30_often_gives_several_enchantments() {
++        let sword = ItemStack::new(1, &Item::DIAMOND_SWORD);
++        let several = (0..1000u64)
++            .filter(|seed| {
++                let mut random = LegacyRand::from_seed(*seed);
++                EnchantingTableScreenHandler::get_enchantment_list(&mut random, &sword, 30).len() > 1
++            })
++            .count();
++        // Vanilla gives two or more about 70% of the time at level 30.
++        assert!(several > 500, "{several}");
++    }
+ }
+-- 
+2.55.0
+

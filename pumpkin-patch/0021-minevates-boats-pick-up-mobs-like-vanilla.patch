@@ -1,0 +1,203 @@
+From 91563d1e8e40b944fb5bbf071e7415374cc40174 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 23:44:13 -0300
+Subject: [PATCH 21/22] minevates: boats pick up mobs like vanilla
+
+AbstractBoat.tick boards touching living entities (not players, fish or other
+cannot_be_pushed_onto_boats types, narrower than the boat, not already riding) while
+no player drives the boat and a seat is free. Pumpkin's boat tick had no entity pass at
+all. Reuses the minecart pushableBy filter and startRiding port; adds a unit test.
+---
+ .../pumpkin-core/src/entity/vehicle/boat.rs   | 107 +++++++++++++++++-
+ .../src/entity/vehicle/minecart.rs            |   2 +
+ .../src/entity/vehicle/minecart/behavior.rs   |   6 +-
+ 3 files changed, 112 insertions(+), 3 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/entity/vehicle/boat.rs b/crates/pumpkin-core/src/entity/vehicle/boat.rs
+index 7726dea4..94c244dd 100644
+--- a/crates/pumpkin-core/src/entity/vehicle/boat.rs
++++ b/crates/pumpkin-core/src/entity/vehicle/boat.rs
+@@ -5,6 +5,7 @@ use crossbeam::atomic::AtomicCell;
+ 
+ use crate::entity::player::Player;
+ use crate::entity::vehicle::minecart::container::{self, MinecartInventory};
++use crate::entity::vehicle::minecart::{AbstractMinecart, pushable_by};
+ use crate::entity::{Entity, EntityBase, living::LivingEntity};
+ use crate::server::Server;
+ use crate::world::game_event::GameEventContext;
+@@ -15,6 +16,7 @@ use pumpkin_data::entity::EntityType;
+ use pumpkin_data::game_event::GameEvent;
+ use pumpkin_data::item::Item;
+ use pumpkin_data::item_stack::ItemStack;
++use pumpkin_data::tag::{self, Taggable};
+ use pumpkin_data::translation;
+ use pumpkin_inventory::Inventory;
+ use pumpkin_nbt::compound::NbtCompound;
+@@ -101,6 +103,49 @@ impl BoatEntity {
+         opened
+     }
+ 
++    /// Vanilla `AbstractBoat.tick` entity pass, pickup half: touching mobs board the boat.
++    // MINEVATES PATCH: Pumpkin boats never picked up mobs; port vanilla's boarding condition.
++    // ponytail: the `else this.push(entity)` half is left out, mobs already push the boat in
++    // their own `pushEntities` and boats don't apply their velocity server-side yet.
++    fn pickup_entities(&self, caller: &dyn EntityBase) {
++        let entity = &self.vehicle.entity;
++        // Vanilla `!(getControllingPassenger() instanceof Player)`.
++        let player_driven = entity
++            .passengers
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .first()
++            .is_some_and(|first| first.get_player().is_some());
++        if player_driven {
++            return;
++        }
++        let world = entity.world.load();
++        let hitbox = entity.bounding_box.load().expand(0.2, -0.01, 0.2);
++        let own_team = caller.get_team();
++        for other in world.get_all_at_box(&hitbox) {
++            let other_entity = other.get_entity();
++            if pushable_by(entity.entity_id, own_team.as_ref(), other.as_ref())
++                && !other_entity.has_passenger(entity.entity_id)
++                && entity
++                    .passengers
++                    .lock()
++                    .unwrap_or_else(std::sync::PoisonError::into_inner)
++                    .len()
++                    < self.max_passengers()
++                && !other.is_passenger()
++                && other_entity.width() < entity.width()
++                && other.get_living_entity().is_some()
++                && !other_entity
++                    .entity_type
++                    .has_tag(&tag::EntityType::MINECRAFT_CANNOT_BE_PUSHED_ONTO_BOATS)
++                // Vanilla `canAddPassenger`: not while the boat's eye is under water.
++                && !entity.is_submerged_in_water()
++            {
++                AbstractMinecart::start_riding(entity, &world, other);
++            }
++        }
++    }
++
+     pub fn set_paddles(&self, left: bool, right: bool) {
+         self.left_paddle_moving.store(left, Ordering::Relaxed);
+         self.right_paddle_moving.store(right, Ordering::Relaxed);
+@@ -226,7 +271,7 @@ impl EntityBase for BoatEntity {
+         Some(container.clone() as Arc<dyn Inventory>)
+     }
+ 
+-    fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {
++    fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+         // Like minecarts: the tracker syncs the velocity, `velocity_dirty` marks pushes.
+         self.vehicle.entity.update_last_pos();
+         self.vehicle.tick();
+@@ -237,6 +282,9 @@ impl EntityBase for BoatEntity {
+         } else if underwater > 0.0 {
+             self.ticks_underwater.store((underwater - 1.0).max(0.0));
+         }
++
++        // MINEVATES PATCH: vanilla `AbstractBoat.tick` boards touching mobs at the end of the tick.
++        self.pickup_entities(caller);
+     }
+ 
+     fn can_hit(&self) -> bool {
+@@ -352,3 +400,60 @@ impl EntityBase for BoatEntity {
+         true
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::entity::ai::test_support::world;
++    use crate::entity::passive::{cod::CodEntity, pig::PigEntity};
++
++    type TestResult = Result<(), Box<dyn std::error::Error>>;
++
++    // MINEVATES PATCH: vanilla `AbstractBoat.tick` boards mobs up to the seat count, never fish.
++    #[tokio::test]
++    async fn boat_picks_up_mobs_up_to_its_seats() -> TestResult {
++        let folder = tempfile::tempdir()?;
++        let world = world(&folder);
++        let pos = Vector3::new(0.5, 64.0, 0.5);
++        let spawn_boat = |entity_type| {
++            let boat = Arc::new(BoatEntity::new(Entity::new(
++                world.clone(),
++                pos,
++                entity_type,
++            )));
++            world.spawn_entity(boat.clone());
++            boat
++        };
++        let cod = CodEntity::new(Entity::new(world.clone(), pos, &EntityType::COD));
++        world.spawn_entity(cod.clone());
++        let pigs: Vec<_> = (0..3)
++            .map(|_| {
++                let pig = PigEntity::new(Entity::new(world.clone(), pos, &EntityType::PIG));
++                world.spawn_entity(pig.clone());
++                pig
++            })
++            .collect();
++
++        let chest_boat = spawn_boat(&EntityType::OAK_CHEST_BOAT);
++        chest_boat.pickup_entities(chest_boat.as_ref());
++        let boat = spawn_boat(&EntityType::OAK_BOAT);
++        boat.pickup_entities(boat.as_ref());
++
++        let riding = |vehicle: &BoatEntity| {
++            vehicle
++                .vehicle
++                .entity
++                .passengers
++                .lock()
++                .unwrap_or_else(std::sync::PoisonError::into_inner)
++                .len()
++        };
++        assert_eq!(riding(&chest_boat), 1);
++        assert_eq!(riding(&boat), 2);
++        assert!(pigs.iter().all(|pig| pig.get_entity().has_vehicle()));
++        assert!(!cod.get_entity().has_vehicle());
++
++        world.level.shutdown().await;
++        Ok(())
++    }
++}
+diff --git a/crates/pumpkin-core/src/entity/vehicle/minecart.rs b/crates/pumpkin-core/src/entity/vehicle/minecart.rs
+index 899127c7..05fd3e2e 100644
+--- a/crates/pumpkin-core/src/entity/vehicle/minecart.rs
++++ b/crates/pumpkin-core/src/entity/vehicle/minecart.rs
+@@ -1,4 +1,6 @@
+ mod behavior;
++// MINEVATES PATCH: boats pick up mobs with the cart's `pushableBy` filter.
++pub(crate) use behavior::pushable_by;
+ mod chest;
+ pub mod command_block;
+ pub(crate) mod container;
+diff --git a/crates/pumpkin-core/src/entity/vehicle/minecart/behavior.rs b/crates/pumpkin-core/src/entity/vehicle/minecart/behavior.rs
+index a2c07ba1..15bd0cc7 100644
+--- a/crates/pumpkin-core/src/entity/vehicle/minecart/behavior.rs
++++ b/crates/pumpkin-core/src/entity/vehicle/minecart/behavior.rs
+@@ -147,7 +147,8 @@ pub fn normalize(vector: Vector3<f64>) -> Vector3<f64> {
+ }
+ 
+ /// Vanilla `EntitySelector.pushableBy`.
+-pub(super) fn pushable_by(own_id: i32, own_team: Option<&Team>, other: &dyn EntityBase) -> bool {
++// MINEVATES PATCH: boats reuse this filter for vanilla `EntitySelector.pushableBy`.
++pub(crate) fn pushable_by(own_id: i32, own_team: Option<&Team>, other: &dyn EntityBase) -> bool {
+     other.get_entity().entity_id != own_id
+         && !other.is_spectator()
+         && other.is_pushable()
+@@ -255,7 +256,8 @@ impl AbstractMinecart {
+         clippy::needless_pass_by_value,
+         reason = "callers pass the owned Arc from their entity query"
+     )]
+-    pub(super) fn start_riding(
++    // MINEVATES PATCH: boats board mobs through the same vanilla `startRiding` port.
++    pub(crate) fn start_riding(
+         entity: &Entity,
+         world: &World,
+         passenger: Arc<dyn EntityBase>,
+-- 
+2.55.0
+

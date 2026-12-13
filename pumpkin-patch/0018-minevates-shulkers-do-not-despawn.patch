@@ -1,0 +1,31 @@
+From cfc1d36c9fc045fb698b0a5bb1d34079ce5438c9 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 22:51:45 -0300
+Subject: [PATCH 18/22] minevates: shulkers do not despawn
+
+Vanilla shulkers are golems and stay; Pumpkin removed them like monsters
+once no player was within 128 blocks, leaving End Cities empty.
+---
+ crates/pumpkin-core/src/entity/mob/shulker.rs | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/crates/pumpkin-core/src/entity/mob/shulker.rs b/crates/pumpkin-core/src/entity/mob/shulker.rs
+index 817a3e62..6e596530 100644
+--- a/crates/pumpkin-core/src/entity/mob/shulker.rs
++++ b/crates/pumpkin-core/src/entity/mob/shulker.rs
+@@ -309,6 +309,12 @@ impl Mob for ShulkerEntity {
+         false
+     }
+ 
++    // MINEVATES PATCH: vanilla shulkers are golems (`AbstractGolem.removeWhenFarAway` = false).
++    // Pumpkin despawned them like monsters, so End Cities were empty once players arrived.
++    fn remove_when_far_away(&self, _distance_sq: f64) -> bool {
++        false
++    }
++
+     fn mob_is_collidable(&self, _entity: Option<&dyn EntityBase>) -> bool {
+         self.mob_entity.living_entity.entity.is_alive()
+     }
+-- 
+2.55.0
+

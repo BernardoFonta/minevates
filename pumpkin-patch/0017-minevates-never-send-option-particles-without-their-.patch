@@ -1,0 +1,54 @@
+From 4827c5f64669ef5c8e6371a0b86384a5c40d317f Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sat, 12 Dec 2026 22:51:45 -0300
+Subject: [PATCH 17/22] minevates: never send option particles without their
+ data
+
+Eyeblossoms toggling (trail) and a dying creaking (block_crumble) sent
+level_particles with no options; the client failed to decode it and
+dropped the connection.
+---
+ crates/pumpkin-core/src/entity/player.rs | 27 ++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/crates/pumpkin-core/src/entity/player.rs b/crates/pumpkin-core/src/entity/player.rs
+index 69c92184..44024d4e 100644
+--- a/crates/pumpkin-core/src/entity/player.rs
++++ b/crates/pumpkin-core/src/entity/player.rs
+@@ -2895,6 +2895,33 @@ impl Player {
+         particle_count: i32,
+         particle: Particle,
+     ) {
++        // MINEVATES PATCH: these particles carry options (block state, color, target...). Sent with
++        // no data the client fails to decode level_particles and drops the connection: eyeblossoms
++        // toggling at dusk (trail) kicked everyone near a pale garden, so did a creaking dying
++        // (block_crumble). Skip them here; callers with data use the spawn_*_particle helpers.
++        if matches!(
++            particle,
++            Particle::Block
++                | Particle::BlockMarker
++                | Particle::BlockCrumble
++                | Particle::FallingDust
++                | Particle::Dust
++                | Particle::DustColorTransition
++                | Particle::DustPillar
++                | Particle::EntityEffect
++                | Particle::Effect
++                | Particle::InstantEffect
++                | Particle::Flash
++                | Particle::TintedLeaves
++                | Particle::Item
++                | Particle::Vibration
++                | Particle::Trail
++                | Particle::SculkCharge
++                | Particle::Shriek
++                | Particle::DragonBreath
++        ) {
++            return;
++        }
+         let packet = CParticle::new(
+             false,
+             false,
+-- 
+2.55.0
+

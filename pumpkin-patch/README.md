@@ -13,7 +13,15 @@ Para gerar de novo, num Mac com `zig` (brew) e `cargo-zigbuild`:
     cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31 -p pumpkin
 
 O binário sai em `target/x86_64-unknown-linux-gnu/release/pumpkin` (cerca de
-25 minutos). O de 12/12/2026 com os patches 0001 a 0016 tem sha256
+25 minutos). O de 13/12/2026 com os patches 0001 a 0022 tem sha256
+`b46d8878fdb637ef758b9579dfdcea56b48c9ac18d19454736ce9413659872b1`: 0017 não manda
+partícula que precisa de dados sem os dados (as do eyeblossom e do creaking derrubavam
+o cliente com "Failed to decode packet level_particles"), 0018 shulker não some quando
+ninguém está perto (as End Cities ficavam vazias), 0019 e 0022 encantam o loot dos baús
+(`enchant_with_levels` e `enchant_randomly`, com a mesma escolha de encantamentos do
+jogo oficial), 0020 a mesa de encantamento volta a dar mais de um encantamento como no
+jogo oficial, 0021 barco pega mobs que encostam nele. O de 12/12/2026 com os patches
+0001 a 0016 tem sha256
 `e23247b2ef6ec4dcda1d34cde7b9a1bb516679ba043d26320197406003d1f394`: 0015 faz escorrer
 a água e a lava que a geração deixou paradas ao lado de ar (cavernas, ravinas), na
 primeira vez que cada chunk carrega; 0016 não deixa fluido atravessar face cheia (escada
