@@ -1,0 +1,9 @@
+[Unit]
+Description=Minevates: baixa o backup mais novo do painel
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/minevates/painel.env
+ExecStart=/usr/bin/python3 %h/minevates/painel.py backup --pasta %h/Minevates-backups --manter 4

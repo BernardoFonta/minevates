@@ -17,14 +17,14 @@ Verificação feita em 13/12/2026, com o servidor na build 0001–0022 (Pumpkin 
 - Backup de 13/12 travado (não sai na rotação).
 - PRs abertas no Pumpkin oficial (shulkers e mesa de encantamento).
 - `tools/painel.py`: deploy pela API (sobe como `.novo`, confere o sha256, guarda o anterior como `.bak-<data>`, reinicia só sem jogadores) e `voltar` para desfazer.
-- Backup semanal no Mac: `tools/painel.py backup`, todo domingo 06:17 (LaunchAgent `dev.roveda.minevates-backup`), guarda os 4 mais novos em `~/Minevates-backups`.
+- Backup semanal no note (Debian, sempre ligado): timer do systemd `minevates-backup.timer`, todo domingo 06:17, guarda os 4 mais novos em `~/Minevates-backups` do note. Unidades em `tools/note/`.
 - `/admin` (basics): continua no survival, invisível (tab e mundo), sem dano e sem fome; `/admin` de novo desliga. Testado com bots.
 - Aviso no Discord da administração quando o servidor liga (eventos): diz quanto tempo ficou fora e se o desligamento anterior não aconteceu direito (Kill, travou). Testado com `kill -9`.
 
 ## Agora
 
 1. **Tirar a promoção da esmeralda** às 14:48 de 13/12 (agendado nesta sessão).
-2. **Criar a chave da API do painel** e guardar no Keychain (`tools/painel.py`, no topo), para o deploy e o backup semanal funcionarem.
+2. **Criar a chave da API do painel**: no note, em `~/.config/minevates/painel.env` (backup semanal); no Mac, no Keychain (deploy).
 3. **Criar o webhook do canal da administração** no Discord e pôr em `discord-webhook-admin` no `plugins/data/eventos/config.toml` do painel.
 4. **Reiniciar** para entrar o `basics` com `/admin` e o `eventos` com o aviso (estão como `.novo` no painel). No mesmo reinício, tirar `admin = "vanish"` dos atalhos do `basics/config.toml` do painel.
 
