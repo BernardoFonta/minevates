@@ -1,6 +1,6 @@
 # Minevates: vantagens compradas na /shop (categoria Vantagens). Nao e comando de jogador: a loja
 # roda pelo console "vantagem <jogador> home|cor <cor>" no clique (mostra o preco) e o mesmo com
-# "confirmar" no shift+clique (compra). Homes: 4a 300, 5a 600, 6a 1000, 7a 1500, 8a 2000, 9a 2500,
+# "confirmar" no shift+clique (compra). Tag (2000): etiqueta renomeada na bigorna, na mao. Homes: 4a 300, 5a 600, 6a 1000, 7a 1500, 8a 2000, 9a 2500,
 # 10a 3000. Cor do nick: 1000. A permissao e o prefixo ficam no plugin perms (lp).
 
 command /vantagem <player> <text> [<text>] [<text>]:
@@ -67,5 +67,34 @@ command /vantagem <player> <text> [<text>] [<text>]:
 				send "&cVoce precisa de 1000 pilas e tem %{_p}'s balance%." to {_p}
 				stop
 			remove 1000 from {_p}'s balance
-			execute console command "lp user %{_p}% meta setprefix 50 ""%{_c}%"""
+			set {comprar::cor::%{_p}'s uuid%} to {_c}
+			set {_tag} to {comprar::tag::%{_p}'s uuid%} ? ""
+			if {_tag} is "":
+				execute console command "lp user %{_p}% meta setprefix 50 ""%{_c}%"""
+			else:
+				execute console command "lp user %{_p}% meta setprefix 50 ""&7[%{_c}%%{_tag}%&7] %{_c}%"""
 			send "&aComprado! Seu nick agora e %{_c}%%{_p}%&a." to {_p}
+			stop
+
+		# tag: o jogador renomeia uma etiqueta na bigorna com o texto da tag e a segura na mao
+		if arg-2 is "tag":
+			set {_t} to "%name of {_p}'s tool%"
+			if {_p}'s tool is not name tag or {_t} does not match "^[A-Za-z0-9]{2,8}$":
+				send "&eRenomeie uma &fetiqueta &ena bigorna com a sua tag (2 a 8 letras ou numeros, sem acento nem espaco), segure ela na mao e de &6shift+clique&e aqui." to {_p}
+				stop
+			set {_t} to {_t} in upper case
+			if {_t} contains "ADM" or {_t} contains "MOD" or {_t} contains "STAFF" or {_t} contains "DONO" or {_t} contains "OWNER" or {_t} contains "VIP" or {_t} contains "HELPER":
+				send "&cEssa tag e reservada para a equipe. Escolha outra." to {_p}
+				stop
+			if arg-3 is not "confirmar":
+				send "&eA tag &7[&f%{_t}%&7] &ecusta &a2000 pilas&e e gasta a etiqueta. Para comprar: &6shift+clique&e no item." to {_p}
+				stop
+			if {_p}'s balance < 2000:
+				send "&cVoce precisa de 2000 pilas e tem %{_p}'s balance%." to {_p}
+				stop
+			remove 2000 from {_p}'s balance
+			set {_p}'s tool to air
+			set {comprar::tag::%{_p}'s uuid%} to {_t}
+			set {_c} to {comprar::cor::%{_p}'s uuid%} ? "&f"
+			execute console command "lp user %{_p}% meta setprefix 50 ""&7[%{_c}%%{_t}%&7] %{_c}%"""
+			send "&aComprado! Sua tag agora e &7[%{_c}%%{_t}%&7]&a." to {_p}

@@ -116,6 +116,15 @@ lore = ["&7Mais uma home, ate 10", "&74a &a300 &7- 5a &a600 &7- 6a &a1000", "&77
 
 
 [[items]]
+item = "minecraft:name_tag"
+category = "vantagens"
+buy = 2000.0
+sell = 0.0
+command = "vantagem {player} tag"
+name = "&aTag no nick"
+lore = ["&7Uma tag antes do nick: &7[&fTAG&7] &7- &a2000 pilas", "&7Renomeie uma etiqueta na bigorna com a tag", "&7(2 a 8 letras ou numeros), segure na mao e", "&eClique: ver  &6Shift+clique: comprar"]
+
+[[items]]
 item = "minecraft:blue_dye"
 category = "vantagens"
 buy = 1000.0
