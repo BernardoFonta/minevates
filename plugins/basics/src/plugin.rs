@@ -55,6 +55,7 @@ const COMMANDS: &[(&[&str], bool)] = &[
     (&["broadcast", "bc"], false),
     (&["fly"], false),
     (&["god"], false),
+    (&["admin"], false),
     (&["heal"], false),
     (&["feed"], false),
     (&["gm"], false),
@@ -139,7 +140,7 @@ const COMMANDS: &[(&[&str], bool)] = &[
 ];
 
 /// Commands whose default is operator level 3: they act with another player's hands.
-const ADMIN_COMMANDS: &[&str] = &["sudo"];
+const ADMIN_COMMANDS: &[&str] = &["sudo", "admin"];
 
 struct Tpa {
     from: String,
@@ -926,6 +927,25 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
             }
             vec![msg]
         }
+        // MINEVATES PATCH: survival admin: hidden (tab and world), no damage, no hunger
+        "admin" => {
+            let p = match target(0, name) {
+                Ok(p) => p,
+                Err(e) => return e,
+            };
+            let k = key(&p.get_id());
+            let on = { let d = st.data(&p); !(d.god && d.vanished) };
+            st.data(&p).god = on;
+            p.set_invulnerable(on);
+            extra::set_vanish(st, server, &p, on);
+            st.save(&k);
+            admin_effects(&p.get_name(), on);
+            let msg = fmt(l, "admin", &[("name", p.get_name()), ("state", on_off(l, on))]);
+            if me.as_ref().is_none_or(|m| key(&m.get_id()) != k) {
+                c::tell(&p, &msg);
+            }
+            vec![msg]
+        }
         "heal" | "feed" => {
             let p = match target(0, name) {
                 Ok(p) => p,
@@ -1226,6 +1246,10 @@ impl EventHandler<PlayerJoinEvent> for OnJoin {
             st.save(&k);
             if god {
                 p.set_invulnerable(true);
+            }
+            // MINEVATES PATCH: /admin keeps its effects after a relog or a death
+            if god && st.data(p).vanished {
+                admin_effects(&p.get_name(), true);
             }
             if fly {
                 set_fly(p, true);
@@ -1706,3 +1730,15 @@ impl Plugin for Basics {
 }
 
 register_plugin!(Basics);
+
+/// MINEVATES PATCH: the effects of /admin, run from the console once the state is free.
+/// Saturation keeps the food bar full; invisibility hides the body (vanish hides the name).
+fn admin_effects(name: &str, on: bool) {
+    for effect in ["invisibility", "saturation"] {
+        plus::after(plus::After::Console(if on {
+            format!("effect give {name} minecraft:{effect} infinite 0 true")
+        } else {
+            format!("effect clear {name} minecraft:{effect}")
+        }));
+    }
+}

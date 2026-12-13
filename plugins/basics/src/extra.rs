@@ -34,7 +34,7 @@ pub(crate) fn hidden_from(st: &State, viewer: Option<&Player>, target_key: &str)
     st.players.get(target_key).is_some_and(|d| d.vanished) && viewer.is_some_and(|v| !player_perm(v, "command.vanish"))
 }
 
-fn set_vanish(st: &mut State, server: &Server, p: &Player, on: bool) {
+pub(crate) fn set_vanish(st: &mut State, server: &Server, p: &Player, on: bool) {
     let mine = key(&p.get_id());
     for o in server.get_all_players() {
         if key(&o.get_id()) == mine {

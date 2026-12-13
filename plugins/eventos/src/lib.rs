@@ -128,6 +128,9 @@ fn pedidos(v: &[(&str, u32, &str)]) -> Vec<Pedido> {
 pub struct Config {
     /// URL do webhook do canal de eventos. Segredo: so no painel, nunca no repositorio.
     pub discord_webhook: String,
+    /// Webhook do canal da administracao: aviso quando o servidor liga (queda, Kill ou reinicio).
+    /// Vazio = sem aviso. Segredo, como o de cima.
+    pub discord_webhook_admin: String,
     pub discord_nome: String,
     /// Fuso dos horarios da agenda e do "dia" do limite de vitorias.
     pub fuso_horas: f64,
@@ -175,6 +178,7 @@ impl Default for Config {
         ];
         Self {
             discord_webhook: String::new(),
+            discord_webhook_admin: String::new(),
             discord_nome: "Eventos Minevates".into(),
             fuso_horas: -3.0,
             relampago_ligado: true,
@@ -222,9 +226,11 @@ impl Config {
 
     /// Webhook so do proprio Discord: um endereco qualquer receberia o que o servidor manda.
     pub fn webhook_ok(&self) -> bool {
-        ["https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/", "https://ptb.discord.com/api/webhooks/", "https://canary.discord.com/api/webhooks/"]
-            .iter()
-            .any(|p| self.discord_webhook.starts_with(p))
+        webhook_valido(&self.discord_webhook)
+    }
+
+    pub fn admin_ok(&self) -> bool {
+        webhook_valido(&self.discord_webhook_admin)
     }
 }
 
@@ -744,6 +750,28 @@ pub fn sem_cor(s: &str) -> String {
 }
 
 /// Corpo do webhook: sem menções (@everyone em texto de jogador nao chama ninguem).
+/// Webhook so do proprio Discord: um endereco qualquer receberia o que o servidor manda.
+pub fn webhook_valido(url: &str) -> bool {
+    ["https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/", "https://ptb.discord.com/api/webhooks/", "https://canary.discord.com/api/webhooks/"]
+        .iter()
+        .any(|p| url.starts_with(p))
+}
+
+/// Aviso da administracao quando o servidor liga. `pulso` e o ultimo sinal do boot anterior
+/// (gravado a cada minuto); `sem_desligar` diz que o boot anterior nao chegou ao desligamento
+/// do plugin (Kill, falta de luz). Uma queda do Pumpkin ainda desliga os plugins, entao so o
+/// horario mostra que foi fora de hora.
+pub fn aviso_ligou(agora: u64, pulso: Option<u64>, sem_desligar: bool, fuso_horas: f64) -> String {
+    let mut t = format!("🟢 Servidor ligou ({})", quando(agora, fuso_horas));
+    if let Some(p) = pulso.filter(|p| *p <= agora) {
+        t += &format!(". Fora do ar desde {} (cerca de {})", quando(p, fuso_horas), duracao(agora - p));
+    }
+    if sem_desligar {
+        t += ". ⚠️ Nao desligou direito da ultima vez (queda, travou ou Kill)";
+    }
+    t + ". Se nao foi um reinicio planejado, veja crash-reports/ no painel."
+}
+
 pub fn discord_json(nome: &str, texto: &str) -> String {
     serde_json::json!({ "username": nome, "content": sem_cor(texto), "allowed_mentions": { "parse": [] } }).to_string()
 }

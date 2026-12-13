@@ -149,6 +149,7 @@ pub fn text(lang: &str, key: &str) -> &'static str {
         "frozen_you" => "&cคุณถูกแช่แข็ง ขยับไม่ได้", "&cVoce esta congelado";
         "unfrozen_you" => "&aคุณขยับได้แล้ว", "&aVoce pode se mexer de novo";
         "vanish" => "&eล่องหน: {state}", "&eInvisivel: {state}";
+        "admin" => "&eโหมดแอดมินของ {name}: {state} &7(ล่องหน ไม่โดนดาเมจ ไม่หิว)", "&eModo admin de {name}: {state} &7(invisivel, sem dano e sem fome)";
         "invsee" => "&eกระเป๋าของ {name}: &f{list}", "&eInventario de {name}: &f{list}";
         "invsee_armor" => "&eชุดเกราะและมือรอง: &f{list}", "&eArmadura e mao secundaria: &f{list}";
         "inv_cleared" => "&aล้างกระเป๋าของ {name} แล้ว", "&aInventario de {name} limpo";

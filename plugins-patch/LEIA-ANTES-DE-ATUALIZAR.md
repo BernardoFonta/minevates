@@ -149,15 +149,15 @@ não tem cor de tag.
 Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 
 - `basics-0.10.1-minevates.wasm`
-  sha256 `65ef9e3521449a5f19477d51f85ac7805035195f771e2036dce76067d77fffc5`
+  sha256 `7075ca982c3e54fa9e620e7494343d1830f3c20f0eac2616cc91dece4fd03244`
 - `blocklog-0.10.1-minevates.wasm`
   sha256 `8ea2f5296251850404e7d407a8dcfd249ed4ae31afffbfc2a881226a5f30ba24`
 - `claims-0.10.1-minevates.wasm`
-  sha256 `d58d725e68610548a4f6a514478f59fd9992836d3f05c4b3e2f7b649d1d8d445`
+  sha256 `555d3a88fd8ca34159be26a0b5d2f46c6fa54a16aad9e43e33539a2741559e97`
 - `clans-0.10.1-minevates.wasm`
   sha256 `2924f48818e359c5f86c492d2fe738caebe775915ba8e57a2a5d924731d0eebd`
 - `eventos-minevates.wasm`
-  sha256 `a54308330ac35aa81aecd01dde6f3f322589ce3345b5389ce2450cc856bdfa5f`
+  sha256 `88ae669e006d37285b59898213a823d8b825c21e25aaac65ae34b2bbc276a2ad`
 - `graves-0.10.1-minevates.wasm`
   sha256 `1687af84ad9c8c395f298f950b8a5a43beec0f82b4555584754b36364d3f9e8d`
 - `login-0.10.1-minevates.wasm`

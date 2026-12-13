@@ -23,7 +23,7 @@ motd = [
   "&7Regras: &b/rules   &7Itens iniciais: &b/kit starter",
   "&f1. &7Pegue as ferramentas de terreno: &b/kit terreno",
   "&f2. &7Va ate sua base e proteja a area: &b/claim &7(passo a passo: &b/terrenos&7)",
-  "&f3. &7Libere amigos para construir: &b/trust <nick>",
+  "&f3. &7Libere amigos para construir: &b/trust <nick> &7(o clan todo: &b/trust clan&7)",
   "&f4. &7Marque sua casa com &b/sethome &7e volte com &b/home",
   "&f5. &7Clans: veja como funcionam em &b/clantutorial",
   "&f6. &7Dinheiro, loja e recompensas: &b/economia",
@@ -75,7 +75,6 @@ announce-bossbar-seconds = 10
 auto-rank-broadcast = true
 
 [aliases]
-admin = "vanish"
 tutorial = "motd"
 ajuda = "motd"
 clanajuda = "clantutorial"

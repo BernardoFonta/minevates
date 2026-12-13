@@ -39,7 +39,10 @@ struct State {
     agenda: Agenda,
     estado: Estado,
     rng: Rng,
-    fila: VecDeque<String>,
+    /// (webhook, corpo): o dos eventos ou o da administracao.
+    fila: VecDeque<(String, String)>,
+    /// Ultimo `pulso.json` gravado.
+    pulso_em: u64,
     envio: Option<Pending>,
     falhas: u32,
     espera_discord: u64,
@@ -131,7 +134,14 @@ fn discord(st: &mut State, texto: &str) {
         c::log_info("eventos: fila do Discord cheia, aviso perdido");
         return;
     }
-    st.fila.push_back(discord_json(&st.cfg.discord_nome, texto));
+    st.fila.push_back((st.cfg.discord_webhook.clone(), discord_json(&st.cfg.discord_nome, texto)));
+}
+
+/// So para o canal da administracao; nada se o webhook dela nao estiver configurado.
+fn discord_admin(st: &mut State, texto: &str) {
+    if st.cfg.admin_ok() && st.fila.len() < FILA_MAX {
+        st.fila.push_back((st.cfg.discord_webhook_admin.clone(), discord_json("Minevates", texto)));
+    }
 }
 
 /// Um envio por vez; o seguinte so depois da resposta.
@@ -161,11 +171,11 @@ fn andar_discord(st: &mut State, agora: u64) {
         }
         return;
     }
-    if agora < st.espera_discord || !st.cfg.webhook_ok() {
+    if agora < st.espera_discord {
         return;
     }
-    let Some(corpo) = st.fila.front() else { return };
-    match http::start(Request::post_json(&st.cfg.discord_webhook, corpo.clone()).header("user-agent", "Minevates-Eventos")) {
+    let Some((url, corpo)) = st.fila.front() else { return };
+    match http::start(Request::post_json(url, corpo.clone()).header("user-agent", "Minevates-Eventos")) {
         Ok(p) => st.envio = Some(p),
         Err(e) => falhou(st, agora, &e),
     }
@@ -583,6 +593,10 @@ fn on_tick(server: Server) {
         let agora = c::now_secs();
         let mut ef = vec![];
         andar_discord(st, agora);
+        if agora >= st.pulso_em + 60 {
+            st.pulso_em = agora;
+            c::save_json("pulso.json", &agora);
+        }
         dormir(st, &server, &mut ef);
         if let Some(a) = &st.estado.atual {
             if agora >= a.fim || a.vencedor.is_some() {
@@ -869,6 +883,7 @@ fn ajuda_admin() -> Vec<String> {
         "&e/evento sortear &7- o proximo relampago sai ja".into(),
         "&e/evento status &7- sorteio, baralho e Discord".into(),
         "&e/evento discord &7- manda uma mensagem de teste ao webhook".into(),
+        "&e/evento discord admin &7- teste no canal da administracao".into(),
         "&e/evento recarregar &7- le config.toml e agenda.toml de novo".into(),
         format!("&7Tipos: {}", Tipo::TODOS.map(Tipo::id).join(", ")),
     ]
@@ -920,9 +935,16 @@ fn run(st: &mut State, server: &Server, sender: &CommandSender, w: &[String], ef
             vec![
                 format!("&7Relampagos: {} &7- proximo em {}", if st.cfg.relampago_ligado { "&aligados" } else { "&cdesligados" }, duracao(st.estado.proximo.saturating_sub(agora))),
                 format!("&7Baralho: {}", if st.estado.baralho.cartas.is_empty() { "(vazio, embaralha no proximo)".into() } else { st.estado.baralho.cartas.join(", ") }),
-                format!("&7Discord: {} &7- {} na fila", if st.cfg.webhook_ok() { "&aconfigurado" } else { "&cdesligado (sem webhook)" }, st.fila.len()),
+                format!("&7Discord: {} &7- administracao: {} &7- {} na fila", if st.cfg.webhook_ok() { "&aconfigurado" } else { "&cdesligado (sem webhook)" }, if st.cfg.admin_ok() { "&aconfigurada" } else { "&cdesligada" }, st.fila.len()),
                 format!("&7Agenda: {} entradas", st.agenda.evento.len()),
             ]
+        }
+        Some("discord") if w.get(1).is_some_and(|a| a == "admin") => {
+            if !st.cfg.admin_ok() {
+                return vec!["&cSem webhook valido em plugins/data/eventos/config.toml (discord-webhook-admin).".into()];
+            }
+            discord_admin(st, "✅ Teste do aviso da administracao do Minevates.");
+            vec!["&aMensagem de teste para a administracao na fila.".into()]
         }
         Some("discord") => {
             if !st.cfg.webhook_ok() {
@@ -1022,11 +1044,15 @@ impl Plugin for Eventos {
             c::log_info("eventos: discord-webhook nao e um webhook do Discord; avisos so no jogo");
         }
         let agora = c::now_secs();
+        // status.json some no desligamento do plugin: se ainda esta ai, o boot anterior nao desligou
+        let sem_desligar = c::load_json::<serde_json::Value>("status.json").is_some();
+        let pulso: Option<u64> = c::load_json("pulso.json");
         let mut st = State {
             agenda: carregar_agenda(),
             estado: c::load_json("estado.json").unwrap_or_default(),
             rng: Rng::new(agora ^ 0x5eed),
             fila: VecDeque::new(),
+            pulso_em: 0,
             envio: None,
             falhas: 0,
             espera_discord: 0,
@@ -1046,6 +1072,9 @@ impl Plugin for Eventos {
             c::log_info(&format!("eventos: continuando {} depois do reinicio", a.tipo.nome()));
             st.bar = Some(nova_barra(a.tipo));
         }
+        let aviso = aviso_ligou(agora, pulso, sem_desligar, st.cfg.fuso_horas);
+        c::log_info(&format!("eventos: {aviso}"));
+        discord_admin(&mut st, &aviso);
         *STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(st);
         // No `.suggest()`: Pumpkin 0.2.2 panics when a console that is a TTY asks a WASM plugin for suggestions
         let cmd = Command::new(&["evento".to_owned(), "eventos".to_owned()], "Eventos do servidor")

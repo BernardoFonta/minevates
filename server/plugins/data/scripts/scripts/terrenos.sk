@@ -9,6 +9,7 @@ command /terrenos:
 		send "&f4. &7Graveto: clique direito para ver de quem e o terreno"
 		send "&f5. &7Amigos: &b/trust <nick> &7deixa construir, &b/containertrust <nick> &7so mexer em baus"
 		send "&7   e &b/accesstrust <nick> &7so portas e botoes. Tirar: &b/untrust <nick>"
+		send "&7   Clan todo de uma vez: &b/trust clan &7(tirar: &b/untrust clan&7)"
 		send "&f6. &7Seus terrenos e blocos livres: &b/claimslist &7| Quem tem acesso: &b/trustlist"
 		send "&f7. &7Apagar o terreno onde voce esta: &b/abandonclaim"
 		send "&eVoce comeca com 2500 blocos de terreno e ganha 500 por hora jogada."

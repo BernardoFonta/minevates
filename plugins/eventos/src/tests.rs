@@ -297,3 +297,15 @@ fn quantos_precisam_dormir() {
     assert_eq!(precisam_dormir(4, 0), 1);
     assert_eq!(precisam_dormir(4, 250), 4);
 }
+
+#[test]
+fn aviso_ligou_diz_quanto_ficou_fora_e_se_caiu() {
+    let t = aviso_ligou(SEXTA_9H, Some(SEXTA_9H - 600), true, -3.0);
+    assert!(t.contains("09:00"), "{t}");
+    assert!(t.contains("08:50"), "{t}");
+    assert!(t.contains("10 min"), "{t}");
+    assert!(t.contains("Nao desligou direito"), "{t}");
+    let limpo = aviso_ligou(SEXTA_9H, None, false, -3.0);
+    assert!(!limpo.contains("Fora do ar") && !limpo.contains("Nao desligou"), "{limpo}");
+    assert!(webhook_valido("https://discord.com/api/webhooks/1/x") && !webhook_valido("https://exemplo.com/x"));
+}

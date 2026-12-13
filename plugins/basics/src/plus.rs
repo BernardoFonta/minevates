@@ -24,11 +24,13 @@ use crate::store::{self, Sudo};
 /// state: such calls wait here until the command that asked for them has let go of it.
 pub(crate) enum After {
     RunAs { target: Uuid, command: String },
+    /// A vanilla command from the console (`/admin` effects).
+    Console(String),
 }
 
 static AFTER: Mutex<Vec<After>> = Mutex::new(Vec::new());
 
-fn after(job: After) {
+pub(crate) fn after(job: After) {
     if let Ok(mut q) = AFTER.try_lock() {
         q.push(job);
     }
@@ -47,6 +49,7 @@ pub(crate) fn run_after(server: &Server) {
                     server.execute_command(&command, ServerSender::Player(p));
                 }
             }
+            After::Console(command) => server.execute_command(&command, ServerSender::Console),
         }
     }
 }
