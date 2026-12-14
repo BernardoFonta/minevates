@@ -1,0 +1,75 @@
+From 560ae16bbc9aa0f3b2166ac497db1e498729a82c Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sun, 13 Dec 2026 23:40:03 -0300
+Subject: [PATCH 32/32] minevates: save and unload entities left in chunks no
+ player sees (config world.unload_entities_outside_view)
+
+---
+ crates/pumpkin-config/src/world.rs   |  6 ++++++
+ crates/pumpkin-core/src/world/mod.rs | 26 ++++++++++++++++++++++++++
+ 2 files changed, 32 insertions(+)
+
+diff --git a/crates/pumpkin-config/src/world.rs b/crates/pumpkin-config/src/world.rs
+index a03533014..cc4034727 100644
+--- a/crates/pumpkin-config/src/world.rs
++++ b/crates/pumpkin-config/src/world.rs
+@@ -34,6 +34,11 @@ pub struct LevelConfig {
+     #[serde(default = "default_true")]
+     #[toml(default = Self::default().spawn_cap_only_near_players)]
+     pub spawn_cap_only_near_players: bool,
++    /// MINEVATES PATCH: save and unload entities left in chunks no player sees, like vanilla.
++    /// Off keeps them in memory forever (frozen mobs and drops far from everyone).
++    #[serde(default = "default_true")]
++    #[toml(default = Self::default().unload_entities_outside_view)]
++    pub unload_entities_outside_view: bool,
+     // TODO: More options
+ }
+ 
+@@ -106,6 +111,7 @@ impl Default for LevelConfig {
+             entity_islands: EntityIslandsConfig::default(),
+             chunk_io_threads: 0,
+             spawn_cap_only_near_players: true,
++            unload_entities_outside_view: true,
+         }
+     }
+ }
+diff --git a/crates/pumpkin-core/src/world/mod.rs b/crates/pumpkin-core/src/world/mod.rs
+index c50e8600a..7710f6e7d 100644
+--- a/crates/pumpkin-core/src/world/mod.rs
++++ b/crates/pumpkin-core/src/world/mod.rs
+@@ -2598,6 +2598,32 @@ impl World {
+             if level_time.world_age % 100 == 0 {
+                 self.level.should_unload.store(true, Relaxed);
+                 let mut cleaned_chunks = self.level.clean_memory();
++                // MINEVATES PATCH: `clean_memory` only lists entity chunks that were loaded, so
++                // an entity added to a chunk whose entity chunk never loaded (mobs and drops of
++                // chunks generated at the edge of the view) stayed in memory forever, frozen and
++                // counted by the spawn caps. Vanilla saves the entities of every chunk that
++                // leaves the view (`PersistentEntitySectionManager.processChunkUnload`).
++                if self
++                    .server
++                    .upgrade()
++                    .is_none_or(|s| s.advanced_config.world.unload_entities_outside_view)
++                {
++                    let active = self
++                        .active_chunks
++                        .read()
++                        .unwrap_or_else(std::sync::PoisonError::into_inner)
++                        .clone();
++                    let mut seen: FxHashSet<_> = cleaned_chunks.iter().copied().collect();
++                    for entity in self.entities.load().iter() {
++                        let pos = saved_chunk_pos(entity.as_ref());
++                        if !active.contains(&pos)
++                            && seen.insert(pos)
++                            && !self.level.is_chunk_retained(&pos)
++                        {
++                            cleaned_chunks.push(pos);
++                        }
++                    }
++                }
+                 if !cleaned_chunks.is_empty() {
+                     let world_clone = self.clone();
+                     if let Some(server) = self.server.upgrade() {
+-- 
+2.55.0
+

@@ -1,0 +1,41 @@
+From c47eff037d06a00835009f48327f8608ee779209 Mon Sep 17 00:00:00 2001
+From: Mateus Roveda <mateus@roveeb.com>
+Date: Sun, 13 Dec 2026 18:42:19 -0300
+Subject: [PATCH] minevates: redstone ore and sculk blocks drop experience
+
+---
+ crates/pumpkin-core/src/block/mod.rs | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/crates/pumpkin-core/src/block/mod.rs b/crates/pumpkin-core/src/block/mod.rs
+index 98d002d8..111063a0 100644
+--- a/crates/pumpkin-core/src/block/mod.rs
++++ b/crates/pumpkin-core/src/block/mod.rs
+@@ -572,12 +572,21 @@ pub fn drop_loot(
+             .is_some_and(|e| tool.get_enchantment_level(e) > 0)
+     });
+ 
++    // MINEVATES PATCH: vanilla gives these XP in code (`RedStoneOreBlock`, the sculk blocks'
++    // `spawnAfterBreak`), so the extracted data has none for them and they dropped nothing
++    let extra = match block.name {
++        "redstone_ore" | "deepslate_redstone_ore" => Some(rand::random_range(1..=5)),
++        "sculk_sensor" | "calibrated_sculk_sensor" | "sculk_catalyst" | "sculk_shrieker" => Some(5),
++        _ => None,
++    };
+     if experience
+         && !has_silk_touch
+-        && let Some(experience) = &block.experience
++        && (extra.is_some() || block.experience.is_some())
+     {
+-        let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
+-        let amount = experience.experience.get(&mut random);
++        let amount = extra.unwrap_or_else(|| {
++            let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
++            block.experience.as_ref().map_or(0, |e| e.experience.get(&mut random))
++        });
+         if amount > 0 {
+             let mut event = crate::plugin::block::block_exp::BlockExpEvent {
+                 block_pos: *pos,
+-- 
+2.55.0
+

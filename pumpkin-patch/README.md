@@ -13,7 +13,24 @@ Para gerar de novo, num Mac com `zig` (brew) e `cargo-zigbuild`:
     cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31 -p pumpkin
 
 O binário sai em `target/x86_64-unknown-linux-gnu/release/pumpkin` (cerca de
-25 minutos). O de 13/12/2026 com os patches 0001 a 0022 tem sha256
+25 minutos). O de 13/12/2026 com os patches 0001 a 0032 tem sha256
+`a884a44041d896a0e94df6f2c8c40bcac85497201cc59d0acad231e6030f3f6d`: 0031 o limite de spawn natural conta só os
+mobs em chunks que algum jogador vê (antes contava todo bicho na memória, até os parados longe,
+e com muitos deles nenhum bicho pacífico nascia), 0032 salva no disco e tira da memória as
+entidades de chunks que nenhum jogador vê (bichos e itens gerados na borda da visão ficavam para
+sempre na memória, parados). Os dois têm chave na seção `[world]` do `pumpkin.toml` do painel,
+lida só ao ligar (mudar exige reiniciar): `spawn_cap_only_near_players` (0031) e
+`unload_entities_outside_view` (0032), as duas `true` por padrão; `false` volta ao comportamento
+antigo. O Pumpkin escreve as duas no `pumpkin.toml` na primeira vez que liga com este binário.
+Antes, o de 13/12/2026 com os patches 0001 a 0030 tinha sha256
+`4998f4fa2018080dd82f6d7a6c0c7ecece1d13df26c9ea66e638568135f991e9`: 0023 stonecutter, 0024
+água parada sobre fonte ou coluna de bolhas escorre, 0025 a mesa de encantamento aceita 1 item
+(shift+clique encantava a pilha inteira de livros), 0026 flechas de stray/bogged vêm com
+poção (`set_potion`), 0027 sair do jogo ou teleportar dormindo desocupa a cama e o loot de
+bloco sabe quem quebrou (a camada de neve não dropava bola), 0028 vidro, folhas, grade de cobre e raízes de mangue
+não sufocam (aldeões em cercado de vidro tomavam dano), 0029 defumador e alto-forno cozinham na metade
+do tempo (as receitas do 26.3 davam 200 ticks pros três), 0030 minério de redstone e blocos de sculk
+dão XP. O de 13/12/2026 com os patches 0001 a 0022 tem sha256
 `b46d8878fdb637ef758b9579dfdcea56b48c9ac18d19454736ce9413659872b1`: 0017 não manda
 partícula que precisa de dados sem os dados (as do eyeblossom e do creaking derrubavam
 o cliente com "Failed to decode packet level_particles"), 0018 shulker não some quando

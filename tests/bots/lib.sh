@@ -6,6 +6,8 @@
 #   WASM_DIR     onde estao os .wasm (padrao: plugins-patch, os que estao no painel; os oficiais
 #                sem modificacao, como o scripts, vem de tests/bots/wasm/, baixados do painel)
 #   PORTA        porta local (padrao 25599)
+#   MUNDO        pasta de mundo copiada como world/ antes de ligar (padrao: mundo novo)
+#   CONFIG       linhas extras para a secao [world] do pumpkin.toml (ex.: "spawn_cap_only_near_players = false")
 set -u
 RAIZ=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 : "${PUMPKIN_BIN:?defina PUMPKIN_BIN com o binario do Pumpkin para o Mac}"
@@ -23,12 +25,14 @@ servidor() {
       -e 's/^encryption = true/encryption = false/' -e 's/^allow_flight = false/allow_flight = true/' \
       -e 's/^spawn_protection = 16/spawn_protection = 0/' "$RAIZ/server/pumpkin.toml" |
     awk '/^\[networking.bedrock\]/{b=1} /^\[/&&!/bedrock\]/{b=0} b&&/^enabled = true/{$0="enabled = false"} 1' > pumpkin.toml
+  [ -n "${CONFIG:-}" ] && CONFIG="$CONFIG" awk '{print} /^\[world\]$/{print ENVIRON["CONFIG"]}' pumpkin.toml > p.tmp && mv p.tmp pumpkin.toml
   for p in "$@"; do
     local f; f=$(ls "$WASM_DIR"/"$p"-*.wasm "$WASM_DIR"/"$p".wasm "$RAIZ/tests/bots/wasm/$p.wasm" 2>/dev/null | head -1)
     [ -n "$f" ] || { echo "sem wasm de $p (oficial? tools/painel.py baixar plugins/$p.wasm tests/bots/wasm/$p.wasm)"; exit 2; }
     cp "$f" "plugins/$p.wasm"
     [ -d "$RAIZ/server/plugins/data/$p" ] && cp -R "$RAIZ/server/plugins/data/$p" plugins/data/
   done
+  [ -n "${MUNDO:-}" ] && cp -R "$MUNDO" world
   rm -f console.in && mkfifo console.in
   exec 3<>console.in
   "$PUMPKIN_BIN" < console.in > server.log 2>&1 &
