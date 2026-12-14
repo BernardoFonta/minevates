@@ -1,0 +1,25 @@
+name: Bug
+description: Algo no servidor não funciona como no Minecraft normal ou como deveria.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que acontece
+      description: O que você fez, o que esperava e o que aconteceu.
+    validations:
+      required: true
+  - type: textarea
+    id: onde
+    attributes:
+      label: Onde e quando
+      description: Coordenadas, dimensão, horário aproximado, quem estava junto. Prints ajudam.
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Parece ser
+      options:
+        - Não sei
+        - O servidor em si (Pumpkin)
+        - Um plugin (loja, terrenos, clãs, eventos...)
+        - Configuração

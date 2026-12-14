@@ -1,0 +1,16 @@
+name: Sugestão
+description: Uma ideia nova ou melhoria para o servidor.
+labels: ["sugestao"]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: A ideia
+      description: O que você quer e por que deixaria o servidor melhor.
+    validations:
+      required: true
+  - type: textarea
+    id: como
+    attributes:
+      label: Como poderia funcionar
+      description: Comandos, preços, regras. Pense em como não quebrar a economia nem dar lag.
