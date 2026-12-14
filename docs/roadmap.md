@@ -21,43 +21,16 @@ Verificação feita em 13/12/2026, com o servidor na build 0001–0022 (Pumpkin 
 - `/admin` (basics): continua no survival, invisível (tab e mundo), sem dano e sem fome; `/admin` de novo desliga. Testado com bots.
 - Aviso no Discord da administração quando o servidor liga (eventos): diz quanto tempo ficou fora e se o desligamento anterior não aconteceu direito (Kill, travou). Testado com `kill -9`.
 
-## Agora
+## Feito em 13 e 14/12
 
-1. **Tirar a promoção da esmeralda** às 14:48 de 13/12 (agendado nesta sessão).
-2. **Criar a chave da API do painel**: no note, em `~/.config/minevates/painel.env` (backup semanal); no Mac, no Keychain (deploy).
-3. **Criar o webhook do canal da administração** no Discord e pôr em `discord-webhook-admin` no `plugins/data/eventos/config.toml` do painel.
-4. **Reiniciar** para entrar o `basics` com `/admin` e o `eventos` com o aviso (estão como `.novo` no painel). No mesmo reinício, tirar `admin = "vanish"` dos atalhos do `basics/config.toml` do painel.
+- Loja: 70 itens de construção e decoração, e o servidor passou a comprar minérios e drops de mob com limite diário (`docs/loja-debate.md`, `docs/loja-venda.md`).
+- Relâmpagos automáticos ligados.
+- Pumpkin 0001–0032 no ar desde 14/12: cama desocupa, neve dropa, vidro e folhas não sufocam, defumador e alto-forno rápidos, XP da redstone, limite de spawn e entidades fora da vista vão para o disco.
+- `/ranking` (horas, kills, mortes, blocos) no basics e limite de cruzamento de animais no claims.
+- Repositório aberto para contribuições: `CONTRIBUTING.md`, modelos de issue e PR, CI, `main` protegida.
 
-## Próximo (2 a 3 semanas)
+## O que falta
 
-1. **Migrar para a 26.4.** O Pumpkin 0.3.0+26.4 já saiu, e o servidor só aceita cliente 26.3. Quem atualizar o Minecraft não entra.
-   - Os 13 plugins já estão portados e testados localmente (branch `migracao-26.4`, guia `plugins/MIGRACAO-0.2.md`). As mudanças de hoje (`/admin`, aviso de queda) também precisam ir para lá.
-   - Falta: portar os nossos patches que a 26.4 ainda não tem, liberar `allowed_permissions` no `pumpkin.toml` do painel, testar uma cópia do mundo real na 26.4 e apontar o `Cargo.toml` para a tag oficial.
-2. **Testar o meteorito novo** do `eventos` (commit a07fd43); ele já vai junto no `eventos.wasm.novo`.
-
-## Bugs conhecidos, ainda abertos
-
-Ordem pela importância para quem joga.
-
-| Bug | Onde está | Situação |
-|---|---|---|
-| Dragão some e volta com a vida cheia a cada 1–3 min | Pumpkin, `dragon_fight.rs` | Causa achada; sem patch, por decisão sua |
-| Poção de dano e lobos ignoram o `/pvp` desligado | plugin `clans` (só flecha e tridente são ligados a quem atirou) | Adiado, por decisão sua |
-| `stop` às vezes trava em "Starting save." e precisa de Kill | Pumpkin | O Kill não perde mais os portais (patch 0012), mas a trava continua |
-| Mapas do tesouro dos baús não fazem nada | Pumpkin (16 itens `*_map` sem tratamento) | Ofereci PR, sem resposta |
-| Livro de receitas preenche pela metade, sem receita fantasma | Pumpkin, `place_recipe.rs` | Aberto |
-| Cristal do End quebra sem som | Pumpkin | Aberto |
-| Portais extras grudados no portal do Nether em 33,52,52 | Mundo | Causa não achada; portais novos já não duplicam |
-| Lag de 30 s quando um jogador novo entrou pela primeira vez (RafaEdu, 11/12) | Desconhecido | Não repetiu; ficar de olho |
-| Terrenos encostados na região do spawn | plugin `claims` (ignora regiões) | Só acompanhando, por decisão sua |
-| Aldeões do vitinzada_ não colhem | Os 6 estão sem profissão (sem composteira ao alcance). O terreno não atrapalha (testado) | Orientar o jogador |
-
-## Melhorias que ainda não existem
-
-Do mais simples ao mais trabalhoso.
-
-1. **Mercado entre jogadores** (plugin `market` da coleção). É o principal escoadouro de pilas que falta, já desenhado em `docs/economia.md`.
-2. **Clans pagos e custo de warp**, também em `docs/economia.md`. São só configuração.
-3. **Discord automático para clans**: vincular conta do jogo ao Discord e dar ou tirar o cargo e o canal do clan sozinho (`docs/discord.md`, seção "Depois").
-4. **Taxa de inscrição na arena semanal**, com o prêmio vindo das inscrições (`docs/eventos.md`).
-5. **Painel de status**: jogadores online, TPS e último evento num canal do Discord ou numa página.
+Tudo o que falta (bugs, melhorias, ideias e decisões pendentes) está nas
+[issues](https://github.com/mateusrovedaa/minevates/issues). Ideia nova também
+vira issue.
