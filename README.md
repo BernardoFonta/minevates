@@ -13,6 +13,7 @@ reconstruir.
 - `plugins-patch/`: os `.wasm` compilados que estão no servidor e o aviso
   `LEIA-ANTES-DE-ATUALIZAR.md` (o que mudamos e como atualizar).
 - `logo/`: logo e ícone, gerados por `logo/gen.py`.
+- `site/`: o guia do servidor publicado em dati.dev.br/minevates. Mudou algo para os jogadores? Atualize aqui também (texto e a seção Novidades); o Jefferson espelha no site do DATI.
 - `pumpkin-patch/`: os patches que aplicamos no Pumpkin (correções de bugs do
   servidor) e como gerar o binário.
 - `tests/bots/`: testes de laboratório com um servidor local e bots

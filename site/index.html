@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minevates: guia do servidor</title>
-<meta name="description" content="Guia do Minevates, o servidor de Minecraft do DATI: como entrar, criar a senha, proteger terreno, criar clan, regras, comandos e economia.">
+<meta name="description" content="Guia do Minevates, o servidor de Minecraft do DATI: como entrar, criar a senha, proteger terreno, criar clan, regras, comandos, economia, eventos e novidades.">
 <link rel="icon" href="/minevates/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Hanken+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
@@ -106,6 +106,18 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-bet
 footer img{width:36px}
 @media(max-width:860px){.hero,.claim{grid-template-columns:minmax(0,1fr)}.hero .steps{grid-template-columns:minmax(0,1fr)}.hero .logo{width:100%;max-width:560px}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}.cmds td{display:block;width:auto!important;border:0;padding:2px 0}.cmds tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.lead{font-size:17px}.steps li{grid-template-columns:44px minmax(0,1fr);padding:14px}.steps li::before{width:44px;height:44px;font-size:22px}}
+details.log{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.alt details.log{background:var(--bg)}
+details.log summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:16px 20px;font-weight:700;font-size:18px}
+details.log summary::-webkit-details-marker{display:none}
+details.log summary::before{content:"+";display:inline-grid;place-items:center;width:28px;height:28px;flex:none;align-self:center;font:700 20px "Chakra Petch",sans-serif;color:#fff;background:var(--blue);border-radius:4px}
+details.log[open] summary::before{content:"\2212"}
+details.log summary span{color:var(--soft);font-weight:400;font-size:15px}
+details.log summary:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:10px}
+details.log>div{padding:0 20px 18px}
+details.log h4{margin:16px 0 6px;color:var(--teal);font-size:16px}
+details.log ul{margin:0;padding-left:1.3em;display:grid;gap:4px;color:var(--soft)}
+details.log li b{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.btn:hover{transform:none}}
 </style>
 </head>
@@ -116,7 +128,7 @@ footer img{width:36px}
     <img class="logo" src="/minevates/minevates-logo.png?v=2" alt="Minevates" width="850" height="486">
     <div>
       <h1 style="font-size:clamp(32px,4.6vw,52px)">Um servidor de Minecraft para a galera jogar junto.</h1>
-      <p class="lead">Sobrevivência com terrenos protegidos, clans e teleporte entre amigos. Projeto do DATI, com apoio da End Hosting. O endereço do servidor é passado no grupo do WhatsApp.</p>
+      <p class="lead">Sobrevivência no modo difícil, com terrenos protegidos, clans, PvP por escolha e eventos durante o dia. Projeto do DATI, com apoio da End Hosting. O endereço do servidor é passado no grupo do WhatsApp.</p>
       <div class="cta">
         <a class="btn main" id="btn-whats" href="#">Entrar no grupo do WhatsApp</a>
         <a class="btn" id="btn-discord" href="#">Discord</a>
@@ -136,7 +148,7 @@ footer img{width:36px}
 </header>
 
 <nav aria-label="Seções"><div class="wrap">
-  <a href="#como-funciona">Como funciona</a><a href="#conta">Conta e skin</a><a href="#regras">Regras</a><a href="#terreno">Terreno</a><a href="#clans">Clans</a><a href="#comandos">Comandos</a><a href="#economia">Economia</a><a href="#apoio">Quem faz</a>
+  <a href="#como-funciona">Como funciona</a><a href="#conta">Conta e skin</a><a href="#regras">Regras</a><a href="#terreno">Terreno</a><a href="#clans">Clans</a><a href="#comandos">Comandos</a><a href="#economia">Economia</a><a href="#eventos">Eventos</a><a href="#novidades">Novidades</a><a href="#apoio">Quem faz</a>
 </div></nav>
 
 <section class="band alt" id="como-funciona"><div class="wrap">
@@ -148,9 +160,12 @@ footer img{width:36px}
     <div class="card"><h3>Terrenos</h3><p>Você protege sua base e escolhe quem pode construir nela. Fora dos terrenos o mundo é livre. Veja <a href="#terreno">como proteger</a>.</p></div>
     <div class="card"><h3>Anti-vandalismo</h3><p>Cada bloco colocado ou quebrado fica registrado. A staff vê quem fez o quê e consegue desfazer o estrago.</p></div>
     <div class="card"><h3>Backup diário</h3><p>O mundo é salvo todo dia às 4h (horário de Brasília). Se algo der muito errado, dá para voltar.</p></div>
-    <div class="card"><h3>Túmulo ao morrer</h3><p>Seus itens e a armadura ficam num túmulo onde você morreu. Só você pega nos primeiros 30 minutos; depois qualquer um pode, e o túmulo some em 2 horas.</p></div>
-    <div class="card"><h3>Combate estilo 1.8</h3><p>O ataque não tem tempo de recarga: dá para bater rápido como nas versões antigas. Lembre que PvP só vale com acordo dos dois lados.</p></div>
+    <div class="card"><h3>Túmulo ao morrer</h3><p>Seus itens e a armadura ficam num túmulo onde você morreu. Você recebe tudo de volta, cada item no lugar em que estava. Só você pega nos primeiros 30 minutos; depois qualquer um abre o túmulo como um baú (uma pessoa por vez), e ele some em 2 horas.</p></div>
+    <div class="card"><h3>PvP por escolha</h3><p><code>/pvp</code> liga ou desliga o seu PvP. Fora da arena, um golpe só pega se os dois estiverem com PvP ligado. Ao lado do nome, <b style="color:#ff5a5a">⚔</b> é PvP ligado e <b style="color:#55ff55">☮</b> é desligado. O combate é o do Minecraft normal.</p></div>
+    <div class="card"><h3>Modo difícil</h3><p>Monstros batem mais forte, zumbis quebram portas e a fome pode matar. Ande armado e com comida.</p></div>
+    <div class="card"><h3>Dormir</h3><p>Basta um terço de quem está no mundo normal dormir para a noite passar. O chat avisa quem deitou e quantos faltam.</p></div>
     <div class="card"><h3>Só no mundo normal</h3><p>Terrenos e o <code>/rtp</code> funcionam apenas no mundo normal (Overworld). No Nether e no End não dá para proteger área.</p></div>
+    <div class="card"><h3>Ranking</h3><p><code>/ranking</code> mostra o top 10 de horas jogadas, kills, mortes e blocos quebrados, e a sua posição. Kills contam só PvP.</p></div>
   </div>
   <p class="note">O servidor roda o Pumpkin, um servidor novo e experimental. Pode haver bugs e quedas de vez em quando. Achou um problema? Avise no grupo ou no Discord.</p>
   <p>No jogo, digite <code>/tutorial</code> (ou <code>/ajuda</code>) para rever o guia de entrada e <code>/clantutorial</code> para o guia de clans e <code>/economia</code> para o de dinheiro. Os comandos dos plugins não completam com Tab nesta versão: digite o comando inteiro.</p>
@@ -215,9 +230,10 @@ footer img{width:36px}
     </figure>
   </div>
   <h3 style="margin-top:32px">Liberar o terreno para amigos</h3>
-  <p>Entrar num clan não dá acesso ao terreno. O dono libera quem quiser, pisando dentro do terreno: cada comando vale só para o terreno onde você está. Tem mais de um? Repita em cada.</p>
+  <p>O dono libera quem quiser, pisando dentro do terreno: cada comando vale só para o terreno onde você está. Tem mais de um? Repita em cada. Entrar num clan não dá acesso sozinho: o dono libera o clan todo com <code>/trust clan</code>.</p>
   <table class="cmds"><tbody>
     <tr><td><code>/trust &lt;nick&gt;</code></td><td>Constrói, quebra e usa tudo. <code>/trust public</code> libera para todo mundo.</td></tr>
+    <tr><td><code>/trust clan</code></td><td>Libera para todos os membros do seu clan. Quem entrar no clan depois já pode construir, e quem sair perde o acesso. <code>/untrust clan</code> tira.</td></tr>
     <tr><td><code>/containertrust &lt;nick&gt;</code></td><td>Abre baús e recipientes, e usa portas e camas.</td></tr>
     <tr><td><code>/accesstrust &lt;nick&gt;</code></td><td>Só portas, botões e camas.</td></tr>
     <tr><td><code>/untrust &lt;nick&gt;</code></td><td>Tira a permissão. <code>/untrust all</code> tira de todos.</td></tr>
@@ -227,6 +243,7 @@ footer img{width:36px}
     <tr><td><code>/abandonallclaims confirm</code></td><td>Apaga todos os seus terrenos.</td></tr>
     <tr><td><code>/claimexplosions</code></td><td>Liga ou desliga explosões no seu terreno.</td></tr>
   </tbody></table>
+  <p class="note">Limite de cruzamento: com 40 animais da mesma espécie (ou 80 no total) num raio de 32 blocos, o filhote não nasce e aparece "Curral cheio". Ninguém perde animal; o curral só para de crescer. Isso segura o lag das fazendas grandes.</p>
 </div></section>
 
 <section class="band alt" id="clans"><div class="wrap">
@@ -248,6 +265,7 @@ footer img{width:36px}
       <table class="cmds"><tbody>
         <tr><td><code>/cc &lt;mensagem&gt;</code></td><td>Chat só do clan (também <code>/clan c</code>).</td></tr>
         <tr><td><code>/clan home</code></td><td>Vai para a base do clan após 3 segundos parado.</td></tr>
+        <tr><td><code>/clan caixa</code></td><td>Mostra o caixa do clan. <code>/clan caixa depositar &lt;valor&gt;</code> põe dinheiro nele.</td></tr>
         <tr><td><code>/clan leave</code></td><td>Sai do clan. O líder precisa antes passar a liderança ou desfazer o clan.</td></tr>
       </tbody></table>
     </div>
@@ -265,6 +283,8 @@ footer img{width:36px}
         <tr><td><code>/clan demote &lt;nick&gt;</code></td><td>Oficial volta a membro.</td></tr>
         <tr><td><code>/clan leader &lt;nick&gt;</code></td><td>Passa a liderança; você vira oficial.</td></tr>
         <tr><td><code>/clan ff on|off</code></td><td>Liga ou desliga dano entre membros (vem desligado).</td></tr>
+        <tr><td><code>/clan pvp ligado|livre|desligado</code></td><td>PvP dos membros. <code>livre</code>: cada um escolhe com <code>/pvp</code>. Ligar é na hora e de graça; sair do <code>ligado</code> só 3 dias depois da última mudança e custa pilas do caixa.</td></tr>
+        <tr><td><code>/clan caixa sacar &lt;valor&gt;</code></td><td>Tira dinheiro do caixa.</td></tr>
         <tr><td><code>/clan disband confirm</code></td><td>Desfaz o clan.</td></tr>
       </tbody></table>
     </div>
@@ -272,7 +292,7 @@ footer img{width:36px}
   <h3 style="margin-top:28px">Cores da tag</h3>
   <p>Use o nome em português ou o código, por exemplo <code>/clan color verde</code> ou <code>/clan color a</code>. Sem escolha, a tag fica com a cor padrão.</p>
   <ul class="swatches"><li><i style="background:#0000AA"></i><span>azul-escuro</span><code>1</code></li><li><i style="background:#00AA00"></i><span>verde-escuro</span><code>2</code></li><li><i style="background:#00AAAA"></i><span>ciano-escuro</span><code>3</code></li><li><i style="background:#AA0000"></i><span>vermelho-escuro</span><code>4</code></li><li><i style="background:#AA00AA"></i><span>roxo</span><code>5</code></li><li><i style="background:#FFAA00"></i><span>dourado</span><code>6</code></li><li><i style="background:#AAAAAA"></i><span>cinza</span><code>7</code></li><li><i style="background:#5555FF"></i><span>azul</span><code>9</code></li><li><i style="background:#55FF55"></i><span>verde</span><code>a</code></li><li><i style="background:#55FFFF"></i><span>ciano</span><code>b</code></li><li><i style="background:#FF5555"></i><span>vermelho</span><code>c</code></li><li><i style="background:#FF55FF"></i><span>rosa</span><code>d</code></li><li><i style="background:#FFFF55"></i><span>amarelo</span><code>e</code></li><li><i style="background:#FFFFFF"></i><span>branco</span><code>f</code></li></ul>
-  <p style="margin-top:16px;color:var(--soft)">O plugin não tem descrição do clan, alianças, rivais nem banco do clan. Clan também não dá acesso ao terreno dos colegas: cada dono libera com <code>/trust &lt;nick&gt;</code>.</p>
+  <p style="margin-top:16px;color:var(--soft)">Todo clan começa com PvP ligado para os membros. O caixa paga a inscrição na <a href="#eventos">guerra de clans</a> e recebe os prêmios dela. O plugin não tem descrição do clan, alianças nem rivais. Clan também não dá acesso ao terreno dos colegas: cada dono libera com <code>/trust clan</code> ou <code>/trust &lt;nick&gt;</code>.</p>
 </div></section>
 
 <section class="band" id="comandos"><div class="wrap">
@@ -282,6 +302,7 @@ footer img{width:36px}
       <tr><td><code>/spawn</code></td><td>Volta ao spawn.</td></tr>
       <tr><td><code>/back</code></td><td>Volta ao lugar anterior ou onde você morreu.</td></tr>
       <tr><td><code>/rtp</code></td><td>Teleporte aleatório de 200 a 3.000 blocos, só no mundo normal. Uma vez por minuto. Também <code>/wild</code>.</td></tr>
+      <tr><td><code>/warp arena</code></td><td>Visita a arena da guerra de clans. <code>/warp</code> lista os lugares.</td></tr>
     </tbody></table></div>
     <div class="card"><h3>Casas</h3><table class="cmds"><tbody>
       <tr><td><code>/sethome [nome]</code></td><td>Marca uma casa onde você está. Até 3.</td></tr>
@@ -302,6 +323,7 @@ footer img{width:36px}
     <div class="card"><h3>Conversa</h3><table class="cmds"><tbody>
       <tr><td><code>/m &lt;nick&gt; &lt;msg&gt;</code></td><td>Mensagem privada (também <code>/pm</code>).</td></tr>
       <tr><td><code>/r &lt;msg&gt;</code></td><td>Responde a última privada.</td></tr>
+      <tr><td><code>/p &lt;msg&gt;</code></td><td>Fala só com quem está a até 100 blocos de você.</td></tr>
       <tr><td><code>/mail send &lt;nick&gt; &lt;msg&gt;</code></td><td>Recado para quem está offline (a pessoa precisa já ter entrado no servidor). Ler: <code>/mail</code>. Apagar: <code>/mail clear</code>.</td></tr>
       <tr><td><code>/cc &lt;msg&gt;</code></td><td>Chat do clan.</td></tr>
     </tbody></table></div>
@@ -316,6 +338,8 @@ footer img{width:36px}
   <div class="card" style="margin-top:20px">
     <h3>Outros comandos úteis</h3>
     <table class="cmds two"><tbody>
+      <tr><td><code>/pvp</code></td><td>Liga ou desliga o seu PvP (não dá no meio de um combate).</td></tr>
+      <tr><td><code>/ranking [horas|kills|mortes|blocos]</code></td><td>Top 10 do servidor e a sua posição (também <code>/tops</code>).</td></tr>
       <tr><td><code>/afk</code></td><td>Marca que você está ausente.</td></tr>
       <tr><td><code>/seen &lt;nick&gt;</code></td><td>Quando a pessoa foi vista pela última vez.</td></tr>
       <tr><td><code>/playtime</code></td><td>Seu tempo de jogo.</td></tr>
@@ -330,47 +354,163 @@ footer img{width:36px}
     </tbody></table>
   </div>
   <h2 style="margin-top:48px" id="economia">Economia</h2>
-  <p>A moeda é o <strong>$</strong>. Quem entra pela primeira vez começa com $100. Terreno e clan são grátis. Os valores abaixo ainda podem mudar, e algumas mensagens dos plugins aparecem em inglês por enquanto. No jogo, <code>/economia</code> mostra o resumo.</p>
-  <h3>Recompensa diária: <code>/daily</code></h3>
-  <p>Pegue uma vez por dia (o dia vira à meia-noite, horário de Brasília). Se pular um dia, a sequência volta ao dia 1. Depois do dia 7 ela recomeça.</p>
-  <ol class="daily">
-    <li><span>Dia 1</span><b>$25</b></li>
-    <li><span>Dia 2</span><b>16 pães</b></li>
-    <li><span>Dia 3</span><b>$50</b></li>
-    <li><span>Dia 4</span><b>8 lingotes de ferro</b></li>
-    <li><span>Dia 5</span><b>$75</b></li>
-    <li><span>Dia 6</span><b>1 maçã dourada</b></li>
-    <li class="top"><span>Dia 7</span><b>$150</b></li>
-  </ol>
+  <p>A moeda são as <strong>pilas</strong>. Quem entra pela primeira vez já começa com algumas. Terreno e clan são grátis. Preços e limites mudam conforme a economia do servidor, por isso esta página não traz tabela de valores: no jogo eles estão sempre atualizados. <code>/economia</code> mostra o resumo.</p>
   <div class="grid3" style="margin-top:20px">
-    <div class="card"><h3>Outros ganhos</h3>
-      <p>Tempo jogado paga sozinho: $50 ao completar a primeira hora e mais $10 a cada 30 minutos.</p>
-      <p>Venda para o servidor com <code>/sell hand</code> (item na mão) ou <code>/sell all</code> (inventário todo). Por enquanto o servidor só compra carvão ($1), diamante ($30) e lingote de ouro ($10, até 16 por dia; o dia vira à meia-noite). Itens renomeados ou encantados não são vendidos.</p>
-      <p>Monstros não dão dinheiro.</p>
+    <div class="card"><h3>Como ganhar</h3>
+      <p><b>Recompensa diária</b>: <code>/daily</code> uma vez por dia (vira à meia-noite, horário de Brasília). São 7 dias seguidos, alternando pilas e itens, e o dia 7 paga mais. Se pular um dia, a sequência volta ao dia 1.</p>
+      <p><b>Tempo de jogo</b>: jogar paga sozinho, com um bônus na primeira hora e mais um pouco a cada 30 minutos.</p>
+      <p><b>Eventos</b>: os <a href="#eventos">eventos relâmpago</a> e a guerra de clans pagam prêmios.</p>
+      <p>Monstros não dão dinheiro direto, mas vários drops podem ser vendidos.</p>
     </div>
     <div class="card"><h3>Loja: <code>/shop</code></h3>
-      <table class="cmds prices"><tbody>
-        <tr><td>Pedregulho</td><td>$1</td></tr>
-        <tr><td>Pedra · tocha</td><td>$2</td></tr>
-        <tr><td>Vidro</td><td>$3</td></tr>
-        <tr><td>Tronco de carvalho · carvão</td><td>$4</td></tr>
-        <tr><td>Pão</td><td>$5</td></tr>
-        <tr><td>Carne cozida</td><td>$8</td></tr>
-        <tr><td>Lingote de ferro</td><td>$40</td></tr>
-        <tr><td>Lingote de ouro</td><td>$60</td></tr>
-        <tr><td>Diamante</td><td>$150</td></tr>
-      </tbody></table>
+      <p>Menu com categorias: blocos, cores, madeiras e biomas, Nether e End, decoração, comida, minérios, utilidades e drops. Clique para comprar; shift+clique compra a pilha inteira.</p>
+      <p>Na categoria <b>Drops</b> o servidor só compra.</p>
     </div>
-    <div class="card"><h3>Comandos</h3>
-      <table class="cmds"><tbody>
-        <tr><td><code>/balance</code></td><td>Seu saldo. Também <code>/bal</code> e <code>/money</code>.</td></tr>
-        <tr><td><code>/pay &lt;nick&gt; &lt;valor&gt;</code></td><td>Envia dinheiro. Aceita <code>1k</code> e <code>2m</code>.</td></tr>
-        <tr><td><code>/paytoggle</code></td><td>Recusa pagamentos.</td></tr>
-        <tr><td><code>/worth [item]</code></td><td>Preço de venda de um item.</td></tr>
-        <tr><td><code>/baltop</code></td><td>Ranking dos mais ricos.</td></tr>
-      </tbody></table>
+    <div class="card"><h3>Vender para o servidor</h3>
+      <p><code>/sell hand</code> vende o item na mão e <code>/sell all</code> o inventário todo. Também dá para vender clicando com o botão direito na <code>/shop</code>.</p>
+      <p>O servidor compra minérios (diamante, ouro, lápis, redstone, carvão), drops de monstros (pólvora, osso, flecha, linha, pérola do Ender, blaze rod e outros) e alguns troféus raros. Cada item tem um limite por dia, que zera à meia-noite.</p>
+      <p>Itens renomeados ou encantados não são vendidos.</p>
     </div>
   </div>
+  <div class="card" style="margin-top:20px">
+    <h3>Comandos de dinheiro</h3>
+    <table class="cmds two"><tbody>
+      <tr><td><code>/balance</code></td><td>Seu saldo. Também <code>/bal</code> e <code>/money</code>.</td></tr>
+      <tr><td><code>/pay &lt;nick&gt; &lt;valor&gt;</code></td><td>Envia pilas. Aceita <code>1k</code> e <code>2m</code>.</td></tr>
+      <tr><td><code>/worth [item]</code></td><td>Preço de venda e quanto ainda dá para vender hoje. Sem item, vale o que está na mão.</td></tr>
+      <tr><td><code>/paytoggle</code></td><td>Recusa pagamentos.</td></tr>
+      <tr><td><code>/baltop</code></td><td>Ranking dos mais ricos.</td></tr>
+    </tbody></table>
+  </div>
+</div></section>
+
+<section class="band alt" id="eventos"><div class="wrap">
+  <h2>Eventos</h2>
+  <p>O servidor puxa eventos sozinho ao longo do dia. O chat (e o canal de eventos do Discord) avisa quando um começa. <code>/evento</code> mostra o que está rolando agora e o que vem por aí.</p>
+  <div class="grid3">
+    <div class="card"><h3>Relâmpago automático</h3>
+      <p>Sorteados de tempos em tempos, quando há gente suficiente online. Duram poucos minutos e pagam pilas aos primeiros colocados.</p>
+      <ul class="rules" style="padding-left:1.2em">
+        <li><b>Corrida do chat</b>: aparece uma palavra embaralhada, uma conta ou uma pergunta. O primeiro a acertar no chat ganha.</li>
+        <li><b>Febre do minério</b>: quem quebrar mais do minério sorteado em 10 minutos ganha.</li>
+        <li><b>Drop em dobro</b>: por 10 minutos, os minérios dão um item a mais para todo mundo.</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Chamados pela staff</h3>
+      <ul class="rules" style="padding-left:1.2em">
+        <li><b>Pescaria</b>: quem pescar mais peixes em 5 minutos ganha.</li>
+        <li><b>Primeiro a chegar</b>: o chat dá uma coordenada; o primeiro a pisar lá ganha.</li>
+        <li><b>Encomenda</b>: o servidor pede um item; o primeiro a usar <code>/evento entregar</code> com ele na mão ganha.</li>
+        <li><b>Baú perdido</b>: as pistas melhoram com o tempo (direção, região, coordenadas). Quem abrir primeiro leva.</li>
+        <li><b>Estrela cadente</b>: à noite cai um meteorito com minérios e um diamante no meio. Siga o rastro no céu.</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Guerra de clans</h3>
+      <p>Toda sexta às 22h, na arena (<code>/warp arena</code>). O líder ou um oficial inscreve o clan até sexta às 20h com <code>/guerra inscrever</code>; a inscrição sai do caixa do clan e as inscrições somadas viram o prêmio.</p>
+      <p>Cada clan luta com até 6 membros e o próprio equipamento. O último clan de pé vence. Precisa de pelo menos 2 clans inscritos.</p>
+      <p><code>/guerra</code> mostra os inscritos; <code>/guerra escalar &lt;nicks&gt;</code> escolhe quem luta; <code>/guerra sair</code> desfaz a inscrição.</p>
+    </div>
+  </div>
+  <p style="margin-top:16px;color:var(--soft)">Cada pessoa ganha no máximo 3 eventos relâmpago por dia, para o prêmio rodar entre a galera.</p>
+</div></section>
+
+<section class="band" id="novidades"><div class="wrap">
+  <h2>Novidades</h2>
+  <p>O que mudou no servidor, da atualização mais recente para a mais antiga. Clique para abrir. Os avisos saem também no canal de changelog do Discord.</p>
+
+  <details class="log" open><summary>14/12: loja maior, ranking e menos lag <span>atualização com reinício</span></summary><div>
+    <h4>Loja</h4>
+    <ul>
+      <li><b>70 itens novos na /shop</b>: concreto em pó e vidro nas 16 cores, madeiras e plantas de vários biomas, blocos do Nether e do End, decoração e utilidades. Shift+clique compra a pilha.</li>
+      <li><b>O servidor compra mais coisas</b>: lápis e redstone, drops de monstros, drops raros e troféus, cada um com limite por dia. Nova categoria Drops na /shop, só para vender.</li>
+    </ul>
+    <h4>Novidades</h4>
+    <ul>
+      <li><b>/ranking</b> (ou /tops): top 10 de horas, kills, mortes e blocos quebrados, já com o histórico desde 10/12.</li>
+      <li><b>Limite de cruzamento</b>: com 40 animais da mesma espécie (ou 80 no total) num raio de 32 blocos, o filhote não nasce e aparece "Curral cheio".</li>
+      <li>Os eventos relâmpago voltaram a ser sorteados sozinhos.</li>
+    </ul>
+    <h4>Correções</h4>
+    <ul>
+      <li>Animais pacíficos voltam a nascer pelo mundo (bichos parados longe de todo mundo lotavam o limite).</li>
+      <li>Menos lag: bichos e itens em lugares sem ninguém saem da memória, e itens no chão voltam a sumir em 5 minutos.</li>
+      <li>Sair do jogo ou ser teleportado dormindo libera a cama.</li>
+      <li>Camada de neve quebrada com pá dá bolas de neve.</li>
+      <li>Vidro, folhas, grade de cobre e raízes de mangue não sufocam mais os mobs.</li>
+      <li>Defumador e alto-forno cozinham na metade do tempo da fornalha.</li>
+      <li>Minério de redstone e blocos de sculk dão XP.</li>
+      <li>A mesa de encantamento encanta um item por vez (shift+clique encantava a pilha de livros).</li>
+      <li>Flechas de stray e bogged voltam a vir com efeito.</li>
+    </ul>
+  </div></details>
+
+  <details class="log"><summary>14/12: PvP normal de volta <span>votação</span></summary><div>
+    <ul><li>A votação terminou: o combate estilo 1.8 foi desligado e o PvP voltou ao do Minecraft normal, com tempo de recarga do golpe.</li></ul>
+  </div></details>
+
+  <details class="log"><summary>13/12: PvP por escolha, túmulos e clans <span>atualização com reinício</span></summary><div>
+    <h4>PvP por escolha</h4>
+    <ul>
+      <li><b>/pvp</b> liga ou desliga o seu PvP. Quem não está em clan começa desligado.</li>
+      <li>Fora da arena e dos terrenos, um golpe só pega se os dois estiverem com PvP ligado (flecha e tridente também).</li>
+      <li>Clans começam com PvP ligado. O líder usa <b>/clan pvp ligado|livre|desligado</b>; ligar é de graça, sair do ligado só 3 dias depois da última mudança e custa pilas do caixa.</li>
+      <li>⚔ vermelho ao lado do nome é PvP ligado; ☮ verde é desligado. Ninguém troca o PvP no meio de um combate.</li>
+    </ul>
+    <h4>Terrenos, clans e chat</h4>
+    <ul>
+      <li><b>/trust clan</b> libera o terreno para todo o seu clan; <b>/untrust clan</b> tira.</li>
+      <li><b>/p &lt;mensagem&gt;</b> fala só com quem está a até 100 blocos.</li>
+    </ul>
+    <h4>Mundo</h4>
+    <ul>
+      <li>Túmulos: quem não é o dono abre como um baú e pega só o que quiser, uma pessoa por vez.</li>
+      <li>Dormir: basta um terço de quem está no mundo normal; o chat mostra quem deitou.</li>
+      <li>Dificuldade agora é Difícil.</li>
+      <li>Os shulkers voltaram às End Cities, e os baús de estruturas voltaram a ter itens e livros encantados.</li>
+      <li>A mesa de encantamento volta a dar mais de um encantamento por vez.</li>
+      <li>Barco volta a pegar mobs.</li>
+    </ul>
+    <h4>Correções</h4>
+    <ul>
+      <li>A boia da vara de pesca volta a aparecer.</li>
+      <li>Passar pelo portal não cria mais um segundo portal do lado, nem "some" com a barra de XP.</li>
+      <li>O servidor não cai mais ao clicar num mob no instante em que ele morre.</li>
+      <li>Ninguém é mais desconectado perto de eyeblossoms ou creakings.</li>
+      <li>Escada e laje com água seguram a água no lado fechado.</li>
+      <li>Água e lava paradas no ar voltam a escorrer. Na mineração, olhe para cima.</li>
+    </ul>
+  </div></details>
+
+  <details class="log"><summary>12/12: eventos relâmpago e correções <span>parte 2</span></summary><div>
+    <h4>Eventos</h4>
+    <ul><li>Novos eventos: pescaria, primeiro a chegar, encomenda, baú perdido e estrela cadente. Veja em <a href="#eventos">Eventos</a>.</li></ul>
+    <h4>Correções</h4>
+    <ul>
+      <li>O portal criado do outro lado do Nether fica perto o bastante para ser achado na volta.</li>
+      <li>Creeper morto não explode mais.</li>
+      <li>O fogo só se espalha perto dos jogadores.</li>
+      <li>Dormir em tempestade de dia pula para a manhã.</li>
+      <li>As trocas dos aldeões usam os valores certos.</li>
+      <li>Hologramas se mexem de forma suave, e o jogo registra certo de onde veio o dano.</li>
+    </ul>
+  </div></details>
+
+  <details class="log"><summary>12/12: baús, armadura e dragão <span>madrugada</span></summary><div>
+    <h4>Correções</h4>
+    <ul>
+      <li>Baús e fornalhas não perdem mais os itens quando o jogador sai do jogo, e os que tinham travado voltam a abrir.</li>
+      <li>Armadura e escudo vão para o túmulo ao morrer, em vez de sumirem.</li>
+      <li>Rebater a bola de fogo do ghast mata o ghast.</li>
+      <li>O Ender Dragon toma dano em qualquer parte do corpo.</li>
+      <li>O horário do jogo não volta para a manhã quando o servidor reinicia.</li>
+      <li>Dá para encantar livro comum na mesa.</li>
+    </ul>
+    <h4>Novidades</h4>
+    <ul>
+      <li>/tpa e /tpahere chegam com os botões [Aceitar] e [Recusar].</li>
+      <li>A /shop mostra quanto você ainda pode vender de cada item hoje.</li>
+    </ul>
+  </div></details>
 </div></section>
 
 <section class="band alt" id="apoio"><div class="wrap">
