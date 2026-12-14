@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minevates: guia do servidor</title>
+<meta name="description" content="Guia do Minevates, o servidor de Minecraft do DATI: como entrar, criar a senha, proteger terreno, criar clan, regras, comandos e economia.">
+<link rel="icon" href="/minevates/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Hanken+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* VOICE everyday, um manual de jogo para calouros e amigos
+   IDEA o livreto que vinha na caixa do jogo: passos numerados, comandos como teclas
+   PICTURE os três passos de entrada grandes no topo; mapa em blocos do terreno protegido
+   COLOUR paleta do dati.dev.br: tinta #05070F, azul #2F6BFF, azul claro #6F9BFF, azul fundo #1B3F9E, texto #AEB9D4
+   TYPE Chakra Petch nos títulos (wordmark do DATI) + Hanken Grotesk no texto, JetBrains Mono nos comandos
+   LAYOUT laptop: logo quadrada à esquerda, chamada à direita, três passos embaixo; celular: empilhado */
+:root{color-scheme:dark;--bg:#05070F;--panel:#0a0e1c;--line:#1a2340;--ink:#EEF3FF;--soft:#aeb9d4;--teal:#6f9bff;--blue:#2f6bff;--deep:#1b3f9e;--warn:#ffb21f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--teal);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:rgba(111,155,255,.38);text-underline-offset:.28em;transition:text-decoration-color .15s,color .15s}
+a:hover{color:#fff;text-decoration-color:currentColor}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:3px}
+.apoio-logos a,.logos a{text-decoration:none}
+h1,h2,h3{font-family:"Chakra Petch","Hanken Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.12;margin:0 0 .5em}
+h3{font-family:"Hanken Grotesk",system-ui,sans-serif}
+h2{font-size:clamp(28px,4vw,40px)}
+h3{font-size:21px;color:var(--teal)}
+p{margin:0 0 1em;max-width:92ch}
+code,kbd{font:500 14.5px "JetBrains Mono",ui-monospace,monospace;background:#111a36;border:1px solid #243266;border-bottom-width:3px;border-radius:4px;padding:1px 6px;white-space:nowrap;color:var(--ink)}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.alt{background:var(--panel);border-block:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:10px max(5vw,16px);max-width:none}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:8px 12px;border-radius:6px;font-weight:600;font-size:15px}
+nav a:hover,nav a:focus-visible{color:#fff;background:var(--blue);outline:none}
+header.band{background:radial-gradient(ellipse at 30% 40%,#0f1f4d 0%,var(--bg) 60%)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.hero .logo{width:100%;max-width:560px}
+.hero .steps{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
+.lead{font-size:19px;color:var(--soft)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 20px;border-radius:6px;font-weight:600;text-decoration:none;border:2px solid var(--teal);color:var(--teal);box-shadow:0 4px 0 var(--deep)}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:hover{transform:translateY(2px);box-shadow:0 2px 0 var(--deep)}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.btn.off{opacity:.55;pointer-events:none;border-style:dashed;box-shadow:none}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:56px;height:56px;font:700 28px "Chakra Petch",sans-serif;color:#fff;background:var(--blue);box-shadow:inset -6px -6px 0 var(--deep),inset 6px 6px 0 #6f9bff}
+.steps b{display:block;font-size:18px;margin-bottom:2px}
+.steps p{margin:0;color:var(--soft)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:20px}
+.alt .card{background:var(--panel)}
+.band:not(.alt) .card{background:var(--panel)}
+.card p:last-child{margin:0}
+.note{position:relative;border:1px solid #4d3a12;background:#1d1608;padding:14px 18px 14px 56px;border-radius:10px;color:#ffe2b3;margin:16px 0;max-width:92ch}
+.note::before{content:"";position:absolute;left:18px;top:16px;width:24px;height:24px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6 23 21.4H1z' fill='%23ffb21f' stroke='%23ffb21f' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M12 9.3v5.6' stroke='%231d1608' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='18' r='1.4' fill='%231d1608'/%3E%3C/svg%3E") center/contain no-repeat}
+.cmds{width:100%;border-collapse:collapse}
+.cmds td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmds td:first-child{width:42%}
+.cmds tr:last-child td{border-bottom:0}
+.two tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.two tr{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);border-bottom:1px solid var(--line)}
+.two td{border:0!important;width:auto!important}
+@media(max-width:860px){.two tbody{grid-template-columns:minmax(0,1fr)}}
+.swatches{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.swatches li{display:flex;align-items:center;gap:10px;background:#11141c;border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:15px}
+.swatches i{flex:none;width:22px;height:22px;border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff33}
+.swatches span{flex:1;white-space:nowrap}
+.prices td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+.daily{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.daily li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 10px;display:flex;flex-direction:column;gap:4px}
+.daily span{font:700 14px "Chakra Petch",sans-serif;color:var(--soft)}
+.daily b{font-size:16px;line-height:1.25}
+.daily .top{background:var(--blue);border-color:var(--blue);color:#fff}
+.daily .top span{color:#d6e2ff}
+@media(max-width:860px){.daily{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.daily{grid-template-columns:repeat(2,minmax(0,1fr))}.prices tr{display:flex!important;justify-content:space-between}}
+.rules{margin:0;padding-left:1.4em;display:grid;gap:8px}
+.rules li::marker{color:var(--teal);font-weight:700}
+.claim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.map{background:#070c1f;border:1px solid var(--line);border-radius:10px;padding:16px}
+.map svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:14px;color:var(--soft)}
+.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px}
+.logos{display:flex;align-items:center;gap:18px;margin-top:24px;flex-wrap:wrap}
+.logos i{width:2px;height:32px;background:var(--line)}
+.logos .dati{height:52px;width:auto}
+.sponsor{display:flex;align-items:center;gap:14px;color:var(--soft);font-size:15px;text-decoration:none;width:fit-content}
+.sponsor img{height:34px;width:auto}
+.sponsor:hover,.sponsor:focus-visible{color:#fff;outline:none}
+.sponsor:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:4px}
+.apoio{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(20px,4vw,48px);align-items:center}
+.apoio-logos{display:flex;align-items:center;gap:clamp(20px,3vw,36px)}
+.apoio-logos img{height:auto}
+.apoio-logos img[alt="End Hosting"]{width:clamp(150px,20vw,240px)}
+@media(max-width:860px){.apoio{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center}
+footer img{width:36px}
+@media(max-width:860px){.hero,.claim{grid-template-columns:minmax(0,1fr)}.hero .steps{grid-template-columns:minmax(0,1fr)}.hero .logo{width:100%;max-width:560px}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}.cmds td{display:block;width:auto!important;border:0;padding:2px 0}.cmds tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.lead{font-size:17px}.steps li{grid-template-columns:44px minmax(0,1fr);padding:14px}.steps li::before{width:44px;height:44px;font-size:22px}}
+@media(prefers-reduced-motion:reduce){.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap hero">
+    <img class="logo" src="/minevates/minevates-logo.png?v=2" alt="Minevates" width="850" height="486">
+    <div>
+      <h1 style="font-size:clamp(32px,4.6vw,52px)">Um servidor de Minecraft para a galera jogar junto.</h1>
+      <p class="lead">Sobrevivência com terrenos protegidos, clans e teleporte entre amigos. Projeto do DATI, com apoio da End Hosting. O endereço do servidor é passado no grupo do WhatsApp.</p>
+      <div class="cta">
+        <a class="btn main" id="btn-whats" href="#">Entrar no grupo do WhatsApp</a>
+        <a class="btn" id="btn-discord" href="#">Discord</a>
+      </div>
+      <div class="logos">
+        <a href="https://dati.dev.br" aria-label="DATI"><img class="dati" src="/minevates/dati-logo.svg" alt="DATI" width="52" height="52"></a>
+        <i aria-hidden="true"></i>
+        <a class="sponsor" href="https://endhosting.com.br" rel="noopener"><span>Hospedagem</span><img src="/minevates/end-hosting.png" alt="End Hosting" width="88" height="34"></a>
+      </div>
+    </div>
+    <ol class="steps" aria-label="Como entrar">
+      <li><div><b>Entre no grupo do WhatsApp</b><p>Lá você recebe o endereço do servidor e os avisos (manutenção, novidades, eventos).</p></div></li>
+      <li><div><b>Adicione o servidor no Minecraft</b><p>Java Edition <strong>26.3</strong>. Vale conta original ou não original. Multijogador, Adicionar servidor, cole o endereço.</p></div></li>
+      <li><div><b>Crie sua senha na primeira vez</b><p><code>/register &lt;senha&gt; &lt;senha&gt;</code>, e nas próximas <code>/login &lt;senha&gt;</code>. Depois é só jogar.</p></div></li>
+    </ol>
+  </div>
+</header>
+
+<nav aria-label="Seções"><div class="wrap">
+  <a href="#como-funciona">Como funciona</a><a href="#conta">Conta e skin</a><a href="#regras">Regras</a><a href="#terreno">Terreno</a><a href="#clans">Clans</a><a href="#comandos">Comandos</a><a href="#economia">Economia</a><a href="#apoio">Quem faz</a>
+</div></nav>
+
+<section class="band alt" id="como-funciona"><div class="wrap">
+  <h2>Como o servidor funciona</h2>
+  <div class="grid3">
+    <div class="card"><h3>Versão</h3><p>Minecraft Java <strong>26.3</strong>. Há também uma porta para Bedrock (celular e console, versão 1.26.70), mas ela exige conta Microsoft e ainda está em teste.</p></div>
+    <div class="card"><h3>Conta não original</h3><p>O servidor aceita conta não original. Por isso todo mundo cria uma senha no jogo, para ninguém entrar com o seu nick.</p></div>
+    <div class="card"><h3>Spawn protegido</h3><p>Uma área de 65×65 em volta do spawn é segura: sem construção, sem PvP, sem explosões, sem fogo e sem monstros. Volte para lá com <code>/spawn</code>.</p></div>
+    <div class="card"><h3>Terrenos</h3><p>Você protege sua base e escolhe quem pode construir nela. Fora dos terrenos o mundo é livre. Veja <a href="#terreno">como proteger</a>.</p></div>
+    <div class="card"><h3>Anti-vandalismo</h3><p>Cada bloco colocado ou quebrado fica registrado. A staff vê quem fez o quê e consegue desfazer o estrago.</p></div>
+    <div class="card"><h3>Backup diário</h3><p>O mundo é salvo todo dia às 4h (horário de Brasília). Se algo der muito errado, dá para voltar.</p></div>
+    <div class="card"><h3>Túmulo ao morrer</h3><p>Seus itens e a armadura ficam num túmulo onde você morreu. Só você pega nos primeiros 30 minutos; depois qualquer um pode, e o túmulo some em 2 horas.</p></div>
+    <div class="card"><h3>Combate estilo 1.8</h3><p>O ataque não tem tempo de recarga: dá para bater rápido como nas versões antigas. Lembre que PvP só vale com acordo dos dois lados.</p></div>
+    <div class="card"><h3>Só no mundo normal</h3><p>Terrenos e o <code>/rtp</code> funcionam apenas no mundo normal (Overworld). No Nether e no End não dá para proteger área.</p></div>
+  </div>
+  <p class="note">O servidor roda o Pumpkin, um servidor novo e experimental. Pode haver bugs e quedas de vez em quando. Achou um problema? Avise no grupo ou no Discord.</p>
+  <p>No jogo, digite <code>/tutorial</code> (ou <code>/ajuda</code>) para rever o guia de entrada e <code>/clantutorial</code> para o guia de clans e <code>/economia</code> para o de dinheiro. Os comandos dos plugins não completam com Tab nesta versão: digite o comando inteiro.</p>
+</div></section>
+
+<section class="band" id="conta"><div class="wrap grid2">
+  <div>
+    <h2>Conta e senha</h2>
+    <table class="cmds"><tbody>
+      <tr><td><code>/register &lt;senha&gt; &lt;senha&gt;</code></td><td>Primeira vez: cria a senha (mínimo de 6 caracteres). Atalho: <code>/reg</code>.</td></tr>
+      <tr><td><code>/login &lt;senha&gt;</code></td><td>Toda vez que entrar. O servidor pede sempre. Atalho: <code>/l</code>.</td></tr>
+      <tr><td><code>/changepassword &lt;antiga&gt; &lt;nova&gt;</code></td><td>Troca a senha. Atalho: <code>/changepw</code>.</td></tr>
+    </tbody></table>
+    <p class="note">Você tem 60 segundos para fazer login. Errou a senha muitas vezes seguidas? A entrada fica bloqueada por 10 minutos. Cada endereço de internet pode ter no máximo 3 contas. Esqueceu a senha? Fale com a staff. A staff nunca pede sua senha.</p>
+  </div>
+  <div>
+    <h2>Skin</h2>
+    <p>Se o seu nick é de uma conta original, a skin vem sozinha. Trocou? A nova aparece na hora. Espere 30 segundos entre uma troca e outra.</p>
+    <table class="cmds"><tbody>
+      <tr><td><code>/skin &lt;nick&gt;</code></td><td>Usa a skin de qualquer conta original.</td></tr>
+      <tr><td><code>/skin url &lt;link&gt; [slim|classic]</code></td><td>Usa uma imagem de skin pelo link. <code>slim</code> para braço fino. Depende de um serviço externo e pode falhar.</td></tr>
+      <tr><td><code>/skin clear</code></td><td>Volta para a skin padrão.</td></tr>
+    </tbody></table>
+  </div>
+</div></section>
+
+<section class="band alt" id="regras"><div class="wrap grid2">
+  <div>
+    <h2>Regras</h2>
+    <p>Elas também aparecem no jogo com <code>/rules</code>.</p>
+  </div>
+  <ol class="rules">
+    <li>Respeite todo mundo: sem ofensa, assédio ou discriminação.</li>
+    <li>Não pegue itens de baús que não são seus.</li>
+    <li>Proibido hack, cheat, xray e abuso de bugs.</li>
+    <li>Sem spam e sem propaganda no chat.</li>
+    <li>PvP só com acordo dos dois lados.</li>
+    <li>Não passe sua senha a ninguém. A staff nunca pede.</li>
+    <li>Dúvidas e denúncias: <a href="https://dati.dev.br">dati.dev.br</a>.</li>
+  </ol>
+</div></section>
+
+<section class="band" id="terreno"><div class="wrap">
+  <h2>Como proteger seu terreno</h2>
+  <div class="claim">
+    <div>
+      <p>Dentro do seu terreno só você constrói, quebra e abre baús, e seus animais ficam protegidos. Não tem PvP, e explosões, fogo, água, lava e pistões vindos de fora não entram. Monstros continuam nascendo, então ilumine a base. Terreno só pode ser criado no mundo normal (Overworld).</p>
+      <h3>Jeito rápido</h3>
+      <p>Pare no meio da sua base e digite <code>/claim</code>: protege 11×11 blocos em volta de você. Para uma área maior, informe o raio: <code>/claim 10</code> protege 21×21.</p>
+      <h3>Com a pá de ouro</h3>
+      <p>Pegue as ferramentas com <code>/kit terreno</code> (uma vez por hora). Clique com o botão direito num canto da área e depois no canto oposto. Para aumentar, clique exatamente no bloco do canto do seu terreno e depois no novo lugar. O terreno precisa ter pelo menos 5 blocos de lado e 100 de área. O graveto (botão direito) mostra de quem é um terreno.</p>
+      <h3>Quanto dá para proteger</h3>
+      <p>Você começa com 2.500 blocos de área (um quadrado de 50×50) e ganha mais 500 por hora jogada, até 50.000. Ao apagar um terreno, os blocos voltam para você.</p>
+    </div>
+    <figure class="map" style="margin:0">
+      <svg id="claimsvg" viewBox="0 0 230 230" role="img" aria-label="Mapa visto de cima: o jogador no centro, a área de 11 por 11 do /claim e a área de 21 por 21 do /claim 10"></svg>
+      <figcaption class="legend">
+        <span><i style="background:#EEF3FF"></i>Você</span>
+        <span><i style="background:#2F6BFF"></i><code>/claim</code> 11×11</span>
+        <span><i style="background:#1B3F9E"></i><code>/claim 10</code> 21×21</span>
+      </figcaption>
+    </figure>
+  </div>
+  <h3 style="margin-top:32px">Liberar o terreno para amigos</h3>
+  <p>Entrar num clan não dá acesso ao terreno. O dono libera quem quiser, pisando dentro do terreno: cada comando vale só para o terreno onde você está. Tem mais de um? Repita em cada.</p>
+  <table class="cmds"><tbody>
+    <tr><td><code>/trust &lt;nick&gt;</code></td><td>Constrói, quebra e usa tudo. <code>/trust public</code> libera para todo mundo.</td></tr>
+    <tr><td><code>/containertrust &lt;nick&gt;</code></td><td>Abre baús e recipientes, e usa portas e camas.</td></tr>
+    <tr><td><code>/accesstrust &lt;nick&gt;</code></td><td>Só portas, botões e camas.</td></tr>
+    <tr><td><code>/untrust &lt;nick&gt;</code></td><td>Tira a permissão. <code>/untrust all</code> tira de todos.</td></tr>
+    <tr><td><code>/trustlist</code></td><td>Mostra quem tem permissão no terreno onde você está (também <code>/claiminfo</code>).</td></tr>
+    <tr><td><code>/claimslist</code></td><td>Lista seus terrenos e quantos blocos sobram.</td></tr>
+    <tr><td><code>/abandonclaim</code></td><td>Apaga o terreno onde você está.</td></tr>
+    <tr><td><code>/abandonallclaims confirm</code></td><td>Apaga todos os seus terrenos.</td></tr>
+    <tr><td><code>/claimexplosions</code></td><td>Liga ou desliga explosões no seu terreno.</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band alt" id="clans"><div class="wrap">
+  <h2>Clans</h2>
+  <p>Um clan é um grupo de até 20 jogadores com chat próprio, uma base em comum e a tag aparecendo antes do nome no chat, como <b style="color:var(--teal)">[DATI]</b> Fulano. Criar é grátis e quem cria vira líder. Comandos com <code>/clan</code> ou <code>/clans</code>; passo a passo no jogo com <code>/clantutorial</code>.</p>
+  <h3>Criar o clan e a tag</h3>
+  <p><code>/clan create &lt;tag&gt; [nome]</code>. A tag tem de 2 a 6 letras ou números, sem acento, e não pode repetir a de outro clan. O nome é opcional (até 32 caracteres); sem nome, vale a tag. Exemplo: <code>/clan create DATI Os Calouros</code>.</p>
+  <p class="note">Depois de criados, a tag e o nome não podem ser trocados. Para mudar, o líder desfaz o clan e cria outro, ou pede ajuda à staff. Escolha com calma.</p>
+  <div class="grid2" style="margin-top:20px">
+    <div class="card">
+      <h3>Qualquer jogador</h3>
+      <table class="cmds"><tbody>
+        <tr><td><code>/clan join &lt;tag&gt;</code></td><td>Entra num clan que te convidou. Também dá para clicar em [Join] na mensagem do convite. Para recusar, é só ignorar: o convite expira em 5 minutos.</td></tr>
+        <tr><td><code>/clan info [tag]</code></td><td>Membros, cargos e quem está online. Sem tag, mostra o seu clan.</td></tr>
+        <tr><td><code>/clan list</code></td><td>Os 30 maiores clans.</td></tr>
+        <tr><td><code>/clan help</code></td><td>Ajuda.</td></tr>
+      </tbody></table>
+      <h3 style="margin-top:20px">Membro</h3>
+      <table class="cmds"><tbody>
+        <tr><td><code>/cc &lt;mensagem&gt;</code></td><td>Chat só do clan (também <code>/clan c</code>).</td></tr>
+        <tr><td><code>/clan home</code></td><td>Vai para a base do clan após 3 segundos parado.</td></tr>
+        <tr><td><code>/clan leave</code></td><td>Sai do clan. O líder precisa antes passar a liderança ou desfazer o clan.</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <h3>Oficial e líder</h3>
+      <table class="cmds"><tbody>
+        <tr><td><code>/clan invite &lt;nick&gt;</code></td><td>Convida alguém que esteja online.</td></tr>
+        <tr><td><code>/clan kick &lt;nick&gt;</code></td><td>Expulsa um membro de cargo abaixo do seu.</td></tr>
+        <tr><td><code>/clan sethome</code></td><td>Define a base do clan onde você está.</td></tr>
+      </tbody></table>
+      <h3 style="margin-top:20px">Só o líder</h3>
+      <table class="cmds"><tbody>
+        <tr><td><code>/clan color &lt;cor&gt;</code></td><td>Cor da tag no chat (também <code>/clan cor</code>). Sem cor, lista as opções.</td></tr>
+        <tr><td><code>/clan promote &lt;nick&gt;</code></td><td>Membro vira oficial.</td></tr>
+        <tr><td><code>/clan demote &lt;nick&gt;</code></td><td>Oficial volta a membro.</td></tr>
+        <tr><td><code>/clan leader &lt;nick&gt;</code></td><td>Passa a liderança; você vira oficial.</td></tr>
+        <tr><td><code>/clan ff on|off</code></td><td>Liga ou desliga dano entre membros (vem desligado).</td></tr>
+        <tr><td><code>/clan disband confirm</code></td><td>Desfaz o clan.</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">Cores da tag</h3>
+  <p>Use o nome em português ou o código, por exemplo <code>/clan color verde</code> ou <code>/clan color a</code>. Sem escolha, a tag fica com a cor padrão.</p>
+  <ul class="swatches"><li><i style="background:#0000AA"></i><span>azul-escuro</span><code>1</code></li><li><i style="background:#00AA00"></i><span>verde-escuro</span><code>2</code></li><li><i style="background:#00AAAA"></i><span>ciano-escuro</span><code>3</code></li><li><i style="background:#AA0000"></i><span>vermelho-escuro</span><code>4</code></li><li><i style="background:#AA00AA"></i><span>roxo</span><code>5</code></li><li><i style="background:#FFAA00"></i><span>dourado</span><code>6</code></li><li><i style="background:#AAAAAA"></i><span>cinza</span><code>7</code></li><li><i style="background:#5555FF"></i><span>azul</span><code>9</code></li><li><i style="background:#55FF55"></i><span>verde</span><code>a</code></li><li><i style="background:#55FFFF"></i><span>ciano</span><code>b</code></li><li><i style="background:#FF5555"></i><span>vermelho</span><code>c</code></li><li><i style="background:#FF55FF"></i><span>rosa</span><code>d</code></li><li><i style="background:#FFFF55"></i><span>amarelo</span><code>e</code></li><li><i style="background:#FFFFFF"></i><span>branco</span><code>f</code></li></ul>
+  <p style="margin-top:16px;color:var(--soft)">O plugin não tem descrição do clan, alianças, rivais nem banco do clan. Clan também não dá acesso ao terreno dos colegas: cada dono libera com <code>/trust &lt;nick&gt;</code>.</p>
+</div></section>
+
+<section class="band" id="comandos"><div class="wrap">
+  <h2>Comandos básicos</h2>
+  <div class="grid3">
+    <div class="card"><h3>Andar pelo mapa</h3><table class="cmds"><tbody>
+      <tr><td><code>/spawn</code></td><td>Volta ao spawn.</td></tr>
+      <tr><td><code>/back</code></td><td>Volta ao lugar anterior ou onde você morreu.</td></tr>
+      <tr><td><code>/rtp</code></td><td>Teleporte aleatório de 200 a 3.000 blocos, só no mundo normal. Uma vez por minuto. Também <code>/wild</code>.</td></tr>
+    </tbody></table></div>
+    <div class="card"><h3>Casas</h3><table class="cmds"><tbody>
+      <tr><td><code>/sethome [nome]</code></td><td>Marca uma casa onde você está. Até 3.</td></tr>
+      <tr><td><code>/home [nome]</code></td><td>Vai para a casa (também <code>/h</code>).</td></tr>
+      <tr><td><code>/homes</code></td><td>Lista suas casas.</td></tr>
+      <tr><td><code>/delhome &lt;nome&gt;</code></td><td>Apaga uma casa (também <code>/rmhome</code>).</td></tr>
+    </tbody></table></div>
+    <div class="card"><h3>Ir até um amigo</h3><table class="cmds"><tbody>
+      <tr><td><code>/tpa &lt;nick&gt;</code></td><td>Pede para ir até a pessoa.</td></tr>
+      <tr><td><code>/tpahere &lt;nick&gt;</code></td><td>Pede para a pessoa vir até você.</td></tr>
+      <tr><td><code>/tpaccept</code> <code>/tpdeny</code></td><td>Aceita ou recusa um pedido (também <code>/tpyes</code> e <code>/tpno</code>).</td></tr>
+      <tr><td><code>/tpacancel</code></td><td>Cancela o seu pedido.</td></tr>
+    </tbody></table><p style="margin-top:10px;color:var(--soft);font-size:14px">O pedido vale 60 segundos e o teleporte leva 3. Fique parado.</p></div>
+    <div class="card"><h3>Kits</h3><table class="cmds"><tbody>
+      <tr><td><code>/kit starter</code></td><td>Espada, picareta e machado de pedra e 16 pães. Uma vez a cada 24 horas.</td></tr>
+      <tr><td><code>/kit terreno</code></td><td>Pá de ouro e graveto. Uma vez por hora.</td></tr>
+    </tbody></table></div>
+    <div class="card"><h3>Conversa</h3><table class="cmds"><tbody>
+      <tr><td><code>/m &lt;nick&gt; &lt;msg&gt;</code></td><td>Mensagem privada (também <code>/pm</code>).</td></tr>
+      <tr><td><code>/r &lt;msg&gt;</code></td><td>Responde a última privada.</td></tr>
+      <tr><td><code>/mail send &lt;nick&gt; &lt;msg&gt;</code></td><td>Recado para quem está offline (a pessoa precisa já ter entrado no servidor). Ler: <code>/mail</code>. Apagar: <code>/mail clear</code>.</td></tr>
+      <tr><td><code>/cc &lt;msg&gt;</code></td><td>Chat do clan.</td></tr>
+    </tbody></table></div>
+    <div class="card"><h3>Ajuda</h3><table class="cmds"><tbody>
+      <tr><td><code>/tutorial</code></td><td>Guia de entrada.</td></tr>
+      <tr><td><code>/clantutorial</code></td><td>Guia de clans.</td></tr>
+      <tr><td><code>/economia</code></td><td>Guia de dinheiro, loja e recompensas (também <code>/dinheiro</code>).</td></tr>
+      <tr><td><code>/rules</code></td><td>Regras.</td></tr>
+      <tr><td><code>/helpop &lt;msg&gt;</code></td><td>Chama a staff.</td></tr>
+    </tbody></table><p style="margin-top:10px;color:var(--soft);font-size:14px">A staff aparece no chat com o prefixo <strong style="color:#ff5a5a">[Admin]</strong>.</p></div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <h3>Outros comandos úteis</h3>
+    <table class="cmds two"><tbody>
+      <tr><td><code>/afk</code></td><td>Marca que você está ausente.</td></tr>
+      <tr><td><code>/seen &lt;nick&gt;</code></td><td>Quando a pessoa foi vista pela última vez.</td></tr>
+      <tr><td><code>/playtime</code></td><td>Seu tempo de jogo.</td></tr>
+      <tr><td><code>/ping</code></td><td>Sua latência.</td></tr>
+      <tr><td><code>/getpos</code></td><td>Suas coordenadas (também <code>/coords</code>).</td></tr>
+      <tr><td><code>/ignore &lt;nick&gt;</code></td><td>Para de ver as mensagens de alguém.</td></tr>
+      <tr><td><code>/tptoggle</code></td><td>Recusa todos os pedidos de teleporte.</td></tr>
+      <tr><td><code>/trash</code></td><td>Lixeira para jogar itens fora (também <code>/disposal</code>).</td></tr>
+      <tr><td><code>/warnings</code></td><td>Seus avisos da staff.</td></tr>
+      <tr><td><code>/realname &lt;apelido&gt;</code></td><td>Descobre o nick de quem usa apelido.</td></tr>
+      <tr><td><code>/suicide</code></td><td>Morre na hora (os itens vão para o túmulo).</td></tr>
+    </tbody></table>
+  </div>
+  <h2 style="margin-top:48px" id="economia">Economia</h2>
+  <p>A moeda é o <strong>$</strong>. Quem entra pela primeira vez começa com $100. Terreno e clan são grátis. Os valores abaixo ainda podem mudar, e algumas mensagens dos plugins aparecem em inglês por enquanto. No jogo, <code>/economia</code> mostra o resumo.</p>
+  <h3>Recompensa diária: <code>/daily</code></h3>
+  <p>Pegue uma vez por dia (o dia vira à meia-noite, horário de Brasília). Se pular um dia, a sequência volta ao dia 1. Depois do dia 7 ela recomeça.</p>
+  <ol class="daily">
+    <li><span>Dia 1</span><b>$25</b></li>
+    <li><span>Dia 2</span><b>16 pães</b></li>
+    <li><span>Dia 3</span><b>$50</b></li>
+    <li><span>Dia 4</span><b>8 lingotes de ferro</b></li>
+    <li><span>Dia 5</span><b>$75</b></li>
+    <li><span>Dia 6</span><b>1 maçã dourada</b></li>
+    <li class="top"><span>Dia 7</span><b>$150</b></li>
+  </ol>
+  <div class="grid3" style="margin-top:20px">
+    <div class="card"><h3>Outros ganhos</h3>
+      <p>Tempo jogado paga sozinho: $50 ao completar a primeira hora e mais $10 a cada 30 minutos.</p>
+      <p>Venda para o servidor com <code>/sell hand</code> (item na mão) ou <code>/sell all</code> (inventário todo). Por enquanto o servidor só compra carvão ($1), diamante ($30) e lingote de ouro ($10, até 16 por dia; o dia vira à meia-noite). Itens renomeados ou encantados não são vendidos.</p>
+      <p>Monstros não dão dinheiro.</p>
+    </div>
+    <div class="card"><h3>Loja: <code>/shop</code></h3>
+      <table class="cmds prices"><tbody>
+        <tr><td>Pedregulho</td><td>$1</td></tr>
+        <tr><td>Pedra · tocha</td><td>$2</td></tr>
+        <tr><td>Vidro</td><td>$3</td></tr>
+        <tr><td>Tronco de carvalho · carvão</td><td>$4</td></tr>
+        <tr><td>Pão</td><td>$5</td></tr>
+        <tr><td>Carne cozida</td><td>$8</td></tr>
+        <tr><td>Lingote de ferro</td><td>$40</td></tr>
+        <tr><td>Lingote de ouro</td><td>$60</td></tr>
+        <tr><td>Diamante</td><td>$150</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h3>Comandos</h3>
+      <table class="cmds"><tbody>
+        <tr><td><code>/balance</code></td><td>Seu saldo. Também <code>/bal</code> e <code>/money</code>.</td></tr>
+        <tr><td><code>/pay &lt;nick&gt; &lt;valor&gt;</code></td><td>Envia dinheiro. Aceita <code>1k</code> e <code>2m</code>.</td></tr>
+        <tr><td><code>/paytoggle</code></td><td>Recusa pagamentos.</td></tr>
+        <tr><td><code>/worth [item]</code></td><td>Preço de venda de um item.</td></tr>
+        <tr><td><code>/baltop</code></td><td>Ranking dos mais ricos.</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="apoio"><div class="wrap">
+  <h2>Quem faz acontecer</h2>
+  <div class="card apoio">
+    <p>O Minevates é um projeto do <a href="https://dati.dev.br">DATI</a> (Diretório Acadêmico de Tecnologia da Informação), feito por diversão e sem ligação oficial com a universidade. O servidor roda na infraestrutura da <a href="https://endhosting.com.br">End Hosting</a>, empresa de hospedagem de servidores de Minecraft que apoia o projeto. O professor Mateus Roveda ajuda na configuração e manutenção do servidor.</p>
+    <div class="apoio-logos"><a href="https://dati.dev.br" aria-label="DATI"><img src="/minevates/dati-logo.svg" alt="DATI" width="110" height="110" style="width:110px"></a><a href="https://endhosting.com.br" rel="noopener"><img src="/minevates/end-hosting.png" alt="End Hosting" width="280" height="108"></a></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <img src="/minevates/icone.png" alt="" width="36" height="36">
+  <span>Minevates · Minecraft Java 26.3 · backup diário às 4h</span>
+  <span><a id="foot-whats" href="#">Grupo do WhatsApp</a> · <a id="foot-discord" href="#">Discord</a> · <a href="https://dati.dev.br">dati.dev.br</a></span>
+</div></footer>
+
+<script src="/minevates/guia.js?v=2"></script>
+</body>
+</html>
