@@ -15,3 +15,9 @@ protect-fluids = true
 protect-pistons = true
 protect-entities = true
 claim-pvp = false
+# Limite de cruzamento: com breed-max-same animais da mesma especie (ou breed-max-total de
+# qualquer uma; 0 = sem) num raio de breed-radius blocos, nao nasce filhote ("Curral cheio").
+breed-limit = true
+breed-max-same = 40
+breed-max-total = 80
+breed-radius = 32.0

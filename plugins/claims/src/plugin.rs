@@ -8,7 +8,7 @@ use pumpkin_plugin_api::commands::CommandHandler;
 use pumpkin_plugin_api::common::BlockPos;
 use pumpkin_plugin_api::events::{
     BlockBreakEvent, BlockBurnEvent, BlockExplodeEvent, BlockFromToEvent, BlockPistonExtendEvent, BlockPistonRetractEvent, BlockPlaceEvent,
-    BlockSpreadEvent, CreatureSpawnEvent, EntityDamageByEntityEvent, EntityExplodeEvent, EventHandler, EventPriority, FromIntoEvent,
+    BlockSpreadEvent, CreatureSpawnEvent, EntityBreedEvent, EntityDamageByEntityEvent, EntityExplodeEvent, EventHandler, EventPriority, FromIntoEvent,
     InteractAction, PlayerBucketEmptyEvent, PlayerBucketFillEvent, PlayerInteractEntityEvent, PlayerInteractEvent, PlayerLeaveEvent,
     ProjectileLaunchEvent, SignChangeEvent,
 };
@@ -780,6 +780,44 @@ impl EventHandler<PlayerInteractEntityEvent> for OnUseEntity {
     }
 }
 
+/// MINEVATES PATCH: no calf when the pen around the parents is full; players nearby are told why.
+struct OnBreed;
+impl EventHandler<EntityBreedEvent> for OnBreed {
+    fn handle(&self, server: Server, mut e: Data<EntityBreedEvent>) -> Data<EntityBreedEvent> {
+        let Some(cfg) = try_lock().as_ref().and_then(|g| g.as_ref()).map(|st| st.cfg.clone()) else { return e };
+        if !cfg.breed_limit {
+            return e;
+        }
+        // The event has ids only; someone fed the parents, so look around the players
+        let players = server.get_all_players();
+        let Some(mother) = players.iter().find_map(|p| p.as_entity().get_nearby_entities(32.0, 32.0, 32.0).into_iter().find(|x| x.get_id() as i32 == e.mother_id))
+        else {
+            return e;
+        };
+        let kind = land::snake(&format!("{:?}", mother.get_type()));
+        let r = cfg.breed_radius;
+        let (mut same, mut total) = (0, 0);
+        for other in mother.get_nearby_entities(r, r, r) {
+            let k = land::snake(&format!("{:?}", other.get_type()));
+            if land::is_animal(&k) {
+                total += 1;
+                same += u32::from(k == kind);
+            }
+        }
+        if let Some(why) = land::breed_blocked(&cfg, &kind, same, total) {
+            e.cancelled = true;
+            let at = mother.get_position();
+            let world = mother.get_world().get_dimension();
+            for p in &players {
+                if p.get_world().get_dimension() == world && c::game::dist2(p.get_position(), at) <= 64.0 {
+                    c::tell(&p, &why);
+                }
+            }
+        }
+        e
+    }
+}
+
 struct OnLeave;
 impl EventHandler<PlayerLeaveEvent> for OnLeave {
     fn handle(&self, _server: Server, e: Data<PlayerLeaveEvent>) -> Data<PlayerLeaveEvent> {
@@ -863,6 +901,7 @@ impl Plugin for Claims {
         context.register_event_handler(OnSpread, EventPriority::Normal, true)?;
         context.register_event_handler(OnHit, EventPriority::Normal, true)?;
         context.register_event_handler(OnUseEntity, EventPriority::Normal, true)?;
+        context.register_event_handler(OnBreed, EventPriority::Normal, true)?;
         context.register_event_handler(OnLaunch, EventPriority::Normal, false)?;
         context.register_event_handler(OnLeave, EventPriority::Normal, false)?;
         context.schedule_repeating_task(20, 20, on_tick);

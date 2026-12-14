@@ -44,6 +44,13 @@ pub struct Config {
     pub protect_entities: bool,
     /// Players may hurt each other on claimed land.
     pub claim_pvp: bool,
+    /// MINEVATES PATCH: no calf when the pen is full, so animal farms stop growing (lag).
+    pub breed_limit: bool,
+    /// Most animals of the parents' kind within `breed-radius` blocks.
+    pub breed_max_same: u32,
+    /// Most animals of any kind within `breed-radius` blocks (0 = no limit).
+    pub breed_max_total: u32,
+    pub breed_radius: f64,
 }
 
 impl Default for Config {
@@ -66,6 +73,10 @@ impl Default for Config {
             protect_pistons: true,
             protect_entities: true,
             claim_pvp: false,
+            breed_limit: true,
+            breed_max_same: 40,
+            breed_max_total: 80,
+            breed_radius: 32.0,
         }
     }
 }
@@ -79,6 +90,7 @@ impl Config {
         self.min_width = self.min_width.clamp(1, 64);
         self.min_area = self.min_area.clamp(1, 10_000);
         self.claim_radius = self.claim_radius.clamp(1, 100);
+        self.breed_radius = self.breed_radius.clamp(4.0, 64.0);
         self.claim_tool = short(&self.claim_tool).to_lowercase();
         self.inspect_tool = short(&self.inspect_tool).to_lowercase();
         self.worlds = self.worlds.iter().map(|w| short(w).to_lowercase()).filter(|w| !w.is_empty()).collect();
@@ -350,6 +362,32 @@ pub fn entity_needs(kind: &str) -> u8 {
 }
 
 /// `EntityType::ArmorStand` → `armor_stand` (kinds arrive as Rust enum names).
+/// MINEVATES PATCH: breedable animals, with their plural for the "pen full" line.
+const ANIMALS: &[(&str, &str)] = &[
+    ("cow", "vacas"), ("mooshroom", "coguvacas"), ("sheep", "ovelhas"), ("pig", "porcos"), ("chicken", "galinhas"), ("rabbit", "coelhos"),
+    ("horse", "cavalos"), ("donkey", "burros"), ("mule", "mulas"), ("llama", "lhamas"), ("trader_llama", "lhamas"), ("goat", "cabras"),
+    ("camel", "camelos"), ("turtle", "tartarugas"), ("fox", "raposas"), ("wolf", "lobos"), ("cat", "gatos"), ("ocelot", "jaguatiricas"),
+    ("panda", "pandas"), ("bee", "abelhas"), ("frog", "sapos"), ("axolotl", "axolotes"), ("armadillo", "tatus"), ("sniffer", "farejadores"),
+    ("strider", "striders"), ("hoglin", "hoglins"), ("parrot", "papagaios"), ("polar_bear", "ursos polares"),
+];
+
+pub fn is_animal(kind: &str) -> bool {
+    ANIMALS.iter().any(|(k, _)| *k == short(kind))
+}
+
+/// MINEVATES PATCH: why two animals of `kind` may not breed with `same` of their kind and `total`
+/// animals around, or `None` when they may.
+pub fn breed_blocked(cfg: &Config, kind: &str, same: u32, total: u32) -> Option<String> {
+    if !cfg.breed_limit {
+        return None;
+    }
+    if same >= cfg.breed_max_same {
+        let plural = ANIMALS.iter().find(|(k, _)| *k == short(kind)).map_or("animais", |(_, p)| *p);
+        return Some(format!("&cCurral cheio: limite de {} {plural} por área", cfg.breed_max_same));
+    }
+    (cfg.breed_max_total > 0 && total >= cfg.breed_max_total).then(|| format!("&cCurral cheio: limite de {} animais por área", cfg.breed_max_total))
+}
+
 pub fn snake(name: &str) -> String {
     let name = name.rsplit("::").next().unwrap_or(name);
     let mut out = String::with_capacity(name.len() + 4);
@@ -387,6 +425,19 @@ pub fn outline(c: &Claim) -> Vec<(i32, i32, bool)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn breed_limit() {
+        let mut cfg = Config::default();
+        assert_eq!(super::breed_blocked(&cfg, "cow", 39, 79), None);
+        assert_eq!(super::breed_blocked(&cfg, "minecraft:cow", 40, 40).as_deref(), Some("&cCurral cheio: limite de 40 vacas por área"));
+        assert_eq!(super::breed_blocked(&cfg, "sheep", 10, 80).as_deref(), Some("&cCurral cheio: limite de 80 animais por área"));
+        cfg.breed_max_total = 0;
+        assert_eq!(super::breed_blocked(&cfg, "sheep", 10, 500), None);
+        cfg.breed_limit = false;
+        assert_eq!(super::breed_blocked(&cfg, "cow", 400, 400), None);
+        assert!(super::is_animal("minecraft:cow") && !super::is_animal("zombie"));
+    }
+
     use super::*;
 
     const OW: &str = "minecraft:overworld";

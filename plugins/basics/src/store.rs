@@ -81,6 +81,17 @@ pub struct PlayerData {
     pub pay_off: bool,
     /// Seconds played, counted while online.
     pub playtime: u64,
+    /// MINEVATES PATCH: /ranking counters: players this one killed, own deaths (any cause), blocks broken.
+    pub kills: u64,
+    pub deaths: u64,
+    pub blocks: u64,
+}
+
+/// MINEVATES PATCH: /ranking. Players with a name and a non-zero value, highest first (ties by name).
+pub fn ranking<'a>(players: impl Iterator<Item = &'a PlayerData>, value: fn(&PlayerData) -> u64) -> Vec<(String, u64)> {
+    let mut all: Vec<(String, u64)> = players.filter(|d| !d.name.is_empty()).map(|d| (d.name.clone(), value(d))).filter(|(_, v)| *v > 0).collect();
+    all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
+    all
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1517,6 +1528,17 @@ mod tests {
         assert_eq!(pick_ground(&[Some("minecraft:water"), None, Some("lava"), Some("minecraft:sand"), Some("stone")]), Some(3));
         assert_eq!(pick_ground(&[Some("water"), None]), None);
         assert_eq!(pick_ground(&[]), None);
+    }
+
+    #[test]
+    fn ranking_sorts_and_skips_zero() {
+        let d = |n: &str, k: u64| PlayerData { name: n.into(), kills: k, ..Default::default() };
+        let ps = [d("bob", 2), d("Ana", 5), d("carl", 0), d("", 9), d("al", 2)];
+        let r = ranking(ps.iter(), |p| p.kills);
+        assert_eq!(r, vec![("Ana".into(), 5), ("al".into(), 2), ("bob".into(), 2)]);
+        // old files without the counters still load
+        let old: PlayerData = serde_json::from_str(r#"{"name":"x","playtime":3}"#).unwrap();
+        assert_eq!((old.kills, old.deaths, old.blocks), (0, 0, 0));
     }
 
     #[test]

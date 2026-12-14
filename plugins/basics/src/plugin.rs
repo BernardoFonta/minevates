@@ -12,7 +12,7 @@ use pumpkin_plugin_api::commands::{CommandHandler, CommandSuggestionHandler};
 use pumpkin_plugin_api::common::GameMode;
 use pumpkin_plugin_api::events::{
     EventHandler, EventPriority, FromIntoEvent, InventoryClickEvent, InventoryCloseEvent, PlayerChatEvent, PlayerCommandSendEvent,
-    PlayerDeathEvent, PlayerJoinEvent, PlayerLeaveEvent, PlayerRespawnEvent, PlayerTeleportEvent,
+    BlockBreakEvent, PlayerDeathEvent, PlayerJoinEvent, PlayerLeaveEvent, PlayerRespawnEvent, PlayerTeleportEvent,
     EntityDamageByEntityEvent, EntityDamageEvent,
 };
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault, PermissionLevel};
@@ -68,6 +68,7 @@ const COMMANDS: &[(&[&str], bool)] = &[
     (&["balance", "bal", "money"], true),
     (&["pay"], true),
     (&["baltop"], true),
+    (&["ranking", "tops"], true),
     (&["eco"], false),
     (&["rank", "ranks"], true),
     (&["setrank"], false),
@@ -216,6 +217,8 @@ pub(crate) struct State {
     tpa_last: HashMap<String, Instant>,
     /// MINEVATES PATCH: last PvP hit per player (combat tag).
     combat: HashMap<String, Instant>,
+    /// MINEVATES PATCH: victim key -> (attacker key, when) of the last PvP hit, for /ranking kills.
+    last_pvp: HashMap<String, (String, Instant)>,
     /// /mutechat: only staff may talk.
     pub chat_locked: bool,
     pub started: Instant,
@@ -1079,6 +1082,31 @@ fn run(name: &str, sender: &CommandSender, server: &Server, w: &[String]) -> Vec
             }
             out
         }
+        // MINEVATES PATCH: /ranking [horas|kills|mortes|blocos]: top 10 and the caller's own place
+        "ranking" => {
+            let (title, value, show): (&str, fn(&PlayerData) -> u64, fn(u64) -> String) = match arg(0).map(str::to_lowercase).as_deref() {
+                Some("horas" | "tempo" | "playtime") => ("Mais horas jogadas", |d| d.playtime, |v| store::fmt_duration(v, false)),
+                Some("kills" | "abates") => ("Mais abates de jogadores", |d| d.kills, |v| v.to_string()),
+                Some("mortes" | "deaths") => ("Mais mortes", |d| d.deaths, |v| v.to_string()),
+                Some("blocos" | "blocks") => ("Mais blocos quebrados", |d| d.blocks, |v| v.to_string()),
+                _ => return vec!["&eRankings: &f/ranking horas&7, &f/ranking kills&7, &f/ranking mortes&7, &f/ranking blocos".into()],
+            };
+            let all = store::ranking(st.players.values(), value);
+            let mut out = vec![format!("&e{title}:")];
+            if all.is_empty() {
+                out.push("&7Ninguem ainda.".into());
+            }
+            for (i, (n, v)) in all.iter().take(10).enumerate() {
+                out.push(format!("&f{}. {n} &a{}", i + 1, show(*v)));
+            }
+            if let Some(p) = &me {
+                let mine = p.get_name();
+                if let Some(i) = all.iter().position(|(n, _)| *n == mine).filter(|i| *i >= 10) {
+                    out.push(format!("&7Voce: {}. {mine} &a{}", i + 1, show(all[i].1)));
+                }
+            }
+            out
+        }
         "eco" => {
             let (Some(op), Some(n), Some(a)) = (arg(0), arg(1), arg(2)) else {
                 return say("usage", &[("arg", "/eco <give|take|set> <player> <amount>".into())]);
@@ -1294,12 +1322,39 @@ impl EventHandler<PlayerDeathEvent> for OnDeath {
         if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
             // MINEVATES PATCH: dying ends the combat tag
             st.combat.remove(&key(&e.player.get_id()));
+            // MINEVATES PATCH: /ranking: a death, and a kill for whoever hit this player in the last 15 s
+            let vk = key(&e.player.get_id());
+            st.data(&e.player).deaths += 1;
+            st.dirty.insert(vk.clone());
+            if let Some((ak, at)) = st.last_pvp.remove(&vk)
+                && at.elapsed().as_secs() <= 15
+                && let Some(d) = st.players.get_mut(&ak)
+            {
+                d.kills += 1;
+                st.dirty.insert(ak);
+            }
             if st.cfg.back_on_death {
                 let k = key(&e.player.get_id());
                 let loc = loc_of(&e.player);
                 st.data(&e.player).back = Some(loc);
                 st.dirty.insert(k);
             }
+        }
+        e
+    }
+}
+
+/// MINEVATES PATCH: /ranking counts the blocks each player really broke (not blocking: runs
+/// after every plugin that may cancel, and skips cancelled breaks).
+struct OnBreak;
+impl EventHandler<BlockBreakEvent> for OnBreak {
+    fn handle(&self, _server: Server, e: Data<BlockBreakEvent>) -> Data<BlockBreakEvent> {
+        if !e.cancelled
+            && let Some(p) = &e.player
+            && let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut())
+        {
+            st.data(p).blocks += 1;
+            st.dirty.insert(key(&p.get_id()));
         }
         e
     }
@@ -1467,6 +1522,7 @@ impl EventHandler<EntityDamageByEntityEvent> for OnPvp {
             let (vk, ak) = (key(&v.get_id()), key(&a.get_id()));
             if vk != ak {
                 if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut()) {
+                    st.last_pvp.insert(vk.clone(), (ak.clone(), Instant::now()));
                     if st.cfg.combat_tag_seconds > 0 {
                         let now = Instant::now();
                         st.combat.insert(vk, now);
@@ -1577,6 +1633,7 @@ impl Plugin for Basics {
             burst: HashMap::new(),
             tpa_last: HashMap::new(),
             combat: HashMap::new(),
+            last_pvp: HashMap::new(),
             chat_locked: false,
             started: Instant::now(),
             wins: HashMap::new(),
@@ -1651,6 +1708,7 @@ impl Plugin for Basics {
         context.register_event_handler(OnJoin, EventPriority::Normal, false)?;
         context.register_event_handler(OnLeave, EventPriority::Normal, false)?;
         context.register_event_handler(OnDeath, EventPriority::Lowest, false)?;
+        context.register_event_handler(OnBreak, EventPriority::Normal, false)?;
         context.register_event_handler(OnRespawn, EventPriority::Normal, true)?;
         context.register_event_handler(OnTeleport, EventPriority::Lowest, false)?;
         context.register_event_handler(OnPvp, EventPriority::Highest, false)?;
