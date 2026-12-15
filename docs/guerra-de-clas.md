@@ -51,21 +51,22 @@ Decidido: quem morre na arena perde tudo, como no Minecraft normal. Os itens cae
 
 ### Prêmio
 
-| Clãs inscritos | 1º | 2º | 3º | Fica com o servidor |
-|---|---|---|---|---|
-| 1 | sem guerra, a taxa volta ao caixa | | | |
-| 2 | 90% | – | – | 10% |
-| 3 ou 4 | 60% | 30% | – | 10% |
-| 5 ou mais | 50% | 25% | 15% | 10% |
+| Clãs inscritos | 1º | 2º | 3º |
+|---|---|---|---|
+| 1 | sem guerra, a taxa volta ao caixa | | |
+| 2 | 100% | – | – |
+| 3 ou 4 | 65% | 35% | – |
+| 5 ou mais | 55% | 30% | 15% |
 
-Os 10% do servidor tiram dinheiro de circulação (docs/economia.md). O prêmio vai para o caixa do clã.
+Decidido em 14/12/2026: nada fica com o servidor, o pote todo é rateado entre os clãs. O prêmio vai para o caixa do clã.
 
 ### Regras contra abuso
 
 - Só entra quem já era do clã antes das inscrições fecharem, para impedir que um clã traga reforço de última hora.
 - Quem sai do jogo durante a luta conta como morto.
 - Na arena não funcionam teleporte, `/back`, `/home` nem `/spawn`. O combat tag já bloqueia teleportes depois de golpes.
-- Só jogadores no modo sobrevivência.
+- Só jogadores no modo sobrevivência. O plugin força o modo e tira voo e god de quem luta.
+- Durante a luta, flecha ou tridente de quem não luta não acerta os lutadores, e `/warp arena` fica bloqueado: espectador usa `/warp arquibancada`.
 
 ## Em aberto
 
@@ -96,5 +97,7 @@ Pronta no código, sobe no próximo reinício. Config em `[arena]` no config.tom
 3. Morreu, deslogou ou saiu da arena: está fora. Clã sem ninguém de pé é eliminado.
 4. Sobrou um clã (ou deu 30 min: vence quem tem mais gente de pé): resultado e prêmio nos caixas sozinhos, aviso no chat e no Discord. Os vencedores têm 60 s para o saque, depois vão ao spawn; grades fecham e a arena é limpa.
 5. Sempre: quem não é admin nem lutador e aparece dentro da arena (tpa, pérola, home) vai para o spawn.
+
+Prêmio além das pilas (14/12/2026): o clan vencedor fica com ★ dourada na tag do chat até a próxima guerra com resultado, e cada lutador dele recebe os itens de `guerra-premio-itens` (ex.: 1 maçã de Notch). Testado de ponta a ponta com bots em `tests/bots/guerra.sh`.
 
 Admin: `/guerra comecar` (chama agora e abre em 30 s, para teste) e `/guerra parar`.

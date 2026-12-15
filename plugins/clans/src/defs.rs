@@ -20,6 +20,8 @@ pub struct Config {
     pub guerra_min_clas: usize,
     /// MINEVATES PATCH: most fighters a clan brings.
     pub guerra_max_lutadores: usize,
+    /// MINEVATES PATCH: items each fighter of the winning clan gets (`"item count"`, as `/give`).
+    pub guerra_premio_itens: Vec<String>,
     /// MINEVATES PATCH: the arena (docs/arena.md); see `arena.rs`.
     pub arena: crate::arena::ArenaCfg,
     /// MINEVATES PATCH: hours a leader waits between two changes of the clan's PvP.
@@ -39,6 +41,7 @@ impl Default for Config {
             guerra_taxa: 200.0,
             guerra_min_clas: 2,
             guerra_max_lutadores: 6,
+            guerra_premio_itens: Vec::new(),
             arena: crate::arena::ArenaCfg::default(),
             pvp_espera_horas: 72,
             pvp_custo: 500.0,
@@ -93,6 +96,17 @@ pub struct Member {
     pub key: String,
     pub name: String,
     pub rank: Rank,
+    /// When they joined the clan (0 = before this was recorded).
+    #[serde(default)]
+    pub desde: u64,
+}
+
+impl Member {
+    /// Only who was already in the clan when entries closed (20h on the day of `abre`) fights.
+    pub fn pode_lutar(&self, abre: u64) -> bool {
+        let (dia, _) = local(abre);
+        self.desde < (dia * 86_400 + FECHA_HORA * 3600 - FUSO) as u64
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -255,6 +269,8 @@ pub struct Book {
     pub pvp: std::collections::BTreeSet<String>,
     /// MINEVATES PATCH: this week's clan war.
     pub guerra: Guerra,
+    /// MINEVATES PATCH: the tag of the clan that won the last war (★ in chat until the next one).
+    pub campeao: Option<String>,
 }
 
 // ---- MINEVATES PATCH: weekly clan war ---------------------------------------------------
@@ -329,9 +345,10 @@ pub fn data(dia: i64) -> String {
 pub fn divisao(clas: usize) -> &'static [f64] {
     match clas {
         0 | 1 => &[],
-        2 => &[0.9],
-        3 | 4 => &[0.6, 0.3],
-        _ => &[0.5, 0.25, 0.15],
+        // MINEVATES: the whole pot goes to the clans, nothing stays with the server
+        2 => &[1.0],
+        3 | 4 => &[0.65, 0.35],
+        _ => &[0.55, 0.30, 0.15],
     }
 }
 
@@ -448,6 +465,7 @@ impl Book {
             pago.push((tag.clone(), v));
         }
         self.guerra.encerrada = true;
+        self.campeao = tags.first().cloned();
         Ok(pago)
     }
 
@@ -503,11 +521,11 @@ impl Book {
         if self.of(leader).is_some() {
             return Err(Problem::InAClan);
         }
-        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader }], home: None, friendly_fire: false, made: now, color: None, caixa: 0.0, pvp: PvpModo::Ligado, pvp_mudou: 0 });
+        self.clans.push(Clan { tag: tag.to_owned(), name, members: vec![Member { key: leader.to_owned(), name: leader_name.to_owned(), rank: Rank::Leader, desde: now }], home: None, friendly_fire: false, made: now, color: None, caixa: 0.0, pvp: PvpModo::Ligado, pvp_mudou: 0 });
         Ok(())
     }
 
-    pub fn join(&mut self, tag: &str, key: &str, name: &str, max: u32) -> Result<(), Problem> {
+    pub fn join(&mut self, tag: &str, key: &str, name: &str, max: u32, now: u64) -> Result<(), Problem> {
         if self.of(key).is_some() {
             return Err(Problem::InAClan);
         }
@@ -515,7 +533,7 @@ impl Book {
         if clan.members.len() >= max as usize {
             return Err(Problem::Full);
         }
-        clan.members.push(Member { key: key.to_owned(), name: name.to_owned(), rank: Rank::Member });
+        clan.members.push(Member { key: key.to_owned(), name: name.to_owned(), rank: Rank::Member, desde: now });
         Ok(())
     }
 
@@ -621,6 +639,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn so_luta_quem_era_do_clan_as_20h() {
+        // Friday 18/12/2026 22h in Brasilia = 2026-12-19 01:00 UTC
+        let abre = crate::arena::luta_hoje(1_797_642_000).unwrap();
+        let m = |desde| Member { key: "k".into(), name: "N".into(), rank: Rank::Member, desde };
+        assert!(m(0).pode_lutar(abre));
+        assert!(m(abre - 2 * 3600 - 1).pode_lutar(abre)); // 19:59:59
+        assert!(!m(abre - 2 * 3600).pode_lutar(abre)); // 20:00
+        assert!(!m(abre - 60).pode_lutar(abre));
+    }
+
+    #[test]
     fn teams() {
         let (name, _, suffix) = team_for(None, false, false);
         assert_eq!(name, "sem");
@@ -646,7 +675,7 @@ mod tests {
         b.pvp.insert("a".into());
         assert!(b.pvp_de("a"));
         b.create("RED", "Red", "a", "A", 0).unwrap();
-        b.join("RED", "b", "B", 10).unwrap();
+        b.join("RED", "b", "B", 10, 0).unwrap();
         assert!(b.pvp_de("a") && b.pvp_de("b"), "clan novo: ligado para todos");
         b.clans[0].pvp = PvpModo::Livre;
         assert!(b.pvp_de("a") && !b.pvp_de("b"), "livre: cada um o seu");
@@ -668,7 +697,7 @@ mod tests {
         let cfg = Config::default();
         let mut b = Book::default();
         b.create("RED", "Red", "a", "A", 0).unwrap();
-        b.join("RED", "b", "B", 10).unwrap();
+        b.join("RED", "b", "B", 10, 0).unwrap();
         let dia = 86_400;
         assert_eq!(b.mudar_pvp("b", PvpModo::Desligado, &cfg, dia), Err(PvpErro::Cargo));
         assert_eq!(b.mudar_pvp("a", PvpModo::Ligado, &cfg, dia), Err(PvpErro::Igual));
@@ -701,9 +730,9 @@ mod tests {
         assert_eq!(b.create("RED", "Red", "a", "A", 0), Ok(()));
         assert_eq!(b.create("red", "Again", "b", "B", 0), Err(Problem::TagTaken));
         assert_eq!(b.create("BLU", "Blue", "a", "A", 0), Err(Problem::InAClan));
-        assert_eq!(b.join("red", "b", "B", 3), Ok(()));
-        assert_eq!(b.join("red", "c", "C", 3), Ok(()));
-        assert_eq!(b.join("red", "d", "D", 3), Err(Problem::Full));
+        assert_eq!(b.join("red", "b", "B", 3, 0), Ok(()));
+        assert_eq!(b.join("red", "c", "C", 3, 0), Ok(()));
+        assert_eq!(b.join("red", "d", "D", 3, 0), Err(Problem::Full));
         assert!(b.friends("a", "b"));
         // A member cannot kick; the leader makes b an officer, who can kick c but not a
         assert_eq!(b.kick("c", "b"), Err(Problem::NotAllowed));
@@ -784,7 +813,7 @@ mod minevates_guerra_tests {
         b.inscrever("d", &cfg, SEXTA_12H).unwrap();
         assert_eq!(b.sair("d", SEXTA_12H), Ok("DDD".into()));
         // A plain member cannot; no money in the bank
-        b.join("DDD", "m", "M", 20).unwrap();
+        b.join("DDD", "m", "M", 20, 0).unwrap();
         assert_eq!(b.sair("m", SEXTA_12H), Err(Erro::Cargo));
         assert_eq!(b.sair("c", SEXTA_12H), Ok("CCC".into()));
         assert_eq!(b.by_tag("CCC").unwrap().caixa, 500.0);
@@ -798,7 +827,7 @@ mod minevates_guerra_tests {
     fn escala_so_do_lider_e_do_clan() {
         let cfg = Config { guerra_max_lutadores: 2, ..Config::default() };
         let mut b = livro();
-        b.join("AAA", "x", "Xis", 20).unwrap();
+        b.join("AAA", "x", "Xis", 20, 0).unwrap();
         b.inscrever("a", &cfg, SEXTA_12H).unwrap();
         assert_eq!(b.escalar("a", &["xis".into(), "a".into()], &cfg, SEXTA_12H), Ok(vec!["Xis".into(), "a".into()]));
         assert_eq!(b.escalar("a", &["b".into()], &cfg, SEXTA_12H), Err(Erro::Escala("b".into())));
@@ -815,9 +844,10 @@ mod minevates_guerra_tests {
             b.inscrever(k, &cfg, SEXTA_12H).unwrap();
         }
         assert_eq!(b.resultado(&["XXX".into()], &cfg, SEXTA_12H), Err(Erro::Resultado));
-        // 3 clans: 60% and 30% of 600; 10% stays with the server
-        assert_eq!(b.resultado(&["bbb".into(), "AAA".into()], &cfg, SEXTA_12H), Ok(vec![("BBB".into(), 360.0), ("AAA".into(), 180.0)]));
-        assert_eq!(b.by_tag("BBB").unwrap().caixa, 660.0);
+        // 3 clans: 65% and 35% of 600, the whole pot
+        assert_eq!(b.resultado(&["bbb".into(), "AAA".into()], &cfg, SEXTA_12H), Ok(vec![("BBB".into(), 390.0), ("AAA".into(), 210.0)]));
+        assert_eq!(b.campeao.as_deref(), Some("BBB"), "the winner is the champion");
+        assert_eq!(b.by_tag("BBB").unwrap().caixa, 690.0);
         assert_eq!(b.resultado(&["AAA".into()], &cfg, SEXTA_12H), Err(Erro::Resultado), "only once");
         // Next week starts clean, nothing given back for a war with a result
         assert!(b.virar_semana(SEXTA_12H + 86_400).is_empty());
@@ -836,6 +866,9 @@ mod minevates_guerra_tests {
         assert_eq!(b.by_tag("AAA").unwrap().caixa, 500.0);
         b.inscrever("a", &cfg, SEXTA_12H + 86_400).unwrap();
         assert_eq!(b.cancelar(SEXTA_12H + 86_400), vec![("AAA".into(), 200.0)]);
-        assert_eq!(divisao(2), &[0.9]);
+        assert_eq!(divisao(2), &[1.0]);
+        for n in 2..9 {
+            assert!((divisao(n).iter().sum::<f64>() - 1.0).abs() < 1e-9, "{n} clans: the whole pot is shared");
+        }
     }
 }

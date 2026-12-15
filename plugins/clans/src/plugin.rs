@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mcsv_common as c;
+use pumpkin_plugin_api::common::GameMode;
 use pumpkin_plugin_api::command::{ArgumentType, Command, CommandError, CommandNode, CommandSender, ConsumedArgs, StringType};
 use pumpkin_plugin_api::commands::CommandHandler;
 use pumpkin_plugin_api::events::{EntityDamageByEntityEvent, EventHandler, EventPriority, FromIntoEvent, PlayerCommandSendEvent, PlayerDeathEvent, PlayerJoinEvent, ProjectileLaunchEvent};
@@ -188,7 +189,7 @@ fn run(st: &mut State, sender: &CommandSender, server: &Server, w: &[String]) ->
             if !invited {
                 return vec![msg(th, "&cยังไม่มีคำเชิญจากแคลนนี้", "&cVoce nao tem convite desse clan")];
             }
-            match st.book.join(tag, &me, &name, st.cfg.max_members) {
+            match st.book.join(tag, &me, &name, st.cfg.max_members, c::now_secs()) {
                 Ok(()) => {
                     st.invites.remove(&me);
                     save(st);
@@ -571,6 +572,13 @@ impl EventHandler<EntityDamageByEntityEvent> for OnHit {
             e.cancelled = true;
             return e;
         }
+        // During a war fighters and everyone else do not hurt each other (arrows from the stands)
+        if let Some(l) = &st.luta
+            && l.vivos.contains_key(&a) != l.vivos.contains_key(&b)
+        {
+            e.cancelled = true;
+            return e;
+        }
         let mundo = |p: &Player| p.get_world().get_dimension();
         let na_arena = st.cfg.arena.dentro(&mundo(pa), pa.get_position()) && st.cfg.arena.dentro(&mundo(pb), pb.get_position());
         if !na_arena && !(st.book.pvp_de(&a) && st.book.pvp_de(&b)) {
@@ -668,6 +676,10 @@ fn guerra(st: &mut State, sender: &CommandSender, server: &Server, w: &[String])
                 out.push(format!("&8- &f[{}] &7escala: {}", i.tag, if i.escala.is_empty() { "a definir".to_owned() } else { i.escala.join(", ") }));
             }
             out.push("&7/guerra inscrever &8| &7/guerra sair &8| &7/guerra escalar <nicks> &8(lider, ate 6)".into());
+            // MINEVATES PATCH: the fee comes from the clan's bank, so say how to fill it
+            if let Some(cl) = st.book.of(&me) {
+                out.push(format!("&7Caixa do [{}]: &f{} &8| &7/clan caixa depositar <valor> &8(qualquer membro) &8| &7/clan caixa sacar <valor> &8(lider)", cl.tag, pilas(cl.caixa)));
+            }
             if admin {
                 out.push("&7Admin: /guerra resultado <1o> [2o] &8| &7/guerra cancelar &8| &7/guerra comecar &8| &7/guerra parar".into());
             }
@@ -778,6 +790,9 @@ fn arena_tick(st: &mut State, server: &Server) -> Feito {
         let k = c::game::key(p);
         let lutando = st.luta.as_ref().is_some_and(|l| l.vivos.contains_key(&k));
         let dentro = a.dentro(&p.get_world().get_dimension(), p.get_position());
+        if lutando {
+            sem_poderes(p, &mut f);
+        }
         if lutando && !dentro && st.luta.as_ref().is_some_and(|l| l.fase != Fase::Chamada || now > l.abre.saturating_sub(u64::from(a.chamada_min) * 60) + 20) {
             if let Some(l) = st.luta.as_mut() {
                 let nome = l.nomes.get(&k).cloned().unwrap_or_default();
@@ -825,8 +840,11 @@ fn arena_tick(st: &mut State, server: &Server) -> Feito {
             }
         }
         Some(Fase::Valendo) => {
-            let Some(ordem) = st.luta.as_ref().and_then(|l| l.ordem(now)) else { return f };
-            fim(st, &mut f, &ordem, now);
+            let Some(l) = st.luta.as_ref() else { return f };
+            let Some(ordem) = l.ordem(now) else { return f };
+            // Everyone the winning clan brought, standing or not
+            let nomes: Vec<String> = st.book.by_tag(&ordem[0]).map(|cl| l.nomes.iter().filter(|(k, _)| cl.members.iter().any(|m| &m.key == *k)).map(|(_, n)| n.clone()).collect()).unwrap_or_default();
+            fim(st, &mut f, &ordem, &nomes, now);
         }
         Some(Fase::Saque(ate)) => {
             if now >= ate
@@ -845,6 +863,19 @@ fn arena_tick(st: &mut State, server: &Server) -> Feito {
     f
 }
 
+/// A fighter fights in Survival with no flight and no god mode (basics /fly, /god, /admin).
+fn sem_poderes(p: &Player, f: &mut Feito) {
+    if !matches!(p.get_gamemode(), GameMode::Survival) {
+        f.cmds.push(format!("gamemode survival {}", p.get_name()));
+    }
+    let mut ab = p.get_abilities();
+    if ab.invulnerable || ab.allow_flying || ab.flying {
+        (ab.invulnerable, ab.allow_flying, ab.flying) = (false, false, false);
+        p.set_abilities(ab);
+        p.set_invulnerable(false);
+    }
+}
+
 /// Takes the fighters to the niches. `abre`: when the bars open.
 fn chamar(st: &mut State, server: &Server, f: &mut Feito, abre: u64, now: u64) {
     st.book.virar_semana(now);
@@ -860,7 +891,7 @@ fn chamar(st: &mut State, server: &Server, f: &mut Feito, abre: u64, now: u64) {
         let gente: Vec<(String, String)> = cl
             .members
             .iter()
-            .filter(|m| i.escala.is_empty() || i.escala.iter().any(|n| n.eq_ignore_ascii_case(&m.name)))
+            .filter(|m| m.pode_lutar(abre) && (i.escala.is_empty() || i.escala.iter().any(|n| n.eq_ignore_ascii_case(&m.name))))
             .filter_map(|m| players.iter().find(|p| c::game::key(p) == m.key).map(|p| (m.key.clone(), p.get_name())))
             .take(st.cfg.guerra_max_lutadores)
             .collect();
@@ -881,7 +912,8 @@ fn chamar(st: &mut State, server: &Server, f: &mut Feito, abre: u64, now: u64) {
         1 => {
             let ordem = vec![chamados[0].0.clone()];
             f.todos.push(format!("{A}&7So [{}] apareceu: vence por W.O.", ordem[0]));
-            fim(st, f, &ordem, now);
+            let nomes: Vec<String> = chamados[0].1.iter().map(|(_, n)| n.clone()).collect();
+            fim(st, f, &ordem, &nomes, now);
             st.luta = None;
             return;
         }
@@ -905,7 +937,8 @@ fn chamar(st: &mut State, server: &Server, f: &mut Feito, abre: u64, now: u64) {
     st.luta = Some(luta);
 }
 
-fn fim(st: &mut State, f: &mut Feito, ordem: &[String], now: u64) {
+/// `vencedores`: names of the winning clan's fighters, who get `guerra-premio-itens`.
+fn fim(st: &mut State, f: &mut Feito, ordem: &[String], vencedores: &[String], now: u64) {
     match st.book.resultado(ordem, &st.cfg, now) {
         Ok(pago) => {
             save(st);
@@ -913,6 +946,12 @@ fn fim(st: &mut State, f: &mut Feito, ordem: &[String], now: u64) {
             f.todos.push(format!("{A}&6&lFIM! &e[{}] venceu a guerra de clans!", ordem[0]));
             f.todos.extend(linhas.iter().map(|l| format!("&e{l}")));
             f.discord.push(format!("🏆 [{}] venceu a guerra de clans!\n{}", ordem[0], linhas.join("\n")));
+            for n in vencedores {
+                for item in &st.cfg.guerra_premio_itens {
+                    f.cmds.push(format!("give {n} {item}"));
+                }
+            }
+            f.todos.push(format!("{A}&6★ &e[{}] e o clan campeao ate a proxima guerra", ordem[0]));
             c::log_info(&format!("guerra: {}", linhas.join("; ")));
         }
         Err(_) => f.todos.push(format!("{A}&cA guerra acabou mas o resultado nao fechou: um admin confere com /guerra")),
@@ -981,6 +1020,13 @@ impl EventHandler<PlayerCommandSendEvent> for OnArenaCommand {
         {
             e.cancelled = true;
             c::tell(&e.player, &format!("{A}&cNa guerra so vale /cc, /msg e /guerra. Saiu da arena, esta fora."));
+        } else if let Some(st) = try_lock().as_mut().and_then(|g| g.as_mut())
+            && st.luta.is_some()
+            && e.command.trim_start_matches('/').split_whitespace().map(str::to_ascii_lowercase).collect::<Vec<_>>() == ["warp", "arena"]
+            && !e.player.has_permission(&format!("{NS}:admin"))
+        {
+            e.cancelled = true;
+            c::tell(&e.player, &format!("{A}&cGuerra em andamento: assista com &b/warp arquibancada"));
         }
         e
     }
@@ -1122,7 +1168,9 @@ impl Plugin for Clans {
             }
             "clan" => {
                 let clan = st.book.of(&text("player"));
-                serde_json::json!({ "ok": true, "tag": clan.map(|c| c.tag.clone()), "name": clan.map(|c| c.name.clone()), "color": clan.and_then(|c| c.color.clone()) })
+                // MINEVATES PATCH: the last war's winner shows a gold star after the tag
+                let tag = clan.map(|c| if st.book.campeao.as_ref() == Some(&c.tag) { format!("{}&6★", c.tag) } else { c.tag.clone() });
+                serde_json::json!({ "ok": true, "tag": tag, "name": clan.map(|c| c.name.clone()), "color": clan.and_then(|c| c.color.clone()) })
             }
             other => return Err(format!("unknown kind {other}")),
         };
