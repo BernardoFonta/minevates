@@ -35,6 +35,13 @@ de novo a cada volta, até o evento acabar. Agora cada conexão sabe quais barra
 atualização de barra que ele não tem não sai, e quem volta recebe a barra outra vez. Vale para
 todas as barras (eventos, anúncios do basics, dragão, invasões). Teste: `tests/bots/barra-volta.sh`.
 
+Ainda não está no painel: 0040 (dupe ao dropar do slot de resultado do craft). Com
+Q no resultado da mesa de trabalho (ou do 2x2 do inventário), o slot continuava mostrando o
+item depois de gastar os ingredientes, e o Q seguinte dropava outro sem gastar nada; o Ctrl+Q
+ficava dropando sem parar. Agora o resultado é refeito logo depois de gastar os ingredientes,
+como no jogo oficial (`CraftingMenu.slotsChanged`): o Ctrl+Q dropa só o que os ingredientes dão.
+Sem chave de configuração, porque é correção de bug.
+
 O binário de 13/12/2026 com os patches 0001 a 0032 tem sha256
 `a884a44041d896a0e94df6f2c8c40bcac85497201cc59d0acad231e6030f3f6d`: 0031 o limite de spawn natural conta só os
 mobs em chunks que algum jogador vê (antes contava todo bicho na memória, até os parados longe,
