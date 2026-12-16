@@ -132,6 +132,7 @@ details.log li b{color:var(--ink)}
       <div class="cta">
         <a class="btn main" id="btn-whats" href="#">Entrar no grupo do WhatsApp</a>
         <a class="btn" id="btn-discord" href="#">Discord</a>
+        <a class="btn" href="https://github.com/mateusrovedaa/minevates" rel="noopener">GitHub</a>
       </div>
       <div class="logos">
         <a href="https://dati.dev.br" aria-label="DATI"><img class="dati" src="/minevates/dati-logo.svg" alt="DATI" width="52" height="52"></a>
@@ -419,7 +420,22 @@ details.log li b{color:var(--ink)}
   <h2>Novidades</h2>
   <p>O que mudou no servidor, da atualização mais recente para a mais antiga. Clique para abrir. Os avisos saem também no canal de changelog do Discord. O número ao lado de um item (como <a href="https://github.com/mateusrovedaa/minevates/issues/44">#44</a>) leva à issue do GitHub onde ele foi pedido e discutido.</p>
 
-  <details class="log" open><summary>15/12, tarde: queda ao voltar e dupe na mesa <span>atualização com reinício</span></summary><div>
+  <details class="log" open><summary>16/12: menos lag, farm de ferro de volta e mobs perto da base <span>atualização com reinício</span></summary><div>
+    <h4>Melhorias</h4>
+    <ul>
+      <li>Bem menos lag perto das farms: o servidor travava por até 11 segundos quando alguém abria um portão em cima da farm de ferro, e os aldeões dela pesavam mais que todo o resto. Com gente na base, cada tick do servidor caiu de 33 ms para cerca de 9 ms (<a href="https://github.com/mateusrovedaa/minevates/issues/81">#81</a>).</li>
+      <li>Monstros voltam a nascer perto de quem está jogando: as cavernas escuras muito abaixo da base enchiam o limite de monstros. Agora monstro a mais de 64 blocos acima ou abaixo do jogador mais perto não nasce nem fica, e a vaga vai para perto de você (<a href="https://github.com/mateusrovedaa/minevates/issues/81">#81</a>).</li>
+      <li>Itens iguais no chão viram um item só, com a quantidade em cima (como "x300"). Pegar continua igual, e as farms que derrubam muito item pesam bem menos (<a href="https://github.com/mateusrovedaa/minevates/issues/83">#83</a>, feito pelo Gui).</li>
+    </ul>
+    <h4>Correções</h4>
+    <ul>
+      <li>A farm de ferro voltou a dar golem: depois de um reinício, a cama do aldeão que estava dormindo ficava "ocupada" para sempre, e nenhum aldeão conseguia dormir nela de novo. As camas da farm foram liberadas e isso não acontece mais (<a href="https://github.com/mateusrovedaa/minevates/pull/92">#92</a>).</li>
+      <li>Iron golem nasce em farm com piso de água corrente, como no jogo oficial (<a href="https://github.com/mateusrovedaa/minevates/issues/88">#88</a>, corrigido pelo Gui).</li>
+      <li>Aldeões voltam a repor as trocas depois que a chunk deles descarrega e volta, e depois de um reinício (<a href="https://github.com/mateusrovedaa/minevates/issues/85">#85</a>, corrigido pelo Gui).</li>
+    </ul>
+  </div></details>
+
+  <details class="log"><summary>15/12, tarde: queda ao voltar e dupe na mesa <span>atualização com reinício</span></summary><div>
     <h4>Correções</h4>
     <ul>
       <li>Quem sai e volta durante um evento relâmpago não cai mais com "Packet handling error" (<a href="https://github.com/mateusrovedaa/minevates/issues/58">#58</a>).</li>
@@ -544,6 +560,7 @@ details.log li b{color:var(--ink)}
   <h2>Quem faz acontecer</h2>
   <div class="card apoio">
     <p>O Minevates é um projeto do <a href="https://dati.dev.br">DATI</a> (Diretório Acadêmico de Tecnologia da Informação), feito por diversão e sem ligação oficial com a universidade. O servidor roda na infraestrutura da <a href="https://endhosting.com.br">End Hosting</a>, empresa de hospedagem de servidores de Minecraft que apoia o projeto. O professor Mateus Roveda ajuda na configuração e manutenção do servidor.</p>
+    <p>O código do servidor é aberto, no <a href="https://github.com/mateusrovedaa/minevates" rel="noopener">GitHub</a>: lá dá para reportar bugs, sugerir ideias nas issues e mandar correções. Várias das novidades vieram de alunos.</p>
     <div class="apoio-logos"><a href="https://dati.dev.br" aria-label="DATI"><img src="/minevates/dati-logo.svg" alt="DATI" width="110" height="110" style="width:110px"></a><a href="https://endhosting.com.br" rel="noopener"><img src="/minevates/end-hosting.png" alt="End Hosting" width="280" height="108"></a></div>
   </div>
 </div></section>
@@ -551,7 +568,7 @@ details.log li b{color:var(--ink)}
 <footer class="band"><div class="wrap">
   <img src="/minevates/icone.png" alt="" width="36" height="36">
   <span>Minevates · Minecraft Java 26.3 · backup diário às 4h</span>
-  <span><a id="foot-whats" href="#">Grupo do WhatsApp</a> · <a id="foot-discord" href="#">Discord</a> · <a href="https://dati.dev.br">dati.dev.br</a></span>
+  <span><a id="foot-whats" href="#">Grupo do WhatsApp</a> · <a id="foot-discord" href="#">Discord</a> · <a href="https://github.com/mateusrovedaa/minevates" rel="noopener">GitHub</a> · <a href="https://dati.dev.br">dati.dev.br</a></span>
 </div></footer>
 
 <script src="/minevates/guia.js?v=2"></script>
