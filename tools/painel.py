@@ -14,6 +14,8 @@ Comandos:
     painel.py deploy ARQUIVO=DESTINO... [--reiniciar]   subir + instalar (+ reiniciar)
     painel.py backup [--pasta P] [--manter N]           baixa o backup mais novo do painel
     painel.py baixar ORIGEM ARQUIVO      copia um arquivo do servidor para o Mac
+    painel.py console [--esperar S] COMANDO...   roda comandos no console e mostra a resposta
+                                         (precisa de websockets: uv run --with websockets painel.py console ...)
 
 DESTINO e o caminho no servidor, por exemplo plugins/basics.wasm ou pumpkin.
 """
@@ -23,6 +25,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -211,7 +214,7 @@ def estado():
     return api("GET", "/resources")["attributes"]["current_state"]
 
 
-def reiniciar(mesmo_com_jogadores=False):
+def reiniciar(mesmo_com_jogadores=False, matar_se_travar=False):
     if estado() == "running":
         n = jogadores_online()
         if n and not mesmo_com_jogadores:
@@ -225,7 +228,16 @@ def reiniciar(mesmo_com_jogadores=False):
             if estado() == "offline":
                 break
         else:
-            sys.exit("O servidor nao desligou em 3 min (o stop as vezes trava). Use Kill no painel e rode de novo.")
+            if not matar_se_travar:
+                sys.exit("O servidor nao desligou em 3 min (o stop as vezes trava). Use Kill no painel ou rode com --matar-se-travar.")
+            print("O stop travou por 3 min; mandando kill")
+            api("POST", "/power", {"signal": "kill"})
+            for _ in range(20):
+                time.sleep(3)
+                if estado() == "offline":
+                    break
+            else:
+                sys.exit("Nem o kill desligou: veja o painel")
         print("Desligado")
     api("POST", "/power", {"signal": "start"})
     for _ in range(60):
@@ -263,6 +275,39 @@ def backup(pasta, manter):
         print(f"Apagado (mais de {manter}): {velho}")
 
 
+def console(comandos, esperar):
+    """A saida dos comandos so aparece no console ao vivo (websocket), nao no latest.log."""
+    try:
+        import asyncio, websockets
+    except ImportError:
+        sys.exit("Falta o websockets: uv run --with websockets tools/painel.py console ...")
+
+    async def rodar():
+        w = api("GET", "/websocket")["data"]
+        async with websockets.connect(w["socket"], origin=PAINEL, user_agent_header=UA) as ws:
+            await ws.send(json.dumps({"event": "auth", "args": [w["token"]]}))
+            loop = asyncio.get_running_loop()
+            fim = loop.time() + esperar
+            while (resta := fim - loop.time()) > 0:
+                try:
+                    m = json.loads(await asyncio.wait_for(ws.recv(), resta))
+                except asyncio.TimeoutError:
+                    break
+                if m["event"] == "auth success":
+                    for c in comandos:
+                        await ws.send(json.dumps({"event": "send command", "args": [c]}))
+                        await asyncio.sleep(0.4)  # a burst loses answers in the server console
+                elif m["event"] == "console output":
+                    # tira cores e o eco do prompt; esconde o "Can't keep up" que inunda a saida
+                    for linha in re.sub(r"\x1b\[[^a-zA-Z]*[a-zA-Z]", "", m["args"][0]).splitlines():
+                        # the prompt echo ("$ comando") can share the line with the answer
+                        linha = re.sub(r"^\s*\$ .*?(?=(Test |TPS|The game|Target|Average|Percentiles|Perfil|==|  |Entidades|$))", "", linha)
+                        if linha.strip() and "Can't keep up" not in linha:
+                            print(linha)
+
+    asyncio.run(rodar())
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -271,8 +316,9 @@ def main():
     s = sub.add_parser("instalar"); s.add_argument("destino", nargs="+")
     s = sub.add_parser("voltar"); s.add_argument("destino")
     s = sub.add_parser("baixar"); s.add_argument("origem"); s.add_argument("arquivo")
-    s = sub.add_parser("reiniciar"); s.add_argument("--mesmo-com-jogadores", action="store_true")
+    s = sub.add_parser("reiniciar"); s.add_argument("--mesmo-com-jogadores", action="store_true"); s.add_argument("--matar-se-travar", action="store_true")
     s = sub.add_parser("deploy"); s.add_argument("pares", nargs="+", metavar="ARQUIVO=DESTINO"); s.add_argument("--reiniciar", action="store_true")
+    s = sub.add_parser("console"); s.add_argument("comandos", nargs="+"); s.add_argument("--esperar", type=float, default=5)
     s = sub.add_parser("backup"); s.add_argument("--pasta", default="~/Minevates-backups"); s.add_argument("--manter", type=int, default=4)
     a = p.parse_args()
     if a.cmd == "status":
@@ -287,7 +333,7 @@ def main():
     elif a.cmd == "voltar":
         voltar(a.destino)
     elif a.cmd == "reiniciar":
-        reiniciar(a.mesmo_com_jogadores)
+        reiniciar(a.mesmo_com_jogadores, a.matar_se_travar)
     elif a.cmd == "deploy":
         pares = [x.split("=", 1) for x in a.pares]
         if any(len(x) != 2 for x in pares):
@@ -298,6 +344,8 @@ def main():
             instalar(dest)
         if a.reiniciar:
             reiniciar()
+    elif a.cmd == "console":
+        console(a.comandos, a.esperar)
     elif a.cmd == "backup":
         backup(a.pasta, a.manter)
 
