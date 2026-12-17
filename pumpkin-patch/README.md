@@ -135,6 +135,14 @@ Ainda não está no painel: 0037 o mob convertido continua no veículo, como no 
 minecart virava zumbi-aldeão fora do carrinho; o mesmo valia para o raio (aldeão vira bruxa, porco
 vira piglin zumbi) e as outras conversões. Teste: `tests/bots/conversao-carrinho.sh`.
 
+Ainda não está no painel: 0023 corrigido (PR #66). Quando um plugin abria outra tela no
+`InventoryOpenEvent` (por exemplo, um cortador de pedra com itens), a tela que o jogador abriu
+tomava o lugar dela sem fechá-la, e os itens que estavam nela sumiam. Agora essa tela é fechada
+antes e os itens voltam para o inventário, como no PR #4525 do Pumpkin. Sem plugin que faça
+isso, nada muda para quem joga. Teste de unidade:
+`reopened_screen_returns_stonecutter_input_before_replacement`. O mesmo PR faz os testes do
+pumpkin-core voltarem a compilar (0023) e deixa um teste do 0001 sem depender de tempo.
+
 O binário de 13/12/2026 com os patches 0001 a 0032 tem sha256
 `a884a44041d896a0e94df6f2c8c40bcac85497201cc59d0acad231e6030f3f6d`: 0031 o limite de spawn natural conta só os
 mobs em chunks que algum jogador vê (antes contava todo bicho na memória, até os parados longe,
