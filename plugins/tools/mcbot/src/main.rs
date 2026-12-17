@@ -8,7 +8,7 @@
 //! mcbot <host:port> <name> "<script>"
 //! script steps separated by `;`:
 //!   wait <seconds>     cmd <command without />     chat <message>
-//!   move <dx> <dy> <dz> (relative walk, one packet)  quit
+//!   move <dx> <dy> <dz> [0] (relative walk, one packet; 0 = in the air)  quit
 //!   dig <x> <y> <z> [seconds]   place <x> <y> <z> [face]   drop   slot <0-8>
 //!   (block coordinates accept `~` and `~N`, relative to the block the bot stands in)
 //!   click <slot> [button] [mode]  (in the window the server opened)   closewin
@@ -234,13 +234,17 @@ struct Pos {
 }
 
 fn play_move(conn: &Arc<Mutex<Conn>>, p: Pos) {
+    play_move_ground(conn, p, true);
+}
+
+fn play_move_ground(conn: &Arc<Mutex<Conn>>, p: Pos, ground: bool) {
     let mut b = Vec::new();
     for v in [p.x, p.y, p.z] {
         b.extend_from_slice(&v.to_be_bytes());
     }
     b.extend_from_slice(&0f32.to_be_bytes());
     b.extend_from_slice(&0f32.to_be_bytes());
-    b.push(0x01); // on ground
+    b.push(u8::from(ground)); // 0x01 = on ground
     let _ = conn.lock().unwrap().send(sb::play::MOVE_PLAYER_POS_ROT.0, &b);
 }
 
@@ -691,6 +695,15 @@ fn main() {
                     println!("INFOREMOVE {}", r.varint().unwrap_or(0));
                 } else if id == cb::play::RESPAWN.0 {
                     println!("RESPAWN");
+                } else if id == cb::play::GAME_EVENT.0 {
+                    // 1 rain starts, 2 rain stops, 7 rain level, 8 thunder level
+                    let ev = r.take(1).map_or(-1, |b| i32::from(b[0]));
+                    let v = r.take(4).map_or(0.0, |b| f32::from_be_bytes(b.try_into().unwrap_or([0; 4])));
+                    println!("GAMEEVENT {ev} {v}");
+                } else if id == cb::play::SET_TIME.0 {
+                    // game time, then the clock updates (a day clock only comes at a join or a set)
+                    let _ = r.take(8);
+                    println!("TIME clocks={}", r.varint().unwrap_or(-1));
                 } else if id == cb::play::MAP_ITEM_DATA.0 {
                     // map id, scale, locked, optional icons, then the patch: columns, rows, x, z, data
                     let map = r.varint().unwrap_or(-1);
@@ -745,9 +758,10 @@ fn main() {
             "move" => {
                 let d: Vec<f64> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
                 let cur = *pos.lock().unwrap();
-                if let (Some(p), [dx, dy, dz]) = (cur, d.as_slice()) {
+                // move <dx> <dy> <dz> [0]: a trailing 0 moves in the air (the server counts the fall)
+                if let (Some(p), [dx, dy, dz, rest @ ..]) = (cur, d.as_slice()) {
                     let np = Pos { x: p.x + dx, y: p.y + dy, z: p.z + dz };
-                    play_move(&conn, np);
+                    play_move_ground(&conn, np, rest.first() != Some(&0.0));
                     *pos.lock().unwrap() = Some(np);
                 }
             }
