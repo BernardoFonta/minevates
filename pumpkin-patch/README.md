@@ -131,6 +131,10 @@ ficava dropando sem parar. Agora o resultado é refeito logo depois de gastar os
 como no jogo oficial (`CraftingMenu.slotsChanged`): o Ctrl+Q dropa só o que os ingredientes dão.
 Sem chave de configuração, porque é correção de bug. Teste: `tests/bots/mesa-ctrl-q.sh`.
 
+Ainda não está no painel: 0037 o mob convertido continua no veículo, como no jogo oficial (`ConversionType.SINGLE`). Antes, aldeão infectado por zumbi dentro de um
+minecart virava zumbi-aldeão fora do carrinho; o mesmo valia para o raio (aldeão vira bruxa, porco
+vira piglin zumbi) e as outras conversões. Teste: `tests/bots/conversao-carrinho.sh`.
+
 O binário de 13/12/2026 com os patches 0001 a 0032 tem sha256
 `a884a44041d896a0e94df6f2c8c40bcac85497201cc59d0acad231e6030f3f6d`: 0031 o limite de spawn natural conta só os
 mobs em chunks que algum jogador vê (antes contava todo bicho na memória, até os parados longe,
