@@ -314,3 +314,11 @@ slot genérico continua aceitando tudo, porque no jogo oficial a tela de baú, b
 consulta o inventário. Shulker que já está dentro de outra fica lá. Testes de unidade em
 `generic_container_screen_handler.rs`; bot `tests/bots/shulker-aninhada.sh` (falha no binário
 antigo nos três caminhos da tela; o funil já recusava).
+
+- 0068 trilho posto ao lado de outro não entorta os que já estavam ligados (issue #130): o trilho
+  comum com 3 trilhos em volta recalculava a forma a cada update de vizinho, mesmo ligado nas duas
+  pontas, e puxava o trilho seguinte junto; um trilho ao lado do meio de uma reta virava curva e
+  uma linha dupla virava uma fila de curvas. Agora o T só troca de forma quando a energia de
+  redstone chega, e não por causa de outro trilho, como no jogo oficial (tirar a energia não
+  desfaz a troca). As formas do teste vêm de um servidor oficial 26.4 com os mesmos trilhos
+  postos na mesma ordem. Teste: `tests/bots/trilhos-curva.sh` (o `mcbot` ganhou o passo `look`).
