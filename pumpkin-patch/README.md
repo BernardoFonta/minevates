@@ -298,23 +298,23 @@ devolver ao sistema. O mimalloc devolve as páginas livres ao sistema e não cri
 thread. Mudança grande: todo o servidor passa a alocar por ele, então pode quebrar algo que os
 testes não pegaram.
 
-Para desligar sem recompilar, ligue o servidor com a variável de ambiente
-`MINEVATES_MALLOC=system` (qualquer outro valor, ou sem a variável, é mimalloc). No painel do
-Pterodactyl, a linha de inicialização (aba Startup) é rodada pelo shell da imagem, então basta
-trocar `./pumpkin` por `MINEVATES_MALLOC=system ./pumpkin` e reiniciar. Se a linha não puder ser
-editada, desligar é voltar o binário anterior. A escolha é feita uma vez, na primeira alocação
-do processo, e não muda mais (a memória é sempre liberada por quem a deu); vale até o próximo
-reinício. A segunda linha do log ao ligar diz qual está ativo: `Memory allocator: mimalloc` ou
-`Memory allocator: system (MINEVATES_MALLOC=system)`. O crate `mimalloc` compila o C dele com o
-`cc`, e o `cargo zigbuild` do build Linux aceita sem flag nova.
+Para desligar sem recompilar, crie um arquivo vazio `malloc-system` na pasta do servidor (ao
+lado do binário) e reinicie; apague e reinicie para voltar ao mimalloc. Pelo `tools/painel.py`
+dá para criar e apagar o arquivo; a linha de inicialização do nosso painel (`./pumpkin`) não pode
+ser editada pela conta, por isso o arquivo. A variável `MINEVATES_MALLOC=system` faz o mesmo onde
+der para definir. No modo system com glibc, o servidor também limita as arenas a 2 (o mesmo que
+`MALLOC_ARENA_MAX=2`, chamando `mallopt` ao ligar), que foi o que segurou menos memória no teste
+abaixo. A escolha é feita uma vez, na primeira alocação do processo, e não muda mais (a memória é
+sempre liberada por quem a deu); vale até o próximo reinício. A segunda linha do log ao ligar diz
+qual está ativo: `Memory allocator: mimalloc` ou `Memory allocator: system (malloc-system or
+MINEVATES_MALLOC=system)`. O crate `mimalloc` compila o C dele com o `cc`, e o `cargo zigbuild`
+do build Linux aceita sem flag nova.
 
 Medido em 20/12 com o binário Linux no podman do Mac (x86 emulado, mundo novo, 1 bot
 teleportando para 8 lugares longe e voltando ao spawn, duas vezes, uns 6 min; script fora do
 repo), RSS ao ligar e no fim: glibc 182 e 400 MB; mimalloc 185 e 514 MB; mimalloc com
 `MIMALLOC_PURGE_DELAY=0` 184 e 414 MB; glibc com `MALLOC_ARENA_MAX=2` 105 e 343 MB. Em todos o
 RSS ainda subia no fim. Num teste curto o mimalloc não segurou menos que o glibc; o que o painel
-mostra (crescer por 2 dias) só se confirma lá. Dois ajustes que não pedem binário novo, na mesma
-linha de inicialização: `MALLOC_ARENA_MAX=2 ./pumpkin` limita as arenas do glibc (vale também
-para o binário de hoje, que não tem o 0067) e `MIMALLOC_PURGE_DELAY=0 ./pumpkin` faz o mimalloc
-devolver as páginas livres na hora. Teste de fumaça (`tests/bots/fumaca.sh`, os 12 plugins) passa
+mostra (crescer por 2 dias) só se confirma lá. Se o mimalloc segurar mais memória no painel,
+o arquivo `malloc-system` volta ao glibc já com as arenas limitadas. Teste de fumaça (`tests/bots/fumaca.sh`, os 12 plugins) passa
 com os dois alocadores no Mac.
