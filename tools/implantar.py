@@ -139,7 +139,7 @@ def changelog(data):
     marca = "leva à issue do GitHub onde ele foi pedido e discutido.</p>\n"
     with open(SITE, "w", encoding="utf-8") as f:
         f.write(texto.replace(marca, marca + novo, 1))
-    msg = f"**Atualização de {data}** (no ar desde o reinício das 6h)\n{para_discord(corpo)}"
+    msg = f"**Atualização de {data}** (já no ar)\n{para_discord(corpo)}"
     gancho = os.environ.get("DISCORD_WEBHOOK_CHANGELOG")
     if not gancho:
         print(msg)
