@@ -290,3 +290,11 @@ Testes: `tests/bots/trial-chamber.sh` (barril, baú de controle e cofre),
 `passos-profundos.sh`, `cama-posicao.sh` (o `mcbot` ganhou o passo `leavebed` e, com
 `MCBOT_META=1`, a linha `SYNC`), `andaime.sh` e `pistao-entidade.sh`; testes de unidade do cofre
 em `vault.rs`.
+
+- 0068 trilho posto ao lado de outro não entorta os que já estavam ligados (issue #130): o trilho
+  comum com 3 trilhos em volta recalculava a forma a cada update de vizinho, mesmo ligado nas duas
+  pontas, e puxava o trilho seguinte junto; um trilho ao lado do meio de uma reta virava curva e
+  uma linha dupla virava uma fila de curvas. Agora o T só troca de forma quando a energia de
+  redstone chega, e não por causa de outro trilho, como no jogo oficial (tirar a energia não
+  desfaz a troca). As formas do teste vêm de um servidor oficial 26.4 com os mesmos trilhos
+  postos na mesma ordem. Teste: `tests/bots/trilhos-curva.sh` (o `mcbot` ganhou o passo `look`).

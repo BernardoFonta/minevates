@@ -9,6 +9,7 @@
 //! script steps separated by `;`:
 //!   wait <seconds>     cmd <command without />     chat <message>
 //!   move <dx> <dy> <dz> [0] (relative walk, one packet; 0 = in the air)  quit
+//!   look <yaw> [pitch]  (turn; 0 = south, 90 = west, 180 = north, -90 = east)
 //!   dig <x> <y> <z> [seconds]   place <x> <y> <z> [face]   drop   slot <0-8>
 //!   (block coordinates accept `~` and `~N`, relative to the block the bot stands in)
 //!   click <slot> [button] [mode]  (in the window the server opened)   closewin
@@ -242,8 +243,12 @@ fn play_move(conn: &Arc<Mutex<Conn>>, p: Pos) {
 }
 
 fn play_move_ground(conn: &Arc<Mutex<Conn>>, p: Pos, ground: bool) {
-    play_move_rot(conn, p, 0.0, 0.0, ground);
+    let (yaw, pitch) = *LOOK.lock().unwrap();
+    play_move_rot(conn, p, yaw, pitch, ground);
 }
+
+/// Where the bot looks (`look` step); every movement packet carries it.
+static LOOK: Mutex<(f32, f32)> = Mutex::new((0.0, 0.0));
 
 fn play_move_rot(conn: &Arc<Mutex<Conn>>, p: Pos, yaw: f32, pitch: f32, ground: bool) {
     let mut b = Vec::new();
@@ -796,6 +801,14 @@ fn main() {
                 b.push(0); // checksum
                 let _ = conn.lock().unwrap().send(sb::play::CHAT.0, &b);
                 println!("SENT {rest}");
+            }
+            "look" => {
+                // look <yaw> [pitch]: turn the bot (yaw 0 = south, 90 = west, 180 = north, -90 = east)
+                let v: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                *LOOK.lock().unwrap() = (v.first().copied().unwrap_or(0.0), v.get(1).copied().unwrap_or(0.0));
+                if let Some(p) = *pos.lock().unwrap() {
+                    play_move(&conn, p);
+                }
             }
             "move" => {
                 let d: Vec<f64> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
