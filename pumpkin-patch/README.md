@@ -290,3 +290,13 @@ Testes: `tests/bots/trial-chamber.sh` (barril, baú de controle e cofre),
 `passos-profundos.sh`, `cama-posicao.sh` (o `mcbot` ganhou o passo `leavebed` e, com
 `MCBOT_META=1`, a linha `SYNC`), `andaime.sh` e `pistao-entidade.sh`; testes de unidade do cofre
 em `vault.rs`.
+
+0069 shulker box não entra em outra shulker box pela tela (issue #128). A tela da shulker usava a
+tela genérica de baú, cujos slots aceitam qualquer item; só o funil e o dropper consultavam o
+`is_valid_slot_for` da shulker. Agora ela tem a própria tela (`create_shulker_box`, tipo de janela
+`minecraft:shulker_box` como no jogo oficial) com o `ShulkerBoxSlot`, que pergunta ao inventário
+se o item pode entrar: clique normal, shift-click, tecla de número e arrastar recusam shulker. O
+slot genérico continua aceitando tudo, porque no jogo oficial a tela de baú, barril e funil não
+consulta o inventário. Shulker que já está dentro de outra fica lá. Testes de unidade em
+`generic_container_screen_handler.rs`; bot `tests/bots/shulker-aninhada.sh` (falha no binário
+antigo nos três caminhos da tela; o funil já recusava).
