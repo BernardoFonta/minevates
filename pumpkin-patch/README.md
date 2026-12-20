@@ -86,6 +86,40 @@ Vale para todo veículo (cavalo, barco, porco...), que agora também fica onde o
 Teste: `tests/bots/ghast-descer.sh` (o `mcbot` ganhou o passo `vehicle`, que manda a posição do
 veículo como um cliente pilotando).
 
+0057 a 0059 (issue #95, ainda não estão no painel) o tick não fica mais parado esperando plugin.
+As pilhas da vigia de 17 a 19/12 (41 travadas acima de 1 s em 55 h, a pior de 55 s, com 0 ou 1
+jogador) mostravam o tick parado em `PluginManager::fire_blocking`, esperando a resposta de um
+evento (golem na lava da farm, jogador andando ou clicando, água escorrendo, aldeão colhendo), em
+plugins diferentes ao mesmo tempo. Causa: toda chamada a um plugin WASM 0.1 (evento, comando,
+tarefa agendada) passa por uma trava única para todos os plugins (`RootAdmission`, um semáforo de
+1 em fila), e o `fire_blocking` esperava sem limite. Uma chamada lenta de qualquer plugin, ou os
+workers do Tokio ocupados, paravam o tick pelo tempo todo. 0057 a tarefa repetida de um plugin
+pula a vez enquanto a anterior ainda está na fila ou rodando (antes uma nova entrava na fila a
+cada período, sem limite, e o evento do tick esperava atrás de todas). 0058 prazo para os
+plugins responderem a um evento disparado do tick: `event_deadline_ms` (200, 0 = sem limite) na
+seção `[plugins]` do `pumpkin.toml`. Passou do prazo, o evento segue como os plugins que já
+responderam deixaram; se faltou um dos `cancel_on_deadline` (`claims`, `regions`, `login`,
+`clans`), o evento é cancelado (bloco não quebra, dano não entra, login não passa). A chamada que
+já estava rodando termina sozinha, mas a resposta dela é jogada fora, então não mexe no evento
+depois. No segundo seguinte cada evento espera no máximo 10 ms, e nada enquanto a mesma chamada
+segura a trava. O prazo é contado com a própria thread do tick parada (`park_timeout`), então vale
+mesmo com todos os workers do Tokio ocupados (o `tokio::time::timeout` não dispara nesse caso; o
+teste `deadline_holds_with_every_tokio_worker_busy` falha com ele). Um aviso por travada no log
+(no máximo 20 por hora): `[plugins] prazo de evento estourado: <evento> esperou <ms> por <plugins>
+(o lock dos plugins esta com <plugin> ha <ms>); evento cancelado|segue`, que diz qual plugin
+segurava a trava. 0059 o `EntityDamageEvent` só sai quando o golpe passa pelo tempo de
+invulnerabilidade, como no Bukkit (o golem na lava disparava um por tick nos plugins; um golem na
+lava: 91 eventos em 10 s antes, 10 depois), e o `latest.log` ganha a hora no começo de cada linha
+(`logging.timestamp` só valia para o console).
+
+Medido no Mac (binário sem LTO, `tests/bots/plugins-carga.sh`: os 13 plugins, 6 bots andando,
+golems na lava, água escorrendo, 60 s) com um plugin travando 4 s a cada 10 s (gancho de teste,
+fora do patch): antes 10 travadas da vigia, pior tick 4,06 s, média 18 a 31 ms; depois nenhuma
+travada, pior tick 212 ms, média 3,3 ms. Sem plugin travado, tick médio igual dentro do ruído
+(antes 6,1 e 6,6 ms, depois 6,6 e 7,3 ms) e nenhum prazo estourado. Testes: unitários
+(`cargo test -p pumpkin-core plugin::`, `-p pumpkin-wasm-host-common`), `tests/bots/plugins-carga.sh`,
+`vigia.sh` e `todos-plugins.sh` (a falha "Eve nao quebra" é a mesma no binário antigo).
+
 O binário de 16/12/2026 com os patches 0001 a 0036 e 0040 a 0046 tem sha256
 `3e141b23a660952234b180d3fd4b31ee878d36528296abc942e9dadf4c6bf715`, no painel desde o reinício
 das 2h de 16/12 (rodada 2 da issue #81). 0046 a distância até a vila (aldeão e iron golem fora de
