@@ -304,3 +304,13 @@ no `server` que o handler recebeu, devolve o mundo do evento (também para `Bloc
 Pumpkin sem o patch recebe `None` e faz como antes. Os plugins nativos leem `event.world`. Só a
 API v0.1 (a dos nossos plugins) responde; a v0.2 compila com o campo novo mas não responde.
 Teste: `tests/bots/explosao-mundo.sh`.
+
+0069 shulker box não entra em outra shulker box pela tela (issue #128). A tela da shulker usava a
+tela genérica de baú, cujos slots aceitam qualquer item; só o funil e o dropper consultavam o
+`is_valid_slot_for` da shulker. Agora ela tem a própria tela (`create_shulker_box`, tipo de janela
+`minecraft:shulker_box` como no jogo oficial) com o `ShulkerBoxSlot`, que pergunta ao inventário
+se o item pode entrar: clique normal, shift-click, tecla de número e arrastar recusam shulker. O
+slot genérico continua aceitando tudo, porque no jogo oficial a tela de baú, barril e funil não
+consulta o inventário. Shulker que já está dentro de outra fica lá. Testes de unidade em
+`generic_container_screen_handler.rs`; bot `tests/bots/shulker-aninhada.sh` (falha no binário
+antigo nos três caminhos da tela; o funil já recusava).
