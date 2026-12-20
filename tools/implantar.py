@@ -83,6 +83,7 @@ def aplicar(binario):
     if not pares:
         print("Nada a subir")
         return
+    painel.backup_novo("antes do deploy " + time.strftime("%d/%m %H:%M"))
     for destino, arquivo in pares.items():  # .novo nao mexe no servidor ligado
         painel.subir(arquivo, destino)
     if painel.estado() == "running":
