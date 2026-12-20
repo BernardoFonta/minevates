@@ -210,3 +210,42 @@ arada, e se um plugin cancelar ela continua. O `claims` já recusa a quebra em t
 na faixa de um clan pacífico, com o mesmo aviso e o alerta para a staff; o `blocklog` registra
 quem pisou. Teste: `tests/bots/plantacao-pisoteio.sh` (o `mcbot` ganhou o `move ... 0`, que move
 no ar para o servidor contar a queda).
+
+0060 a 0065 (bugs relatados pelos jogadores em 17 a 19/12, ainda não estão no painel):
+
+- 0060 os barris das trial chambers vêm com loot: o barril do Pumpkin descartava o `LootTable` ao
+  carregar e saía vazio (os do corredor usam `chests/trial_chambers/corridor`, os do cruzamento
+  `intersection_barrel`). Agora guarda o loot pendente e enche na primeira abertura, como o baú
+  (`RandomizableContainerBlockEntity` do jogo oficial). Os baús das trial chambers já vinham com
+  loot.
+- 0061 Passos Profundos funciona (issue #113): o efeito `attributes` dos encantamentos vira
+  modificador de atributo enquanto o item está no slot do encantamento, como o
+  `EnchantmentAttributeEffect` do jogo oficial. Sem isso o cliente nunca recebia o
+  `water_movement_efficiency` e nadava na velocidade normal. Os outros encantamentos com
+  `attributes` também ganham o atributo (Agilidade, Respiração, Afinidade Aquática, Proteção contra
+  Explosões e Fogo, Golpe Cortante); Agilidade vale no cliente, os outros dependem de o Pumpkin ler
+  o atributo. Backport dos dados do upstream #5009 e da parte de atributos do #5044 (a Eficiência
+  continua com o código que já existia).
+- 0062 o cofre (vault) das trial chambers funciona: ele não tinha tick, então ficava apagado e
+  recusava toda chave. Segue o `VaultBlockEntity.Server` do jogo oficial: acende quando chega a 4
+  blocos um jogador que ainda não abriu, apaga a 4,5; a chave abre, 14 ticks depois solta a
+  recompensa pela frente, um item por segundo, e apaga. Quem já abriu fica gravado
+  (`rewarded_players`, até 128) e não abre de novo, nem depois de reiniciar (antes a lista era só
+  da memória). Não faz o item girando dentro nem as partículas até o buraco da chave.
+- 0063 quem dorme aparece na cama para os outros e levanta ao lado dela (issue #106): o servidor
+  mudava a posição de quem deitava sem avisar ninguém, e os outros viam o jogador deitado no chão
+  e depois dentro do chão até sair e entrar. Agora manda a posição para quem vê ao deitar e ao
+  levantar, e levanta num bloco livre ao lado da cama (`BedBlock.findStandUpPosition`), como o
+  upstream #5027.
+- 0064 andaime em andaime estende a estrutura (issue #114), como o `ScaffoldingBlockItem` do jogo
+  oficial: na lateral vai para o topo da coluna, no topo cresce para onde o jogador olha (até 7
+  blocos), agachado vai na face clicada. Antes ia para o lado do bloco clicado, como bloco comum.
+- 0065 pistão não empurra bloco com block entity (issue #67): spawner, baú de cobre, estante,
+  placa, estandarte, ninho de abelha e fogueira das almas eram empurrados e perdiam o conteúdo,
+  porque o Pumpkin procurava o nome do bloco na lista de tipos de block entity. Agora segue o
+  `PistonBaseBlock.isPushable`: `!state.hasBlockEntity()`.
+
+Testes: `tests/bots/trial-chamber.sh` (barril, baú de controle e cofre),
+`passos-profundos.sh`, `cama-posicao.sh` (o `mcbot` ganhou o passo `leavebed` e, com
+`MCBOT_META=1`, a linha `SYNC`), `andaime.sh` e `pistao-entidade.sh`; testes de unidade do cofre
+em `vault.rs`.
