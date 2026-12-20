@@ -144,10 +144,22 @@ def changelog(data):
     if not gancho:
         print(msg)
         return
-    req = urllib.request.Request(gancho, data=json.dumps({"content": msg[:2000]}).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "User-Agent": painel.UA})
-    urllib.request.urlopen(req, timeout=30)
+    for parte in partes(msg):
+        req = urllib.request.Request(gancho, data=json.dumps({"content": parte}).encode(), method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": painel.UA})
+        urllib.request.urlopen(req, timeout=30)
     print("Postado no Discord")
+
+
+def partes(msg, limite=2000):
+    """O Discord recusa mensagem com mais de 2000 caracteres: quebra nas linhas."""
+    blocos, atual = [], ""
+    for linha in msg.splitlines():
+        if atual and len(atual) + 1 + len(linha) > limite:
+            blocos.append(atual)
+            atual = ""
+        atual = f"{atual}\n{linha}" if atual else linha[:limite]
+    return blocos + [atual]
 
 
 if __name__ == "__main__":
