@@ -235,6 +235,18 @@ impl Book {
         self.claims.iter().find(|c| c.distance(x, z) <= margin)
     }
 
+    /// MINEVATES PATCH: the claims in `dim`, for events that say their world (Pumpkin patch
+    /// 0066); every claim when the event does not say (older Pumpkin), as before.
+    pub fn in_dim<'a>(&'a self, dim: Option<&'a str>) -> impl Iterator<Item = &'a Claim> {
+        self.claims.iter().filter(move |c| dim.is_none_or(|d| c.dim == d))
+    }
+
+    /// A piston outside every claim of its world but within 13 blocks of one could push blocks
+    /// into it.
+    pub fn piston_risk(&self, dim: Option<&str>, x: i32, z: i32) -> bool {
+        !self.in_dim(dim).any(|c| c.covers(x, z)) && self.in_dim(dim).any(|c| c.distance(x, z) <= 13)
+    }
+
     pub fn used(&self, owner: &str) -> i64 {
         self.claims.iter().filter(|c| c.owner == owner).map(Claim::area).sum()
     }
@@ -540,6 +552,26 @@ mod tests {
         let mut b = Book::default();
         b.create(cfg, "amy", "Amy", OW, (0, 0), (19, 19), 1000, 1).unwrap();
         b
+    }
+
+    #[test]
+    fn explosions_and_pistons_only_see_their_world() {
+        const NE: &str = "minecraft:the_nether";
+        let cfg = Config::default().cleaned();
+        let b = book_with(&cfg);
+        let c = &b.claims[0];
+        let (x, z) = (c.x1, c.z1);
+        assert_eq!(b.in_dim(Some(OW)).count(), b.claims.len());
+        assert_eq!(b.in_dim(Some(NE)).count(), 0);
+        // Older Pumpkin, no world: every claim counts
+        assert_eq!(b.in_dim(None).count(), b.claims.len());
+        // A piston just outside the claim
+        assert!(b.piston_risk(Some(OW), x - 3, z));
+        assert!(!b.piston_risk(Some(NE), x - 3, z));
+        assert!(b.piston_risk(None, x - 3, z));
+        // Inside it, or far away, it is not ours to stop
+        assert!(!b.piston_risk(Some(OW), x, z));
+        assert!(!b.piston_risk(Some(OW), x - 30, z));
     }
 
     #[test]

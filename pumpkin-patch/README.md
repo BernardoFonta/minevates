@@ -290,3 +290,17 @@ Testes: `tests/bots/trial-chamber.sh` (barril, baú de controle e cofre),
 `passos-profundos.sh`, `cama-posicao.sh` (o `mcbot` ganhou o passo `leavebed` e, com
 `MCBOT_META=1`, a linha `SYNC`), `andaime.sh` e `pistao-entidade.sh`; testes de unidade do cofre
 em `vault.rs`.
+
+0066 (issue #89, ainda não está no painel) os eventos de explosão, pistão e fogo dizem o mundo:
+`BlockExplodeEvent`, `EntityExplodeEvent`, `ExplosionPrimeEvent`, `BlockPistonExtendEvent`,
+`BlockPistonRetractEvent` e `BlockIgniteEvent` ganham o campo `world`, preenchido onde são
+disparados. Sem ele, o `regions` e o `claims` protegiam a área nas mesmas coordenadas em todos
+os mundos: a região do spawn do overworld barrava explosões no End perto de 0,0 (o End Crystal
+não explodia) e um Terreno do overworld barrava TNT e pistão no Nether. Os registros da API v0.1
+dos plugins wasm não podem ganhar campo sem quebrar todo plugin já compilado, então o mundo chega
+por uma função que já existe: dentro do handler, `server.get_world_by_name("minevates:event")`,
+no `server` que o handler recebeu, devolve o mundo do evento (também para `BlockBurnEvent` e
+`BlockSpreadEvent`, que já o tinham). Plugin antigo não pergunta e não muda; plugin novo num
+Pumpkin sem o patch recebe `None` e faz como antes. Os plugins nativos leem `event.world`. Só a
+API v0.1 (a dos nossos plugins) responde; a v0.2 compila com o campo novo mas não responde.
+Teste: `tests/bots/explosao-mundo.sh`.

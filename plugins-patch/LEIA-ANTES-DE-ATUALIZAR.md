@@ -190,6 +190,14 @@ no PR #4877). Por isso o servidor continua aceitando só o Minecraft 26.3.
   `basics` quando alguém passa a até 128 blocos (pedido `holo` por IPC). Pisar na plantação
   também é bloqueado, mas precisa do Pumpkin com o patch 0054.
 
+- `regions` e `claims`: explosão, pistão e fogo só olham a região ou o Terreno do mundo onde
+  aconteceram (issue #89). Antes os eventos não diziam o mundo e a proteção valia nas mesmas
+  coordenadas em todos: a região do spawn do overworld (-36..36) barrava explosões no End perto
+  de 0,0 (o End Crystal não explodia, sem som nem dano) e um Terreno do overworld barrava TNT e
+  pistão no Nether. O mundo vem do Pumpkin com o patch 0066 (`server.get_world_by_name("minevates:event")`
+  no handler, por `event_dimension` do `common`); num Pumpkin sem ele, os plugins fazem como
+  antes (protegem em todos os mundos). No overworld nada muda. Teste: `tests/bots/explosao-mundo.sh`.
+
 O `basics` oficial não pergunta ao `clans` qual é a tag, e o `clans` oficial
 não tem cor de tag.
 
@@ -200,7 +208,7 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `blocklog-0.10.1-minevates.wasm`
   sha256 `8ea2f5296251850404e7d407a8dcfd249ed4ae31afffbfc2a881226a5f30ba24`
 - `claims-0.10.1-minevates.wasm`
-  sha256 `93d5b920b79cf2654ad85c846fcb35ef5ba2aee7d2a79f1eadc682ad9834d1a0`
+  sha256 `2bb29752aa4fc76aa2faf3e55579b2c1479463ec243ebdfc2df801ec61fababd`
 - `clans-0.10.1-minevates.wasm`
   sha256 `0edc7b1add11018a2c1b5f6ad55b621e2b236b16326d15c9d242bec61f281754`
 - `eventos-minevates.wasm`
@@ -214,7 +222,7 @@ Arquivos nesta pasta (o nome no servidor é só `<plugin>.wasm`):
 - `perms-0.10.1-minevates.wasm`
   sha256 `11b6a021638c7c0897aca0dcbde9809c898f794d4ad8f36833e84495d8fce8ac`
 - `regions-0.10.1-minevates.wasm`
-  sha256 `a931766a6f406e252b20399fc3c43d63ab09d4da7755fef5b76e212827d6ab3f`
+  sha256 `6085403fcf4c76e8f9ab16c62d6c7d8c68feff8168e6cbaa3b20ead8473fa852`
 - `rewards-0.10.1-minevates.wasm`
   sha256 `6711ac04b65c51a459b159360f5c0f0a95d88fa424ee842b9316475efe7712cd`
 - `skins-0.10.1-minevates.wasm`

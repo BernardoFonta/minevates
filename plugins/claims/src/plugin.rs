@@ -657,19 +657,22 @@ impl EventHandler<PlayerInteractEvent> for OnInteract {
     }
 }
 
-/// Explosions carry no world, so a claim at these columns in any dimension counts.
-fn blast_blocked(x: i32, z: i32) -> bool {
+/// MINEVATES PATCH: only the claims of the explosion's world when Pumpkin says which (patch 0066);
+/// with an older one, a claim at these columns in any dimension counts, as before.
+fn blast_blocked(server: &Server, x: i32, z: i32) -> bool {
+    let dim = c::event_dimension(server);
+    let dim = dim.as_deref();
     // MINEVATES PATCH: a peaceful clan's band too (issue #103)
     try_lock().as_ref().and_then(|g| g.as_ref()).is_some_and(|st| {
-        st.cfg.protect_explosions && st.book.claims.iter().any(|cl| !cl.explosions && cl.distance(x, z) <= 6)
-            || st.book.claims.iter().any(|cl| st.pacificos.iter().any(|p| p.membros.contains(&cl.owner)) && cl.distance(x, z) <= st.cfg.pacifico_faixa + 6)
+        st.cfg.protect_explosions && st.book.in_dim(dim).any(|cl| !cl.explosions && cl.distance(x, z) <= 6)
+            || st.book.in_dim(dim).any(|cl| st.pacificos.iter().any(|p| p.membros.contains(&cl.owner)) && cl.distance(x, z) <= st.cfg.pacifico_faixa + 6)
     })
 }
 
 struct OnEntityExplode;
 impl EventHandler<EntityExplodeEvent> for OnEntityExplode {
-    fn handle(&self, _server: Server, mut e: Data<EntityExplodeEvent>) -> Data<EntityExplodeEvent> {
-        if blast_blocked(e.position.0.floor() as i32, e.position.2.floor() as i32) {
+    fn handle(&self, server: Server, mut e: Data<EntityExplodeEvent>) -> Data<EntityExplodeEvent> {
+        if blast_blocked(&server, e.position.0.floor() as i32, e.position.2.floor() as i32) {
             e.cancelled = true;
         }
         e
@@ -678,8 +681,8 @@ impl EventHandler<EntityExplodeEvent> for OnEntityExplode {
 
 struct OnBlockExplode;
 impl EventHandler<BlockExplodeEvent> for OnBlockExplode {
-    fn handle(&self, _server: Server, mut e: Data<BlockExplodeEvent>) -> Data<BlockExplodeEvent> {
-        if blast_blocked(e.block_pos.x, e.block_pos.z) {
+    fn handle(&self, server: Server, mut e: Data<BlockExplodeEvent>) -> Data<BlockExplodeEvent> {
+        if blast_blocked(&server, e.block_pos.x, e.block_pos.z) {
             e.cancelled = true;
         }
         e
@@ -716,17 +719,17 @@ impl EventHandler<BlockFromToEvent> for OnFlow {
     }
 }
 
-/// A piston outside every claim but right beside one could push blocks into it.
-fn piston_blocked(x: i32, z: i32) -> bool {
-    try_lock().as_ref().and_then(|g| g.as_ref()).is_some_and(|st| {
-        st.cfg.protect_pistons && !st.book.claims.iter().any(|cl| cl.covers(x, z)) && st.book.near_any(x, z, 13).is_some()
-    })
+/// A piston outside every claim but right beside one could push blocks into it. MINEVATES PATCH:
+/// only claims of the piston's world when Pumpkin says which (patch 0066).
+fn piston_blocked(server: &Server, x: i32, z: i32) -> bool {
+    let dim = c::event_dimension(server);
+    try_lock().as_ref().and_then(|g| g.as_ref()).is_some_and(|st| st.cfg.protect_pistons && st.book.piston_risk(dim.as_deref(), x, z))
 }
 
 struct OnPistonOut;
 impl EventHandler<BlockPistonExtendEvent> for OnPistonOut {
-    fn handle(&self, _server: Server, mut e: Data<BlockPistonExtendEvent>) -> Data<BlockPistonExtendEvent> {
-        if piston_blocked(e.block_pos.x, e.block_pos.z) {
+    fn handle(&self, server: Server, mut e: Data<BlockPistonExtendEvent>) -> Data<BlockPistonExtendEvent> {
+        if piston_blocked(&server, e.block_pos.x, e.block_pos.z) {
             e.cancelled = true;
         }
         e
@@ -735,8 +738,8 @@ impl EventHandler<BlockPistonExtendEvent> for OnPistonOut {
 
 struct OnPistonIn;
 impl EventHandler<BlockPistonRetractEvent> for OnPistonIn {
-    fn handle(&self, _server: Server, mut e: Data<BlockPistonRetractEvent>) -> Data<BlockPistonRetractEvent> {
-        if piston_blocked(e.block_pos.x, e.block_pos.z) {
+    fn handle(&self, server: Server, mut e: Data<BlockPistonRetractEvent>) -> Data<BlockPistonRetractEvent> {
+        if piston_blocked(&server, e.block_pos.x, e.block_pos.z) {
             e.cancelled = true;
         }
         e
